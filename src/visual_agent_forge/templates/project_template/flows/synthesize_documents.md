@@ -78,7 +78,31 @@ steps:
       focus: "{{ inputs.focus }}"
       sources: "{{ steps.sources }}"
 
-  # 5. Code checks the dossier against the sources: what a model cannot
+  # 5. The dossier's quotes, looked up in the knowledge base: a model
+  #    that summarized in another language quoted its own translation
+  - id: quotes
+    type: script
+    script: dossier_quotes
+    execution_mode: python
+    inputs:
+      dossier: "{{ steps.dossier }}"
+      paths: "{{ steps.paths }}"
+
+  - id: quote_hits
+    type: loop
+    over: "{{ steps.quotes }}"
+    item_var: quote
+    on_error: collect
+    steps:
+      - id: find
+        type: tool
+        tool: knowledge_search
+        inputs:
+          query: "{{ quote.text }}"
+          sub_path: "{{ inputs.folder | replace('knowledge/', '', 1) }}"
+          limit: 10
+
+  # 6. Code checks the dossier against the sources: what a model cannot
   #    vouch for itself
   - id: report
     type: script
@@ -89,6 +113,8 @@ steps:
       sources: "{{ steps.sources }}"
       paths: "{{ steps.paths }}"
       results: "{{ steps.summarize }}"
+      quotes: "{{ steps.quotes }}"
+      hits: "{{ steps.quote_hits }}"
 ---
 
 ### Synthesize documents
@@ -102,7 +128,8 @@ Divide and conquer over several documents: no model decides what to read.
 | `summarize` | a loop runs the flow **Summarize a document** per document (`flow_ref`), with `with_parts: false`: only its overview comes back. `on_error: collect` keeps going past a document that fails |
 | `sources` | inline Python puts the overviews under their file names; a failed document is named, not left out |
 | `dossier` | an agent without tools writes the dossier (task `write_dossier`): introduction, sections across the sources with the file name on every statement, contradictions, open questions, and last the sources it did not use, each with why |
-| `report` | inline Python checks the dossier and adds a *Check* section: numbers that are in no summary, file names that are no source (page titles with spaces and commas read whole), labels in brackets that are no file name (a made-up source), sources neither cited nor named with a reason, sources cited and still listed as not used, documents that could not be summarized |
+| `quotes`, `quote_hits` | inline Python takes the dossier's quotes of three words or more (a quote shortened with "…" in its pieces) with the files named on their line; a **tool step** `knowledge_search` per quote, no model |
+| `report` | inline Python checks the dossier and adds a *Check* section: quotes that are in no chunk of the files they are cited for (qwen4 summarized English pages in German and the dossier quoted its translation; a quote across two chunks is reported too), numbers that are in no summary, file names that are no source (page titles with spaces and commas read whole), labels in brackets that are no file name (a made-up source), sources neither cited nor named with a reason, sources cited and still listed as not used, documents that could not be summarized |
 
 Designed with *Build a flow* (qwen3.8:27b drafted it from a request of a
 few lines), extended by hand: `with_parts: false` on the sub-flow, the
@@ -248,7 +275,52 @@ def nameless_citations(body, names):
     return sorted(set(found))
 
 
-def check_dossier(dossier, sources, paths, results):
+QUOTE = re.compile(r'"([^"\n]+)"|\u201c([^\u201d\n]+)\u201d|\u201e([^\u201c\u201d\n]+)[\u201c\u201d]')
+DASHES = re.compile(r"[\u2010-\u2015\u2212]")
+
+
+def _plain(text):
+    """Text as a quote is compared: no Markdown marks, one kind of quote
+    mark and dash, single spaces, lower case."""
+    text = DASHES.sub("-", str(text)).replace("\u2019", "'").replace("\u2018", "'")
+    text = re.sub(r"[*_`]", "", text)
+    return " ".join(text.split()).lower()
+
+
+def dossier_quotes(dossier, paths):
+    """The dossier's quotes of three words or more, each with the source
+    files named on its line. Short ones ("required", "auto") are terms, not
+    quotes; one shortened with an ellipsis is checked in its pieces."""
+    names = [DASHES.sub("-", p.rsplit("/", 1)[-1]) for p in paths]
+    out, seen = [], set()
+    for line in CODE.sub(" ", str(dossier).split("\n---\n## Check")[0]).splitlines():
+        files = [n for n in names if n.lower() in DASHES.sub("-", line).lower()]
+        for m in QUOTE.finditer(line):
+            quote = next(g for g in m.groups() if g)
+            for piece in re.split(r"\s*(?:\u2026|\.\.\.)\s*", quote):
+                piece = piece.strip(" ,.;:")
+                if len(piece.split()) >= 3 and (piece, tuple(files)) not in seen:
+                    seen.add((piece, tuple(files)))
+                    out.append({"text": piece, "files": files})
+    return out
+
+
+def unquoted(quotes, hits):
+    """The quotes no search hit of their files holds word for word, as
+    "quote" (file, …)."""
+    found = []
+    for quote, result in zip(quotes or [], hits or []):
+        chunks = result.get("hits", []) if isinstance(result, dict) else []
+        wanted = {f.lower() for f in quote["files"]}
+        texts = [c.get("text", "") for c in chunks
+                 if not wanted or DASHES.sub("-", str(c.get("file", ""))).rsplit("/", 1)[-1].lower() in wanted]
+        if not any(_plain(quote["text"]) in _plain(t) for t in texts):
+            where = f" ({', '.join(quote['files'])})" if quote["files"] else ""
+            found.append(f'"{quote["text"]}"{where}')
+    return found
+
+
+def check_dossier(dossier, sources, paths, results, quotes=None, hits=None):
     """What code can check and a model cannot vouch for: every number in
     the dossier is in a summary, every file it cites is a source, every
     source is cited or named in the last section with why it is not used.
@@ -300,6 +372,10 @@ def check_dossier(dossier, sources, paths, results):
         lines.append(f"- Cited, but no source of this run: {', '.join(unknown)}")
     if nameless:
         lines.append(f"- Cited as a source, but no file name: {', '.join(nameless)}")
+    if quotes:
+        missed = unquoted(quotes, hits)
+        lines.append(f"- Quotes in no source text (check them): {'; '.join(missed)}" if missed
+                     else f"- All {len(quotes)} quotes are in the sources' text.")
     if unseen:
         lines.append(f"- Numbers in no summary (check them): {', '.join(unseen)}")
     else:

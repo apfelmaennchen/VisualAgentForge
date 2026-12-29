@@ -3812,6 +3812,17 @@ facts belong to the session, shared ones to the project.
       page on a real domain) and two good ones → the two are added, the
       result lists the third with its error.
 
+## 180g. Dossier check: quotes looked up in the knowledge base (2026-12-29)
+
+- [ ] `vaf examples update text`, *Synthesize documents* on `local-prompts`
+      with gemma4:26b: the check ends with "All N quotes are in the
+      sources' text" or names few; each named one, searched in *Knowledge*,
+      is really not in that file (or spans two chunks).
+- [ ] The same with qwen4 as `text_summarizer`: its German "quotes" from
+      English pages ("der eigentliche Prompt-Hebel", "erfordert ein für
+      Tool-Use trainiertes Modell") are named.
+- [ ] The run record shows one `knowledge_search` per quote, no model call.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
