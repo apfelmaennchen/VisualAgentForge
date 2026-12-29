@@ -135,6 +135,8 @@ async def main_dashboard(flow: str | None = None, run: str | None = None):
     builder panel's build run in a second tab: that tab remembers nothing,
     so the first one comes back where it was."""
     ui.colors(primary='#0284c7')
+    # Quasar's tooltips are 10px: too small for the editor's help texts
+    ui.add_css(".q-tooltip { font-size: 13px; line-height: 1.4; max-width: 28rem; }")
 
     bundle = await projects.active()
     api_client = bundle.api_client if bundle else None

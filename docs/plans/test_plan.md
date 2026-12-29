@@ -3800,6 +3800,18 @@ facts belong to the session, shared ones to the project.
       is no longer under *Numbers in no summary*; a date that is in no
       summary is named as a whole date.
 
+## 180f. On error explained in the list; larger tooltips; Collect sources keeps failures (2026-12-29)
+
+- [ ] Flow editor, *Cards*, a loop: *On error* opens a list with
+      "fail: one failure stops the run", "continue: leave failures out",
+      "collect: keep failures as entries (…)"; no tooltip over it; the
+      field shows the bare value; *Save* writes it (checked in a browser:
+      `continue` saved).
+- [ ] Any tooltip (e.g. *Blocks*/*Cards*) is readable without zooming.
+- [ ] *Collect sources*: keep a URL that does not load (e.g. a made-up
+      page on a real domain) and two good ones → the two are added, the
+      result lists the third with its error.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

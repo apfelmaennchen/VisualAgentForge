@@ -51,6 +51,12 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   2024-12-06 in the dossier is found as "December 6, 2024" (or "6.
   Dezember 2024") in a summary. Before, it reported "06" as a number in
   no summary.
+- *Collect sources* adds the pages you kept with `on_error: collect`: a
+  page that fails to load now stays in the result with its error, and the
+  pages after it are still added. Before, one failure ended the run.
+- Flow editor: the choices of *On error* and *Output* say what they do in
+  the list itself (the tooltip did not show while the list was open);
+  tooltips everywhere are larger (13 px instead of 10).
 
 ### 2026-12-28
 - *Synthesize documents* (pack *text*): the dossier task names the headings

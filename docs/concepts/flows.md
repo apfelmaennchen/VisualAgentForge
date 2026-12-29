@@ -731,7 +731,7 @@ By default one failed iteration fails the loop (and the run). With
 step can report or retry them. Either way the loop's step state lists them
 under `failed_iterations`, and the log has a warning per failure.
 
-Which one fits:
+In the flow editor the list of *On error* says the same in short. Which one fits:
 
 | The loop … | `on_error` |
 |---|---|

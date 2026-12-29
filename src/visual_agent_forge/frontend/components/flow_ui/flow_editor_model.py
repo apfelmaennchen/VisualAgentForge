@@ -82,6 +82,28 @@ STEP_FIELDS: dict[str, list[tuple[str, str, str, Any]]] = {
 StepPath = tuple[int | str, ...]
 
 # Mouse-over hints for the editor fields
+# Shown in the select list itself: a tooltip does not show while the list
+# is open, the moment one chooses. Each starts with "<value>:", the part
+# the field shows once chosen
+OPTION_LABELS: dict[str, dict[str, str]] = {
+    "on_error": {
+        "fail": "fail: one failure stops the run",
+        "continue": "continue: leave failures out",
+        "collect": "collect: keep failures as entries (outside data, a model per item)",
+    },
+    "output_mode": {
+        "all": "all: every iteration's result",
+        "last_only": "last_only: the last result only",
+    },
+}
+
+
+def labelled_options(key: str, options: list[str]) -> list[str] | dict[str, str]:
+    """The options of a select, with their description where there is one."""
+    labels = OPTION_LABELS.get(key)
+    return {o: labels.get(o, o) for o in options} if labels else options
+
+
 FIELD_HINTS: dict[str, str] = {
     "flow_name": "Display name of the flow (the file name is its id).",
     "flow_description": "What the flow does; shown above the steps in run mode.",

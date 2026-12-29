@@ -109,6 +109,9 @@ steps:
     type: loop
     over: "{{ steps.review.keep }}"
     item_var: url
+    # A page that fails to load now is named in the result with its error;
+    # by default one failure ended the run and the pages after it were lost
+    on_error: collect
     steps:
       - id: knowledge_add
         type: tool
@@ -131,7 +134,7 @@ Find, read, rate, choose, add: the model only judges, one page at a time.
 | `sources` | inline Python drops the failures and pages under 2,000 characters (abstracts, landing pages) |
 | `rated` | one agent call per page (`source_rater`, no tools, no thinking) with a JSON task; `on_error: collect` again |
 | `rows`, `review` | a table of all candidates for you; `keep` starts with the useful ones |
-| `added` | `knowledge_add` for every URL you kept; `approve: true`, because the review before it is your approval |
+| `added` | `knowledge_add` for every URL you kept; `approve: true`, because the review before it is your approval; `on_error: collect`: a page that fails now stays in the result with its error, the others are added |
 
 Designed with *Build a flow* (qwen3.8:27b drafted it from a request of a
 few lines), extended by hand: `think: false` on the rater (with thinking,
