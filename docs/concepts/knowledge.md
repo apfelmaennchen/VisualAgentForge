@@ -254,7 +254,9 @@ in *Knowledge* (no agent deletes files).
 - **Searching** combines two rankings with Reciprocal Rank Fusion: the
   nearest vectors to the question (meaning) and a full-text search for its
   significant words (keywords, BM25). A folder (`sub_path`) narrows both
-  before ranking. Fusion counts ranks, not scores, so full-text hits below
+  before ranking; `sub_path` may also name one indexed file, then only its
+  chunks are searched (the dossier check looks a quote up in the file it
+  is cited for). Fusion counts ranks, not scores, so full-text hits below
   a fifth of the best hit's BM25 score are left out: chunks of a novel that
   merely share "wurden" and "Erde" with the question would otherwise push
   out the one chunk that contains the rare word asked for ("Bodenproben").

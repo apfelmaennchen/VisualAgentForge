@@ -51,10 +51,13 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   2024-12-06 in the dossier is found as "December 6, 2024" (or "6.
   Dezember 2024") in a summary. Before, it reported "06" as a number in
   no summary.
+- `knowledge_search`: `sub_path` may name one file (`contracts/lease.pdf`),
+  then only its chunks are searched.
 - The dossier check of *Synthesize documents* looks every quote of three
-  words or more up in the knowledge base (`knowledge_search` per quote, no
-  model) and names the ones that are in no chunk of the files they are
-  cited for: qwen4 wrote most overviews in German for English pages, and
+  words or more up in the knowledge base (`knowledge_search` per quote in
+  each file it is cited for, no model; a first version searched the whole
+  folder, and the right chunk was often not among its hits) and names the
+  ones that are in no chunk of those files: qwen4 wrote most overviews in German for English pages, and
   the dossier quoted its own translation as the pages' words.
 - *Collect sources* adds the pages you kept with `on_error: collect`: a
   page that fails to load now stays in the result with its error, and the

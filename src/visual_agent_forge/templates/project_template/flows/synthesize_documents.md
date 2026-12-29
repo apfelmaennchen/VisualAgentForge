@@ -99,7 +99,7 @@ steps:
         tool: knowledge_search
         inputs:
           query: "{{ quote.text }}"
-          sub_path: "{{ inputs.folder | replace('knowledge/', '', 1) }}"
+          sub_path: "{{ quote.scope }}"
           limit: 10
 
   # 6. Code checks the dossier against the sources: what a model cannot
@@ -128,7 +128,7 @@ Divide and conquer over several documents: no model decides what to read.
 | `summarize` | a loop runs the flow **Summarize a document** per document (`flow_ref`), with `with_parts: false`: only its overview comes back. `on_error: collect` keeps going past a document that fails |
 | `sources` | inline Python puts the overviews under their file names; a failed document is named, not left out |
 | `dossier` | an agent without tools writes the dossier (task `write_dossier`): introduction, sections across the sources with the file name on every statement, contradictions, open questions, and last the sources it did not use, each with why |
-| `quotes`, `quote_hits` | inline Python takes the dossier's quotes of three words or more (a quote shortened with "…" in its pieces) with the files named on their line; a **tool step** `knowledge_search` per quote, no model |
+| `quotes`, `quote_hits` | inline Python takes the dossier's quotes of three words or more (a quote shortened with "…" in its pieces) with the files named on their line; a **tool step** `knowledge_search` per quote in each file it is cited for (`sub_path` names the file), no model |
 | `report` | inline Python checks the dossier and adds a *Check* section: quotes that are in no chunk of the files they are cited for (qwen4 summarized English pages in German and the dossier quoted its translation; a quote across two chunks is reported too), numbers that are in no summary, file names that are no source (page titles with spaces and commas read whole), labels in brackets that are no file name (a made-up source), sources neither cited nor named with a reason, sources cited and still listed as not used, documents that could not be summarized |
 
 Designed with *Build a flow* (qwen3.8:27b drafted it from a request of a
@@ -288,36 +288,42 @@ def _plain(text):
 
 
 def dossier_quotes(dossier, paths):
-    """The dossier's quotes of three words or more, each with the source
-    files named on its line. Short ones ("required", "auto") are terms, not
+    """The dossier's quotes of three words or more, one entry per quote and
+    file named on its line, with the search scope: that file (among the
+    whole folder's hits the right chunk was often missing), or the folder
+    for a quote without one. Two-word terms ("required", "auto") are not
     quotes; one shortened with an ellipsis is checked in its pieces."""
-    names = [DASHES.sub("-", p.rsplit("/", 1)[-1]) for p in paths]
+    names = {DASHES.sub("-", p.rsplit("/", 1)[-1]): p for p in paths}
+    folder = paths[0].rsplit("/", 1)[0] if paths else ""
     out, seen = [], set()
-    for line in CODE.sub(" ", str(dossier).split("\n---\n## Check")[0]).splitlines():
+    for line in CODE.sub(" ", str(dossier)).splitlines():
         files = [n for n in names if n.lower() in DASHES.sub("-", line).lower()]
         for m in QUOTE.finditer(line):
             quote = next(g for g in m.groups() if g)
             for piece in re.split(r"\s*(?:\u2026|\.\.\.)\s*", quote):
                 piece = piece.strip(" ,.;:")
-                if len(piece.split()) >= 3 and (piece, tuple(files)) not in seen:
-                    seen.add((piece, tuple(files)))
-                    out.append({"text": piece, "files": files})
+                if len(piece.split()) < 3 or (piece, tuple(files)) in seen:
+                    continue
+                seen.add((piece, tuple(files)))
+                for name in files or [None]:
+                    out.append({"text": piece, "files": files, "scope": names[name] if name else folder})
     return out
 
 
 def unquoted(quotes, hits):
-    """The quotes no search hit of their files holds word for word, as
-    "quote" (file, …)."""
-    found = []
+    """The quotes no search hit holds word for word, as "quote" (file, …):
+    a quote is found when one search of its files finds it."""
+    found, order = {}, []
     for quote, result in zip(quotes or [], hits or []):
+        key = (quote["text"], tuple(quote["files"]))
+        if key not in found:
+            found[key] = False
+            order.append(key)
         chunks = result.get("hits", []) if isinstance(result, dict) else []
-        wanted = {f.lower() for f in quote["files"]}
-        texts = [c.get("text", "") for c in chunks
-                 if not wanted or DASHES.sub("-", str(c.get("file", ""))).rsplit("/", 1)[-1].lower() in wanted]
-        if not any(_plain(quote["text"]) in _plain(t) for t in texts):
-            where = f" ({', '.join(quote['files'])})" if quote["files"] else ""
-            found.append(f'"{quote["text"]}"{where}')
-    return found
+        if any(_plain(quote["text"]) in _plain(c.get("text", "")) for c in chunks):
+            found[key] = True
+    return [f'"{text}"' + (f" ({', '.join(files)})" if files else "")
+            for text, files in order if not found[(text, files)]]
 
 
 def check_dossier(dossier, sources, paths, results, quotes=None, hits=None):
@@ -374,8 +380,9 @@ def check_dossier(dossier, sources, paths, results, quotes=None, hits=None):
         lines.append(f"- Cited as a source, but no file name: {', '.join(nameless)}")
     if quotes:
         missed = unquoted(quotes, hits)
+        count = len({(q["text"], tuple(q["files"])) for q in quotes})
         lines.append(f"- Quotes in no source text (check them): {'; '.join(missed)}" if missed
-                     else f"- All {len(quotes)} quotes are in the sources' text.")
+                     else f"- All {count} quotes are in the sources' text.")
     if unseen:
         lines.append(f"- Numbers in no summary (check them): {', '.join(unseen)}")
     else:

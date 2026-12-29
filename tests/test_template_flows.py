@@ -1604,24 +1604,32 @@ def test_check_dossier_looks_quotes_up_in_the_sources(project):
     assert [q["text"] for q in quotes] == [
         "der eigentliche Prompt-Hebel der Modelle", "The training signal is stronger than your system prompt. Always",
         "format baked into its weights"]  # terms of two words, code and a short piece are left out
-    assert quotes[0]["files"] == [name] and quotes[1]["files"] == [other]
+    # Searched in the file it is cited for
+    assert [q["scope"] for q in quotes] == [f"knowledge/p/{name}", f"knowledge/p/{other}", f"knowledge/p/{other}"]
+    loose = scope["dossier_quotes"]('As "it depends on the family" says.', [f"knowledge/p/{name}"])
+    assert loose == [{"text": "it depends on the family", "files": [], "scope": "knowledge/p"}]  # no file: the folder
+    both = scope["dossier_quotes"](f'"a b c" [{name}, {other}]', [f"knowledge/p/{name}", f"knowledge/p/{other}"])
+    assert [q["scope"] for q in both] == [f"knowledge/p/{name}", f"knowledge/p/{other}"]  # one search per file
 
     page = ("Every LLM has a tool calling **format baked into its weights** during training. "
             "The training signal is stronger than your system\nprompt. Always.")
     hits = [{"hits": [{"file": f"p/{name}", "text": "Function descriptions are the real lever."}]},
             {"hits": [{"file": f"p/{other}", "text": page}]},
-            {"hits": [{"file": f"p/{name}", "text": page}]}]  # found, but in another file
-    report = scope["check_dossier"](dossier, "## x", [f"k/{name}", f"k/{other}"], ["x", "y"], quotes, hits)
+            {"hits": []}]  # the search in its file found nothing
+    args = (dossier, "## x", [f"k/{name}", f"k/{other}"], ["x", "y"], quotes)
+    report = scope["check_dossier"](*args, hits)
     assert (f'Quotes in no source text (check them): "der eigentliche Prompt-Hebel der Modelle" ({name}); '
             f'"format baked into its weights" ({other})') in report
     hits[2] = {"hits": [{"file": f"p/{other}", "text": page}]}
     hits[0] = {"error": "search failed"}  # a failed search: reported, not passed
-    report = scope["check_dossier"](dossier, "## x", [f"k/{name}", f"k/{other}"], ["x", "y"], quotes, hits)
+    report = scope["check_dossier"](*args, hits)
     assert f'Quotes in no source text (check them): "der eigentliche Prompt-Hebel der Modelle" ({name})' in report
     hits[0] = {"hits": [{"file": f"p/{name}", "text": "... der eigentliche Prompt-Hebel der Modelle ..."}]}
-    report = scope["check_dossier"](dossier, "## x", [f"k/{name}", f"k/{other}"], ["x", "y"], quotes, hits)
-    assert "All 3 quotes are in the sources' text." in report
-    # Without quotes the line is left out (a dossier without them)
+    assert "All 3 quotes are in the sources' text." in scope["check_dossier"](*args, hits)
+    # A quote cited for two files: found when one of them holds it
+    two = scope["check_dossier"](f'"a b c" [{name}, {other}]', "## x", [f"k/{name}", f"k/{other}"], ["x", "y"],
+                                 both, [{"hits": []}, {"hits": [{"text": "x a b c y"}]}])
+    assert "All 1 quotes are in the sources' text." in two
     check = scope["check_dossier"]("Nothing quoted (a.md).", "## a.md", ["k/a.md"], ["x"], [], [])
     assert "Quotes in no source" not in check and "quotes are in" not in check
 
@@ -1632,7 +1640,7 @@ def test_synthesize_documents_searches_each_quote_in_its_folder(project):
     loop = text.split("- id: quote_hits", 1)[1].split("- id: report", 1)[0]
     assert "on_error: collect" in loop and "tool: knowledge_search" in loop
     assert "query: \"{{ quote.text }}\"" in loop
-    assert "sub_path: \"{{ inputs.folder | replace('knowledge/', '', 1) }}\"" in loop
+    assert "sub_path: \"{{ quote.scope }}\"" in loop
     assert [s.id for s in flow.steps][-3:] == ["quotes", "quote_hits", "report"]
 
 

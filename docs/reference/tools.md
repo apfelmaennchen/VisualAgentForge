@@ -408,7 +408,7 @@ Searches the project's knowledge base (hybrid: meaning + keywords). Returns matc
 |---|---|---|---|---|
 | `query` | text | yes |  | Question or search terms |
 | `alternatives` | list of text |  |  | The same question in the other languages of the documents, or in other words; all are searched and the hits combined |
-| `sub_path` | text |  |  | Optional folder to search in, e.g. 'contracts/2026' |
+| `sub_path` | text |  |  | Optional folder to search in, e.g. 'contracts/2026', or one file, e.g. 'contracts/2026/lease.pdf' |
 | `limit` | integer |  | `5` | Number of results (1-20) |
 
 ### `knowledge_fetch_context_window`

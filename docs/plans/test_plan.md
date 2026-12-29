@@ -3821,7 +3821,10 @@ facts belong to the session, shared ones to the project.
 - [ ] The same with qwen4 as `text_summarizer`: its German "quotes" from
       English pages ("der eigentliche Prompt-Hebel", "erfordert ein für
       Tool-Use trainiertes Modell") are named.
-- [ ] The run record shows one `knowledge_search` per quote, no model call.
+- [ ] The run record shows one `knowledge_search` per quote and cited file
+      (`sub_path` is the file), no model call.
+- [ ] Workbench: "search for 'payment' only in contracts/lease.pdf" → the
+      agent passes the file as `sub_path`; every hit is from that file.
 
 ## Worth writing down while testing
 

@@ -82,6 +82,18 @@ def normalize_sub_path(sub_path: str) -> str:
     return "/".join(parts) + "/" if parts else ""
 
 
+def search_scope(db: Session, sub_path: str) -> tuple[str, bool]:
+    """(path, is_file): a sub_path that names an indexed file limits a
+    search to that file (the dossier check looks a quote up in the file it
+    is cited for: among the whole folder's hits the right chunk was often
+    missing); anything else is a folder."""
+    folder = normalize_sub_path(sub_path)
+    file = folder.rstrip("/")
+    if file and db.query(ChunkModel.id).filter(ChunkModel.file_path == file).first() is not None:
+        return file, True
+    return folder, False
+
+
 def get_chunks_for_file(db: Session, file_path: str) -> List[ChunkModel]:
     """The chunks of a file (path relative to knowledge/), in order."""
     return (
@@ -117,9 +129,11 @@ def search_hybrid(
     # a KNN query (LIKE is rejected), so the prefix becomes a range
     # [prefix, prefix-with-last-char+1) that sqlite-vec applies *before*
     # picking the k nearest chunks. FTS uses an escaped LIKE.
-    sub_path = normalize_sub_path(sub_path) if sub_path else None
-    path_condition_vec = "AND file_path >= :path_lo AND file_path < :path_hi" if sub_path else ""
-    path_condition_fts = "AND file_path LIKE :path_filter ESCAPE '\\'" if sub_path else ""
+    scope = search_scope(db, sub_path) if sub_path else None
+    if scope and not scope[0]:  # '.' or 'knowledge': the whole knowledge base
+        scope = None
+    path_condition_vec = "AND file_path >= :path_lo AND file_path < :path_hi" if scope else ""
+    path_condition_fts = "AND file_path LIKE :path_filter ESCAPE '\\'" if scope else ""
 
     fts_query = build_fts_query(query)
     if fts_query:
@@ -188,13 +202,14 @@ def search_hybrid(
     if fts_query:
         params["query_fts"] = fts_query
         params["fts_min_share"] = FTS_MIN_SHARE
-    if sub_path:
-        prefix = normalize_sub_path(sub_path)
+    if scope:
+        prefix, is_file = scope
         # '_' and '%' in folder names are literal characters, not wildcards
         escaped = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        params["path_filter"] = f"{escaped}%"
+        params["path_filter"] = escaped if is_file else f"{escaped}%"
         params["path_lo"] = prefix
-        params["path_hi"] = prefix[:-1] + chr(ord(prefix[-1]) + 1)
+        # A file: only its own path (the range holds nothing else)
+        params["path_hi"] = prefix + "\x01" if is_file else prefix[:-1] + chr(ord(prefix[-1]) + 1)
 
     results = db.connection().execute(sql, params).mappings().all()
     return [dict(row) for row in results]

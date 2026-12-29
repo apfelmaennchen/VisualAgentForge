@@ -125,7 +125,8 @@ def knowledge_search(
     ] = None,
     sub_path: Annotated[
         str | None,
-        Field(default=None, description="Optional folder to search in, e.g. 'contracts/2026'"),
+        Field(default=None, description="Optional folder to search in, e.g. 'contracts/2026', "
+                                        "or one file, e.g. 'contracts/2026/lease.pdf'"),
     ] = None,
     limit: Annotated[int, Field(default=5, description=f"Number of results (1-{MAX_RESULTS})")] = 5,
     _json_output: bool = False,
