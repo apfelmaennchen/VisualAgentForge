@@ -7,6 +7,9 @@
 #let labels = data.at("labels", default: ())
 #let series = data.at("series", default: ())
 #let kind = data.at("kind", default: "bar")
+// Any other kind was drawn as bars and reported as rendered: a model that
+// guessed "pie" said it was done with a bar chart (2026-12-29)
+#if kind not in ("bar", "line", "pie") { panic("Unknown kind \"" + str(kind) + "\": use \"bar\", \"line\" or \"pie\".") }
 #let unit = data.at("unit", default: "")
 #let colors = (accent, rgb("#e07b39"), rgb("#4a9d5b"), rgb("#8e5ea2"), rgb("#c94f4f"),
   rgb("#d4a72c"), rgb("#3aa3b5"), rgb("#7a7a7a"))

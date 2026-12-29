@@ -284,3 +284,10 @@ def test_a_pie_chart_computes_its_shares(project):
                            ({"series": [{"name": "x", "values": [5, 1]}]}, "one value per label")]:
         result = render(project, template="chart", data={**data, **wrong}, output_name="bad.pdf")
         assert result.is_error and message in str(result)
+
+
+def test_an_unknown_chart_kind_is_an_error(project):
+    """Every kind but "line" was drawn as bars and reported as rendered."""
+    data = {"title": "x", "kind": "donut", "labels": ["A"], "series": [{"name": "a", "values": [1]}]}
+    result = render(project, template="chart", data=data, output_name="d.pdf")
+    assert result.is_error and 'Unknown kind "donut": use "bar", "line" or "pie".' in str(result)

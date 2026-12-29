@@ -3851,6 +3851,8 @@ facts belong to the session, shared ones to the project.
       `kind: "pie"` with the plain values, a round pie, the legend with
       each value and its percentage (adding up to 100 %); no table or bar
       chart instead.
+- [ ] "a donut chart of …" → `render_typst` reports the unknown kind; the
+      model takes `pie` or Typst markup, and does not claim a donut.
 
 ## Worth writing down while testing
 

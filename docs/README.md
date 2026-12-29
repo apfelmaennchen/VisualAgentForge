@@ -44,6 +44,9 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-29
 
+- The `chart` template reports an unknown `kind` as an error: it drew
+  every kind but `line` as bars, and a model that guessed `pie` said it
+  was done with a bar chart.
 - The notice on text that never arrived counts each digit as a token: a
   calculator call full of coordinates (qwen4 drawing a pie chart) counted
   as half its tokens and raised the notice although everything had
