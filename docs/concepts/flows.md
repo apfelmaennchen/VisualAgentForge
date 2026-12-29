@@ -1042,7 +1042,8 @@ Markdown document:
   e.g. a second run on the same model), the system prompt (if the project
   keeps them, see below), the instruction as the agent got it, its thinking, each tool
   call with arguments, approval decision and result (from the tool call
-  log), and the answer; for decision steps answer, probability and
+  log), the answer and the notices the turn gave (an answer cut off at the
+  end of the context, text the model wrote that never arrived); for decision steps answer, probability and
   confidence; for review steps what the person saw and answered, and when;
 - the result, and agent calls no step names (an earlier attempt, a
   sub-agent).

@@ -44,6 +44,11 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-29
 
+- A notice (chat, log, run record) when far fewer tokens arrived than the
+  model wrote: Ollama's qwen4 parser takes the `<tool_call>` token in a
+  text about tool calls for a call and drops the rest of the answer without
+  an error (a dossier ended mid-sentence after 7,000 characters of 5,056
+  tokens). The run record now also shows each turn's notices.
 - *Synthesize documents* has *Chunks per part* (`portion`) like *Summarize
   a document* and passes it on: before, its documents were always read in
   parts of 18 chunks. Same default, so a run without it is unchanged.

@@ -21,7 +21,7 @@ from typing import Any
 import ollama
 from pydantic import BaseModel
 
-from visual_agent_forge.backend.forge.ollama_agent import model_output_errors
+from visual_agent_forge.backend.forge.ollama_agent import lost_output, model_output_errors
 from visual_agent_forge.backend.forge.ollama_agent.history_to_ollama_messages import (
     history_to_ollama_messages,
 )
@@ -34,6 +34,7 @@ from visual_agent_forge.backend.forge.ollama_agent.phase_telemetry import (
 from visual_agent_forge.backend.forge.ollama_agent.think_tag_filter import (
     ThinkTagFilter,
 )
+from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.forge.tools import ToolExecutor, ToolResult
 
 # Starts with "[SYSTEM ANNOUNCEMENT:" so it is kept out of the saved history
@@ -440,6 +441,13 @@ class ReActOrchestrator:
                     yield StreamEvent(phase_type=PhaseType.AGENT_REASONING, content_delta=current_text)
                 else:
                     yield StreamEvent(phase_type=PhaseType.AGENT_REASONING, notice=context_full_notice(num_ctx))
+
+            # Tokens written that never arrived: a parser dropped them (see lost_output)
+            lost = None if context_full else lost_output.notice(
+                final_reasoning_telemetry.eval_tokens, current_text, current_thinking, detected_tool_calls)
+            if lost:
+                logger.warning(f"Model {self.model}: {lost}")
+                yield StreamEvent(phase_type=PhaseType.AGENT_REASONING, notice=lost)
 
             if is_final_budget_turn and not current_text.strip() and not self.response_format:
                 # Some models answer the budget announcement with nothing (or

@@ -3826,6 +3826,18 @@ facts belong to the session, shared ones to the project.
 - [ ] Workbench: "search for 'payment' only in contracts/lease.pdf" → the
       agent passes the file as `sub_path`; every hit is from that file.
 
+## 2026-12-29 (h): text the model wrote that never arrived
+
+- [ ] qwen4, a chat without tools: "Repeat exactly, nothing else: The tag
+      `<tool_call>` starts it. Done." → with Ollama's qwen4 parser the
+      answer ends at "The tag `" (under 200 tokens: no notice yet).
+- [ ] *Synthesize documents* with qwen4 as dossier writer on the
+      local-prompts folder: if the dossier ends mid-sentence at a format
+      example, the step's agent section in the run record has
+      "**Notice:** The model wrote … tokens, but only about … arrived" and
+      the VAF log a warning.
+- [ ] gemma4:26b, the same flow: no such notice (all text arrives).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

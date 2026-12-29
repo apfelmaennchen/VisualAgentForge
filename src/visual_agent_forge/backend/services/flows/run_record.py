@@ -62,6 +62,7 @@ class AgentTurn:
     status: str
     thinking: str = ""
     tools: list[dict[str, Any]] = field(default_factory=list)  # from the turn's steps
+    notices: list[str] = field(default_factory=list)  # what the turn told the user (cut off, limit, ...)
     telemetry: dict[str, Any] = field(default_factory=dict)
 
 
@@ -114,6 +115,7 @@ def _agent_turn(row: SessionTurn, telemetry: dict[str, Any]) -> AgentTurn:
                 steps = []
             turn.thinking = "\n".join(str(s.get("content", "")) for s in steps if s.get("type") == "thinking")
             turn.tools = [s for s in steps if s.get("type") == "tool"]
+            turn.notices = [str(s.get("content", "")) for s in steps if s.get("type") == "notice"]
             turn.answer = message.content or next(
                 (str(s.get("content", "")) for s in reversed(steps) if s.get("type") in ("content", "text")), "")
     return turn
@@ -194,6 +196,7 @@ def _agent_section(turn: AgentTurn, calls: list[ToolCallLog], shown: dict[str, s
         lines.append(f"- Options: {_cell(options, 300)}")
     if turn.status != "completed":
         lines.append(f"- Turn status: **{turn.status}**")
+    lines += [f"- **Notice:** {text}" for text in turn.notices]
     system_prompt = telemetry.get("system_prompt")
     if system_prompt:
         shown = {} if shown is None else shown

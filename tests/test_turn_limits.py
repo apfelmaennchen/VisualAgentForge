@@ -157,3 +157,49 @@ def test_tool_results_are_sent_with_tool_name():
     client, _, _ = run(2, [[call("Berlin")], "Berlin 12."])
     result = client.calls[1]["messages"][-1]
     assert result == {"role": "tool", "content": "Berlin: 12 degrees", "tool_name": "lookup"}
+
+
+class LostTextClient:
+    """Ollama's qwen4 parser dropped the rest of a dossier after the
+    <tool_call> token: 5,056 tokens written, about 1,800 arrived."""
+
+    def __init__(self, text, eval_count):
+        self.text, self.eval_count = text, eval_count
+
+    def chat(self, **kwargs):
+        return iter([{"message": {"content": self.text}, "done": True, "done_reason": "stop",
+                      "prompt_eval_count": 14000, "eval_count": self.eval_count}])
+
+
+def run_lost(text, eval_count):
+    orchestrator = ReActOrchestrator(model="qwen4:latest", max_tool_turns=0, tool_executor=ToolExecutor([], context={}))
+    orchestrator.client = LostTextClient(text, eval_count)
+    sequencer = StreamSequencer()
+    stream = orchestrator.run_turn_stream(0, [{"role": "user", "content": "Write the dossier"}])
+    try:
+        while True:
+            sequencer.consume(next(stream))
+    except StopIteration:
+        pass
+    return sequencer.finalize()
+
+
+def test_text_the_model_wrote_and_that_never_arrived_is_said():
+    cut = "## Formats\n\n- **Qwen:** the model responds with a `" + "x " * 3500
+    steps = run_lost(cut, 5056)
+    notice = next(s for s in steps if s["type"] == "notice")
+    assert "wrote 5,056 tokens, but only about" in notice["content"] and "may be cut off" in notice["content"]
+    assert steps[-1]["content"] == cut  # the text itself is passed on as it came
+    whole = run_lost("word " * 1000, 1100)  # about 1,250 tokens by the estimate: all there
+    assert not any(s["type"] == "notice" for s in whole)
+
+
+def test_the_estimate_of_tokens():
+    from visual_agent_forge.backend.forge.ollama_agent import lost_output
+
+    assert lost_output.estimated_tokens("abcd" * 10) == 10
+    assert lost_output.estimated_tokens("工具调用") == 4  # a wide character is about one token
+    assert lost_output.notice(150, "") is None  # too short to judge
+    assert lost_output.notice(400, "", thinking="t" * 1000) is None  # thinking counts as arrived
+    assert lost_output.notice(400, "", tool_calls=[{"function": {"name": "n", "arguments": {"a": "b" * 900}}}]) is None
+    assert lost_output.notice(400, "short") is not None
