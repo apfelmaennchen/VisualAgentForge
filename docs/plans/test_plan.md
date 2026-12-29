@@ -3756,7 +3756,8 @@ Now it names the English headings and says the rest once.
 
 - [x] `vaf examples update text`, *Synthesize documents* with an English
       question (gemma4:26b and 12b): all headings English. (2026-12-29 with
-      12b: all English, 24 of 36 parts with content, 8 min 16 s; 26b open.)
+      12b: all English, 24 of 36 parts with content, 8 min 16 s; with 26b:
+      all English, 17 of 36, 3 min 56 s.)
 - [ ] The same with a German question on an English folder: all headings
       and the text German.
 
