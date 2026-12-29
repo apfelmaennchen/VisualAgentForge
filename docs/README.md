@@ -47,6 +47,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 - *Synthesize documents* has *Chunks per part* (`portion`) like *Summarize
   a document* and passes it on: before, its documents were always read in
   parts of 18 chunks. Same default, so a run without it is unchanged.
+- The dossier check takes a date as one value, however it is written:
+  2024-12-06 in the dossier is found as "December 6, 2024" (or "6.
+  Dezember 2024") in a summary. Before, it reported "06" as a number in
+  no summary.
 
 ### 2026-12-28
 - *Synthesize documents* (pack *text*): the dossier task names the headings

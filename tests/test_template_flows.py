@@ -1568,6 +1568,24 @@ def test_check_dossier_reads_file_names_with_other_hyphens(project):
     assert "Every summarized source is cited." in short and "All 1 numbers are in the summaries." in short
 
 
+def test_check_dossier_takes_a_date_as_one_value(project):
+    """qwen4 wrote 2024-12-06 for a source's "December 6, 2024": the check
+    reported "06" as a number in no summary."""
+    text = (project.flows_dir / "synthesize_documents.md").read_text(encoding="utf-8")
+    code = text.split("```python", 1)[1].split("```", 1)[0]
+    scope: dict = {}
+    exec(compile(code, "synthesize_documents", "exec"), scope)
+    check = scope["check_dossier"]
+    found = check("Since 2024-12-06 Ollama takes a schema (a.md).", "## a.md\n\nDecember 6, 2024: schemas.",
+                  ["k/a.md"], ["x"])
+    assert "Numbers in no summary" not in found and "All 1 numbers are in the summaries." in found
+    german = check("Seit dem 6. Dezember 2024 (a.md).", "## a.md\n\nDecember 6, 2024", ["k/a.md"], ["x"])
+    assert "Numbers in no summary" not in german
+    # Another day is still reported, as one date, not as its pieces
+    other = check("Since 2024-12-07 (a.md).", "## a.md\n\nDecember 6, 2024", ["k/a.md"], ["x"])
+    assert "Numbers in no summary (check them): 2024-12-07" in other
+
+
 def test_check_dossier_with_page_titles_and_the_sources_not_used(project):
     """Collect sources names pages after their titles (spaces, commas): the
     check took the ends of such names for unknown files ("5ms.ch.md",

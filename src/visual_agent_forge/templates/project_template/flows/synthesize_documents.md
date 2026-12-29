@@ -154,9 +154,36 @@ NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
 FILE = re.compile(r"[\w.-]+\.(?:pdf|docx?|epub|md|txt|html?|pptx|xlsx|csv)\b", re.IGNORECASE)
 
 
+# A date is one value, however it is written: a dossier wrote 2024-12-06
+# for a source's "December 6, 2024", and the check took the "06" for a
+# number no summary has
+MONTHS = {m: i + 1 for i, m in enumerate((
+    "january february march april may june july august september october november december").split())}
+MONTHS.update({m: i + 1 for i, m in enumerate((
+    "januar februar märz april mai juni juli august september oktober november dezember").split())})
+MONTH = "(" + "|".join(sorted(MONTHS, key=len, reverse=True)) + ")"
+ISO_DATE = re.compile(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b")
+MONTH_DAY_YEAR = re.compile(MONTH + r"\s+(\d{1,2}),?\s+(\d{4})\b", re.IGNORECASE)
+DAY_MONTH_YEAR = re.compile(r"\b(\d{1,2})\.?\s+" + MONTH + r",?\s+(\d{4})\b", re.IGNORECASE)
+
+
+def _dates(text):
+    """The dates of a text as ISO strings, and the text without them."""
+    found = set()
+
+    def iso(year, month, day):
+        found.add(f"{int(year):04d}-{int(month):02d}-{int(day):02d}")
+        return " "
+
+    text = ISO_DATE.sub(lambda m: iso(*m.groups()), text)
+    text = MONTH_DAY_YEAR.sub(lambda m: iso(m[3], MONTHS[m[1].lower()], m[2]), text)
+    text = DAY_MONTH_YEAR.sub(lambda m: iso(m[3], MONTHS[m[2].lower()], m[1]), text)
+    return found, text
+
+
 def _numbers(text):
     # Single digits are list numbers and counts ("3 studies"), not findings
-    found = set()
+    found, text = _dates(text)
     for n in NUMBER.findall(FILE.sub(" ", text)):
         n = n.replace(",", ".")
         if len(n.replace(".", "")) > 1:

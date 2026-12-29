@@ -3793,6 +3793,13 @@ facts belong to the session, shared ones to the project.
 - [ ] A run with 12 on `local-prompts`: more `summarize_section` calls than
       with 18 (36 there), each with a smaller prompt in the run record.
 
+## 180e. Dossier check: dates as one value (2026-12-29)
+
+- [ ] *Synthesize documents* on `local-prompts` (the Ollama blog's
+      "December 6, 2024"): a date in the dossier written as 2024-12-06
+      is no longer under *Numbers in no summary*; a date that is in no
+      summary is named as a whole date.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
