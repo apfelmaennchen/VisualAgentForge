@@ -20,13 +20,18 @@ With a template you only fill in data; layout, fonts and sums are done.
 | `invoice` | invoices | `number`, `date`, `due_date`, `sender`, `recipient`, `items` [`description`, `quantity`, `unit`, `price`], `tax_rate` |
 | `cv` | CVs, résumés | `name`, `headline`, `contact`, `summary`, `experience` [`role`, `company`, `from`, `to`, `points`], `education`, `skills` [`group`, `items`], `languages` |
 | `letter` | letters | `sender`, `recipient`, `place`, `date`, `subject`, `salutation`, `body`, `closing` |
-| `chart` | bar or line charts | `title`, `kind` ("bar"/"line"), `labels`, `series` [`name`, `values`], `unit` |
+| `chart` | bar, line or pie charts | `title`, `kind` ("bar"/"line"/"pie"), `labels`, `series` [`name`, `values`], `unit` |
 
 For a chart, one series holds one value per label: three bars A, B, C
 are one series with three values. Several series only compare groups
 over the same labels (2025 and 2026 per quarter); a series per bar
 leaves each bar off-centre in a slot for all of them. `unit` is shown
 once above the values ("k€", "hours").
+
+`kind: "pie"` draws a real pie chart: one series with a value per label,
+none negative; the template computes the shares and shows each with its
+percentage. Pass the plain values (`[9600, 1450, 480]`), not percentages
+you computed, and do not draw a pie some other way.
 
 1. Read the template's example first:
    `load_skill_resource(skill_name="typst_documents", resource_path="templates/invoice.example.json")`.

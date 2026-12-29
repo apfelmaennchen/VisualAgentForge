@@ -3838,13 +3838,17 @@ facts belong to the session, shared ones to the project.
       the VAF log a warning.
 - [ ] gemma4:26b, the same flow: no such notice (all text arrives).
 
-## 2026-12-29 (i): the chart's unit and series
+## 2026-12-29 (i): the chart's unit, series and pie
 
 - [ ] Workbench with `vaf_default`: "a bar chart of A 100, B 200, C 150 in
       Einheiten as PNG" → one series, the bars centred under their labels,
       "Einheiten" once above the values, no legend.
 - [ ] "revenue 2025 and 2026 per quarter as a bar chart" → two series, a
       legend, the bars side by side per quarter.
+- [ ] "a pie chart of my costs: rent 9600, power 1450, internet 480 €" →
+      `kind: "pie"` with the plain values, a round pie, the legend with
+      each value and its percentage (adding up to 100 %); no table or bar
+      chart instead.
 
 ## Worth writing down while testing
 

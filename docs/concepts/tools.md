@@ -313,8 +313,9 @@ compiler built into VAF (no LaTeX, no server). The template's agent
 
 - **template + data:** the model fills a template with JSON and the layout
   is done. The template skill brings `invoice` (sums and tax computed in
-  the template), `cv`, `letter` and `chart` (bar or line, drawn without
-  packages; one series per compared group, the unit once above the values), each with an `*.example.json` the model copies the structure
+  the template), `cv`, `letter` and `chart` (bar, line or pie, drawn without
+  packages; one series per compared group, the unit once above the values;
+  a pie's shares and percentages computed in the template), each with an `*.example.json` the model copies the structure
   from. This works well with small models; Typst itself they know less
   well.
 - **source:** Typst markup for anything else; the skill has a short cheat

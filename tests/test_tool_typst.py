@@ -267,3 +267,20 @@ def test_a_charts_unit_is_shown_once(project):
     assert not render(project, template="chart", data=data, output_name="c.pdf").is_error
     text = pymupdf.open(out(project, "c.pdf"))[0].get_text()
     assert text.count("Einheiten") == 1 and "200" in text
+
+
+def test_a_pie_chart_computes_its_shares(project):
+    """A model said a pie could not be drawn in plain Typst and laid out
+    a table instead: the template draws it and does the arithmetic."""
+    import pymupdf
+
+    data = {"lang": "de", "title": "Kosten", "kind": "pie", "unit": "€", "labels": ["Miete", "Strom", "Internet"],
+            "series": [{"name": "Kosten", "values": [600, 300, 100]}]}
+    assert not render(project, template="chart", data=data, output_name="pie.pdf").is_error
+    text = pymupdf.open(out(project, "pie.pdf"))[0].get_text()
+    assert "Miete: 600 € (60 %)" in text and "Internet: 100 € (10 %)" in text
+    for wrong, message in [({"series": data["series"] * 2}, "exactly one series"),
+                           ({"series": [{"name": "x", "values": [5, -1, 2]}]}, "negative"),
+                           ({"series": [{"name": "x", "values": [5, 1]}]}, "one value per label")]:
+        result = render(project, template="chart", data={**data, **wrong}, output_name="bad.pdf")
+        assert result.is_error and message in str(result)

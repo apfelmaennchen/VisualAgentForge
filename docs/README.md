@@ -44,6 +44,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-29
 
+- The `chart` template draws pie charts too (`kind: "pie"`): one series,
+  the shares and percentages computed in the template, an error for a
+  second series, a negative value or a value missing. A model had said a
+  pie could not be drawn in plain Typst and laid out something else.
 - The `chart` template of `typst_documents` shows its unit once above
   the values instead of at each (a word like "Einheiten" broke every
   value's line), and the skill says that three bars are one series with

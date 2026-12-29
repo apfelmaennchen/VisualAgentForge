@@ -1,5 +1,6 @@
-// A bar or line chart from numbers, drawn with Typst's own shapes (no
-// packages): for a report, a slide or as an SVG/PNG of its own.
+// A bar, line or pie chart from numbers, drawn with Typst's own shapes
+// (no packages): for a report, a slide or as an SVG/PNG of its own. The
+// template computes the shares and angles of a pie, not the model.
 // Data: see chart.example.json
 #import "_common.typ": *
 
@@ -7,7 +8,8 @@
 #let series = data.at("series", default: ())
 #let kind = data.at("kind", default: "bar")
 #let unit = data.at("unit", default: "")
-#let colors = (accent, rgb("#e07b39"), rgb("#4a9d5b"), rgb("#8e5ea2"), rgb("#c94f4f"))
+#let colors = (accent, rgb("#e07b39"), rgb("#4a9d5b"), rgb("#8e5ea2"), rgb("#c94f4f"),
+  rgb("#d4a72c"), rgb("#3aa3b5"), rgb("#7a7a7a"))
 
 #let values = series.map(s => s.at("values", default: ()).map(float)).flatten()
 #let top = if values == () { 1.0 } else { calc.max(..values, 0.0) }
@@ -34,8 +36,45 @@
 #v(0.4em)
 // The unit once above the values, not at each: a word ("Einheiten")
 // broke every value's line in the narrow column
-#if unit != "" { text(fill: muted, unit); v(0.2em) }
+#if unit != "" and kind != "pie" { text(fill: muted, unit); v(0.2em) }
 
+// A pie: one series, its values as shares of the whole. A wrong input is
+// an error, not a drawing that hides it (negative shares, a second series)
+#let pie() = {
+  if series.len() != 1 { panic("A pie chart takes exactly one series, not " + str(series.len()) + ".") }
+  let vals = series.at(0).at("values", default: ()).map(float)
+  if vals.len() != labels.len() { panic("A pie chart needs one value per label: " + str(vals.len()) + " values, " + str(labels.len()) + " labels.") }
+  if vals.any(v => v < 0) { panic("A pie chart cannot show negative values.") }
+  let total = vals.sum(default: 0.0)
+  if total <= 0 { panic("A pie chart needs values above 0.") }
+  let r = 3cm
+  grid(columns: (2 * r + 1cm, 1fr), align: horizon,
+    box(width: 2 * r, height: 2 * r, {
+      let start = -90deg
+      for (i, val) in vals.enumerate() {
+        let sweep = 360deg * val / total
+        // The arc as a polygon with a point at least every 2 degrees
+        let steps = calc.max(2, int(calc.ceil(sweep / 2deg)))
+        let points = ((r, r),)
+        for k in range(steps + 1) {
+          let a = start + sweep * k / steps
+          points.push((r + r * calc.cos(a), r + r * calc.sin(a)))
+        }
+        if val > 0 { place(polygon(fill: colors.at(calc.rem(i, colors.len())), stroke: 0.8pt + white, ..points)) }
+        start += sweep
+      }
+    }),
+    for (i, l) in labels.enumerate() {
+      let val = vals.at(i)
+      box(rect(width: 8pt, height: 8pt, fill: colors.at(calc.rem(i, colors.len()))))
+      h(0.4em)
+      [#l: #number(val)#if unit != "" { " " + unit } (#number(calc.round(val / total * 100, digits: 1)) %)]
+      linebreak()
+    },
+  )
+}
+
+#if kind == "pie" { pie() } else [
 #box(width: width + 1.6cm, height: height + 1.2cm, {
   // Grid lines with values
   let v = bottom
@@ -75,7 +114,9 @@
   }
 })
 
-#if series.len() > 1 {
+]
+
+#if kind != "pie" and series.len() > 1 {
   v(0.2em)
   for (si, s) in series.enumerate() {
     box(rect(width: 8pt, height: 8pt, fill: colors.at(calc.rem(si, colors.len()))))
