@@ -45,7 +45,7 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 ### 2026-12-30
 
 - `scripts/bench_table.sh`: `vaf bench` for several models in one
-  Markdown table, with VRAM, GTT and RAM read while each model is loaded
+  Markdown table, with the peaks of VRAM, GTT and RAM while each model runs
   (Linux, AMD GPU).
 
 ### 2026-12-29

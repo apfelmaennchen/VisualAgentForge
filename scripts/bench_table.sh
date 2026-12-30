@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# bench_table.sh: runs `vaf bench` for each model, reads VRAM, GTT and RAM
-# while the model is still loaded, and prints one Markdown table with a
+# bench_table.sh: runs `vaf bench` for each model, takes the peaks of VRAM, GTT and RAM
+# while it runs, and prints one Markdown table with a
 # column per model (Reddit-safe: the first header cell is not empty).
 #
 #   ./bench_table.sh [--option key=value ...] model[@key=value,...] ...
 #   ./bench_table.sh --option think=low qwen4 qwen4@draft_num_predict=2 mistral-5-nano
 #
 # --option applies to every model, model@key=value,key=value to that one.
-# VRAM and GTT come from the amdgpu driver (/sys/class/drm/card*/device),
+# VRAM, GTT and RAM are the peaks while the bench runs (sampled every
+# second; vaf bench unloads the model at its end). VRAM and GTT come from the amdgpu driver (/sys/class/drm/card*/device),
 # RAM from /proc/meminfo: Linux; without an AMD GPU VRAM and GTT read 0.
 # Run it in the VAF project folder. VAF_CMD changes the command
 # (default: "uv run vaf"). The full bench reports stay where vaf bench saves them.
@@ -59,8 +60,15 @@ for spec in "${models[@]}"; do
   # Other loaded models would count in VRAM and GTT
   ollama ps | awk 'NR > 1 {print $1}' | xargs -r -n1 ollama stop
   echo ">> $model$opt_text$own_text" >&2
+  # vaf bench unloads the model when it is done: memory is sampled every
+  # second while it runs, and the table shows the peaks
+  : > "$tmp/samples"
+  ( while :; do mem >> "$tmp/samples"; sleep 1; done ) &
+  sampler=$!
   $VAF_CMD bench "$model" "${options[@]}" "${own[@]}" | tee "$tmp/out" >&2
-  mem > "$tmp/mem"
+  kill "$sampler" 2>/dev/null; wait "$sampler" 2>/dev/null || true
+  LC_ALL=C awk -F'|' '{for (i = 1; i <= NF; i++) if ($i + 0 > m[i]) m[i] = $i + 0}
+    END {printf "%.1f|%.1f|%.1f|%.1f|%.1f\n", m[1], m[2], m[3], m[4], m[5]}' "$tmp/samples" > "$tmp/mem"
   # One line per model: header|load|gen|prefill|vram/gtt|ram|context
   LC_ALL=C awk -v head="$model$opt_text$own_text" -v memline="$(cat "$tmp/mem")" '
     function num(s) { gsub(/,/, "", s); return s + 0 }
