@@ -892,6 +892,35 @@ reboot, kernel 6.18.4 or newer). Measured here:
 - Tools then show "512 MB VRAM"; what the card holds `amdgpu_top` shows
   (VRAM and GTT together).
 
+**Two models side by side: Ollama unloads by its estimate, not by what
+the models take** (2026-12-30, Ollama 0.40.26, Vulkan, 57 GB GTT;
+`OLLAMA_NUM_PARALLEL=2`, `OLLAMA_KV_CACHE_TYPE=q8_0`,
+`OLLAMA_NUM_BATCH=2048`). `qwen4` in *Synthesize documents*
+(`text_summarizer`, `num_ctx` 32768) and `qwen3.8:27b` as Trico (65536)
+were loaded in turn, each evicting the other, though together they took
+about 39 GB (`ollama ps`: 22 + 17 GB). Ollama's log has two figures for
+the same load:
+
+| Metric | `qwen4`, 32768 | `qwen3.8:27b`, 65536 |
+|---|---|---|
+| llama.cpp, before loading (`projected to use`) | 21.6 GiB | – |
+| `ollama ps` | 22 GB | 17 GB |
+| Ollama's scheduler (`predicted`, evicting) | 36.2 GiB | 42.7 GiB |
+| … for a context of (`predicted_num_ctx`) | 65,536 | 131,072 |
+
+- The scheduler counts each agent's `num_ctx` once per parallel slot
+  (`OLLAMA_NUM_PARALLEL=2`: twice), and its estimate stays well above
+  what llama.cpp allocates: probably without the q8_0 cache and the
+  attention layers whose cache does not grow with the context (qwen4's
+  linear ones, gemma4's sliding window); not checked.
+- So 79 GiB "needed" against 57 available, and a model switch on every
+  hand-over between the flow and Trico (qwen4 loads in about 6 s).
+- What lowers the estimate: `OLLAMA_NUM_PARALLEL=1` (then one request
+  per model at a time: a flow loop's `concurrency` on one model waits)
+  and a smaller `num_ctx` where it is enough (Trico's conversation filled
+  27 % of 64K). The line `predicted=` in `journalctl -u ollama` shows
+  what Ollama reckons after a change. Not measured yet.
+
 ### The prompt cache
 
 Each tool round sends the whole conversation again; Ollama reads only the

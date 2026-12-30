@@ -61,6 +61,8 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 - Model benchmarks: Ollama with 0.5 GB VRAM and 57 GB GTT (as fast, with
   `num_gpu 99` only), and Gufo against Ollama on the same agent turn (qwen4 and NemoChonk).
   `qwen4` as Trico, used for real: unfit (thinks on and on, chases phantoms).
+  Two models side by side: Ollama unloads by an estimate far above what they take
+  (`OLLAMA_NUM_PARALLEL` counts the context per slot).
 - `scripts/backend_compare.py`: the same agent turn against Ollama and an
   OpenAI-compatible server such as Gufo, with time to first token,
   reading, writing and the cache per call; `--option` passes Ollama options
