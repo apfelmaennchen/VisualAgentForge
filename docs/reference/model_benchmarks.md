@@ -923,10 +923,30 @@ context, 0.5 GB VRAM and 57 GB GTT, Ollama 0.40.26 with `num_gpu 99`.
 | From the cache (per call) | 0 / 58 / 100 % | the same | the same |
 | Three calls, without loading | 9.0 s | 21.8 s | 27.4 s |
 
-- Reading about three times as fast and writing about two and a half
-  times; the caches work alike. One run each; Gufo had its model loaded
-  (7.2 s at its start), Ollama loaded in 6.2 s.
-- Gufo takes 29 GB of GPU memory for the model, its draft model and the
+The same turn with NemoChonk Nano 95B-A7B (Ollama: `mistral-5-nano`,
+family `nemochonk`; Gufo: `nemochonk-nano-95b-a7b-q4`, UD-Q4_K_XL, with
+`--stream-experts`), `think=low`, three runs on Gufo, two on Ollama:
+
+| Metric | Gufo, NemoChonk (runs 2 and 3) | Ollama `mistral-5-nano` (Q4_K_M) |
+|---|---|---|
+| Prefill (read, not cached) | 1,781–1,827 tok/s (the first run 1,395–1,686) | 536–552 |
+| Writing, the long answer (270–473 tokens) | 59–60 tok/s | 42 |
+| First token after the tool result | 2.8–2.9 s | 9.3 s |
+| From the cache (per call) | 0 / 57 / 100 % | the same |
+| Three calls, without loading | 14.0–15.4 s | 36.8–42.2 s (load 42.6–43.2 s) |
+
+- With qwen4 reading about three times as fast and writing about two and
+  a half times; with NemoChonk reading about 3.3 times, writing 1.4
+  times (Gufo's draft accepted about half its tokens, with qwen4 two
+  thirds and more). The caches work alike.
+- NemoChonk (60.3 GB) does not fit Gufo's GPU memory whole: with
+  `--stream-experts` it held 14.7 GB of GTT after the first run and 47.9 GB
+  after the third, the experts it used moved over; RAM was full beside
+  it (1.9 GB free), so nothing else of size runs at the same time.
+  Ollama loads its 51 GB each time from the SSD, as the file does not fit
+  the page cache beside it.
+- qwen4: one run each; Gufo had its model loaded (7.2 s at its start),
+  Ollama loaded in 6.2 s. Gufo takes 29 GB of GPU memory for the model, its draft model and the
   image projector, and up to 16.5 GB of RAM for its prompt cache, against
   22 GB for Ollama; at its start it takes the model's whole context
   (1M tokens, 31 GB of cache) unless `--context` says less.
