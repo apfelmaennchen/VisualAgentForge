@@ -3945,6 +3945,17 @@ facts belong to the session, shared ones to the project.
 - [ ] Globe icon with a page in the knowledge base already: the message
       names its file; deleted, the page is taken again.
 
+## 2026-12-30 (j): Summarize a document in groups
+
+- [ ] *Summarize a document* on a whole book (Keet's *An Introduction to
+      Ontology Engineering*, 18 chunks a part, 32k): the run shows
+      `stage` with a few group overviews, the overview names what the
+      book says on the focus; before it failed with "prompt is longer
+      than the context length".
+- [ ] A paper of 10–20 pages: `groups` empty, one overview call as before.
+- [ ] *Synthesize documents* over a folder with a book in it: the book is
+      among the sources, not under "Sources not used".
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -301,7 +301,9 @@ in *Knowledge* (no agent deletes files).
   document of a folder and writes a dossier on one question; both have
   *Chunks per part* (`portion`, default 18, about 4,700 tokens): how much
   one model call reads. Smaller parts give closer summaries and more
-  calls; part, prompt and answer must fit the summarizer's context.
+  calls; part, prompt and answer must fit the summarizer's context. A
+  book's part summaries can outgrow it too: more than four parts' worth
+  are combined in groups first, then into the overview.
   *Collect sources* fills such a folder from the web: search (with
   *Also scholarly papers* in OpenAlex too), read, rate, your choice,
   `knowledge_add`; URLs the knowledge base holds already are left out. *Bibliography* lists the documents of a

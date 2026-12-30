@@ -44,6 +44,14 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-30
 
+- *Summarize a document* (pack *text*) on a book: when the part summaries
+  are more than one overview call can take (four parts' worth, by *Chunks
+  per part*), they are combined in groups first and the overview is
+  written from the groups' overviews. Keet's ontology engineering book gave
+  43,000 tokens of part summaries, and its overview failed at a 32k
+  context, so *Synthesize documents* left it out. Shorter documents get
+  one overview call as before. Existing projects get it with
+  `vaf examples update text`.
 - One file per URL in the knowledge base: `knowledge_add`, the globe icon
   and `vaf knowledge add` refuse a URL taken before (also with a trailing
   slash, a `#…` part or after a redirect) and name its file; delete it to
