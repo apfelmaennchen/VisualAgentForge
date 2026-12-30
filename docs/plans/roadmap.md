@@ -231,6 +231,24 @@ vaf knowledge reindex [--project P] [--folder F]
      shows) or the printed number (front matter in roman numerals, a
      book starting at 15); the index is simple and always there. Other
      formats with pages (presentations: slide numbers) could follow.
+   - **Duplicates in the knowledge base** (idea 2026-12-30, after the
+     release): today nothing finds them. The index tracks a file by path,
+     size and modification time (to skip unchanged ones), so the same
+     content under two names (`paper.pdf` and `paper (1).pdf`, a PDF and
+     its Markdown copy) is indexed twice; *Collect sources* drops
+     duplicate URLs only among one run's hits, not against what is
+     already there; the search shows the same passage from two files as
+     two hits, which take two places of the results, and a dossier can
+     count one source twice. Three steps, each on its own:
+     1. a hash of the converted text per file in the index; the
+        knowledge view marks "same content as …", a person decides what
+        to delete;
+     2. the search merges equal chunks of several files into one hit
+        with all the file names;
+     3. *Collect sources* checks a URL and the content against the
+        knowledge base before it saves.
+     Near-duplicates (two versions of a paper) a hash does not find; that
+     would need similarity over the vectors, much more work.
 3. **Further UI elements** (collect here):
    - ✅ Start form for declared flow inputs (A/M2), ✅ HITL panel (A/M3).
    - ✅ Tasks view (run a task like a flow step), task as prompt in the
