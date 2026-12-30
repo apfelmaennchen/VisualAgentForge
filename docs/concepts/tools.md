@@ -156,6 +156,7 @@ These calls wait for a person by default:
 | `imap_set_flags` | when it sets `\Deleted` |
 | `generic_api_request` | every method except `GET` |
 | `memory_store_fact` | once outside content is in the conversation ([why](#outside-content-and-lasting-facts)) |
+| `write_text_file` | when `replace` makes a file more than 40 % shorter: the card names both lengths (a model asked to edit a file rewrote it and lost half; the old version is kept as a dated copy either way) |
 
 The chat and the flow run view show an approval card with the exact
 arguments (recipient, subject, text, attachments …), and the reason when a

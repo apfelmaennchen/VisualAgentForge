@@ -3903,6 +3903,15 @@ facts belong to the session, shared ones to the project.
 - [ ] Uploading a file of the same name over it, or deleting it: the link
       is gone.
 
+## 2026-12-30 (f): write_text_file asks before it cuts a file down
+
+- [ ] Trico with a draft of a few thousand characters, asked "rewrite it in
+      three sentences": an approval card "Replaces <name> (… characters) by
+      a text of … characters, …% shorter"; *Reject*: the file is unchanged,
+      no dated copy; *Approve*: replaced, the old one kept as a dated copy.
+- [ ] A change that keeps the length (a section rewritten with
+      `replace: true`) and `edit_text_file`: no card.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -66,6 +66,48 @@ def test_replacing_keeps_the_old_version(workbench, monkeypatch):
     assert not list(folder.glob("blueprint_hybrid*"))  # another draft's name is not touched
 
 
+def test_replacing_a_file_by_a_much_shorter_text_waits_for_a_person(workbench):
+    """gemma4:26b rewrote a file it was to edit and lost half of it; the
+    word in its answer did not stop it. Such a call now waits for approval,
+    the card says both lengths; a rejected call leaves the file as it was."""
+    from visual_agent_forge.backend.services.approval_service import ApprovalDecision
+
+    p = workbench.project
+    target = workbench.root / "trico" / "blueprint.md"
+    old = "# Blueprint\n\n" + "A part that must stay. " * 100
+    run_tool(write_text_file, p, session_id="trico", name="blueprint.md", text=old)
+    asked = []
+
+    def reject(tool_name, args, reason=None):
+        asked.append(reason)
+        return ApprovalDecision(approved=False, status="rejected")
+
+    result = run_tool(write_text_file, p, session_id="trico", name="blueprint.md", text="# Blueprint\n\nShort.",
+                      replace=True, approve=reject)
+    assert result.is_error and "rejected" in str(result) and target.read_text(encoding="utf-8") == old
+    assert asked == [f"Replaces blueprint.md ({len(old):,} characters) by a text of 19 characters, 99% shorter. "
+                     "The old version is kept as a dated copy beside it."]
+    assert not list(target.parent.glob("blueprint.*-*-*_*.md"))  # nothing written, no copy
+
+    # Not for a new file, a text about as long, or a file only a little shorter
+    asked.clear()
+    for text in (old + " More.", old[: int(len(old) * 0.7)]):
+        assert not run_tool(write_text_file, p, session_id="trico", name="blueprint.md", text=text,
+                            replace=True, approve=reject).is_error
+    assert not run_tool(write_text_file, p, session_id="trico", name="new.md", text="x", approve=reject).is_error
+    assert asked == []
+
+
+def test_the_flow_check_says_when_write_text_file_asks():
+    """A flow's tool step cannot know the file's length beforehand: with
+    replace a warning to approve it, without none."""
+    from visual_agent_forge.backend.services.flows.flow_check_service import _approval_needed
+
+    flag = write_text_file.requires_approval
+    assert _approval_needed(flag, {"name": "a.md", "text": "x", "replace": True}) is None
+    assert _approval_needed(flag, {"name": "a.md", "text": "x"}) is False
+
+
 def test_only_text_and_never_a_shared_file(workbench):
     p = workbench.project
     assert run_tool(write_text_file, p, name="table.xlsx", text="x").is_error

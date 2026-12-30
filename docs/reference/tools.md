@@ -257,7 +257,7 @@ Reads a document from the work or knowledge folder as text: Markdown, text, JSON
 
 Saves a text file (Markdown, text, JSON, YAML, CSV, XML, SVG, TOML, LaTeX, Typst; no scripts or HTML) in your work folder: a draft, notes, a plan or data to work on over time. The work folder is the chat's or the flow run's own folder in the project's workbench (in a loop of a flow, the pass's folder in it); give a file name only, no folder. The answer names the path; move_file files it into a project folder afterwards. An existing file of that name is only replaced with replace=true (its old version is kept as a dated copy); to change parts of it, use edit_text_file.
 
-**Data in flows:** {path, characters, replaced, backup}: path relative to the project (workbench/<work folder>/<name>); backup the old version's dated copy when one was replaced, else null
+**Approval:** when replace makes a file more than 40% shorter · **Data in flows:** {path, characters, replaced, backup}: path relative to the project (workbench/<work folder>/<name>); backup the old version's dated copy when one was replaced, else null
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|

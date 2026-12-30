@@ -44,6 +44,11 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-30
 
+- `write_text_file`: replacing a file by a text more than 40 % shorter waits
+  for your approval, the card says both lengths. gemma4:26b, asked to edit a
+  file, rewrote it and lost half; the warning in the tool's answer did not
+  stop it. A flow's tool step with `replace` gets a check warning to set
+  `approve: true`.
 - Knowledge: a file taken from a URL (a web page, a PDF link through
   `knowledge_add`) keeps its URL; the file list and the chunk view show it
   as a link, `knowledge_search` names it in every hit (`source`). A
