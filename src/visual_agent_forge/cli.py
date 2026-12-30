@@ -326,7 +326,7 @@ async def cmd_flow_check(args) -> int:
         FlowLoaderError,
         FlowLoaderService,
     )
-    from visual_agent_forge.schemas.flows import validate_form_values
+    from visual_agent_forge.schemas.forms import validate_form_values
 
     project = resolve_project(args.project)
     try:

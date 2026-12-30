@@ -15,7 +15,8 @@ from visual_agent_forge.backend.services.flows.step_handlers import BaseStepHand
 from visual_agent_forge.backend.services.flows.flow_files import take_files
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.flow_runs import FlowRunState, FlowRunStatus, StepRunStatus
-from visual_agent_forge.schemas.flows import StepType, validate_form_values
+from visual_agent_forge.schemas.flows import StepType
+from visual_agent_forge.schemas.forms import validate_form_values
 
 CHECKED = {
     "Lübeck": {"weather": "Sat sunny, Sun cloudy", "rain_probability": 10, "max_temp_c": 22,
@@ -291,7 +292,7 @@ def mail(monkeypatch, project):
 
 def start_inputs(flow, values):
     """The inputs as the start form hands them over (defaults, optional ones as None)."""
-    from visual_agent_forge.schemas.flows import validate_form_values
+    from visual_agent_forge.schemas.forms import validate_form_values
 
     return validate_form_values(flow.inputs, values, use_defaults=True)
 

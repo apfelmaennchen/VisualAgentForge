@@ -12,7 +12,8 @@ from visual_agent_forge.backend.api.v1.endpoints import flows as flows_endpoint
 from visual_agent_forge.backend.core.project_loader import get_current_project
 from visual_agent_forge.backend.services.flows.flow_executor_service import FlowExecutorService
 from visual_agent_forge.backend.services.flows.flow_run_manager import FlowRunManager
-from visual_agent_forge.schemas.flows import FormField, StepType, validate_form_values
+from visual_agent_forge.schemas.flows import StepType
+from visual_agent_forge.schemas.forms import FormField, validate_form_values
 
 FIELDS = [
     FormField(name="topics", type="list", description="One topic per line"),

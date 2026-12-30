@@ -223,7 +223,7 @@ def test_a_list_for_a_text_input_and_an_explicit_string():
     "['a', 'b']", which '{{ q | string }}' turned back into a list: the
     search tool refused it three rounds in a row."""
     from visual_agent_forge.backend.services.flows.input_resolver_service import InputResolverService
-    from visual_agent_forge.schemas.flows import FormField, validate_form_values
+    from visual_agent_forge.schemas.forms import FormField, validate_form_values
 
     values = validate_form_values([FormField(name="q", type="textarea")], {"q": ["calling", "job crafting"]},
                                   use_defaults=True)
@@ -237,7 +237,7 @@ def test_example_inputs_in_words_find_the_named_input():
     """The builder names 'EMail Adresse' email_adresse (label "EMail
     Adresse"); the person's example line still fills it."""
     from visual_agent_forge.backend.services.flows.flow_trial import parse_inputs
-    from visual_agent_forge.schemas.flows import FormField
+    from visual_agent_forge.schemas.forms import FormField
 
     fields = [FormField(name="email_adresse", type="text", label="EMail Adresse"), FormField(name="agent", type="text")]
     assert parse_inputs("EMail Adresse: sof@example.com\nAgent: trico", fields) == {
@@ -414,7 +414,7 @@ def test_a_form_default_is_shown_whole():
     field's items a line each, structured data as JSON, never cut (the
     display of values cuts at 20,000 characters; a prefilled list sent back
     unchanged came back cut)."""
-    from visual_agent_forge.schemas.flows import form_default_text
+    from visual_agent_forge.schemas.forms import form_default_text
 
     tasks = [{"person": "Anna", "task": "x" * 30_000}]
     assert json.loads(form_default_text("textarea", tasks)) == tasks

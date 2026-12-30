@@ -1384,9 +1384,10 @@ in this order:
 5. **The other large modules** (no module over about 800 lines, see
    CLAUDE.md), split by subject when a change touches them:
    `frontend/.../flow_ui.py` (1,433), `trigger_service.py` (1,239, item 2),
-   `flow_editor.py` (1,226), `chat_ui_class.py` (1,110),
-   `schemas/flows.py` (965). ✅ `cli.py` (1,105): the bench and knowledge
-   commands in `cli_bench.py` and `cli_knowledge.py` (2026-12-06).
+   `flow_editor.py` (1,226), `chat_ui_class.py` (1,110). ✅ `cli.py`
+   (1,105): the bench and knowledge commands in `cli_bench.py` and
+   `cli_knowledge.py` (2026-12-06). ✅ `schemas/flows.py` (965): the form
+   fields and their values in `schemas/forms.py` (2026-12-30, 807 left).
 6. **Two tests that fail now and then on CI** (2026-12-11), in code that
    runs in background threads and tasks; neither reproduced locally
    (30 single runs, 15 of its module, 12 under CPU load), and a stress

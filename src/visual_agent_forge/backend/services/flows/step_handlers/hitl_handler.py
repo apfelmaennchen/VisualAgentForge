@@ -21,7 +21,8 @@ from visual_agent_forge.backend.services.flows.step_handlers.base import (
 from visual_agent_forge.backend.services.flows.step_handlers.step_runner import (
     AwaitingInputError,
 )
-from visual_agent_forge.schemas.flows import FlowStep, validate_form_values
+from visual_agent_forge.schemas.flows import FlowStep
+from visual_agent_forge.schemas.forms import validate_form_values
 
 
 class HitlStepHandler(BaseStepHandler):

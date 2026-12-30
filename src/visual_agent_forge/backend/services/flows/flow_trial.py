@@ -42,8 +42,8 @@ from visual_agent_forge.backend.services.flows.step_handlers.loop_handler import
 from visual_agent_forge.backend.services.flows.step_handlers.script_handler import ScriptStepHandler
 from visual_agent_forge.backend.services.flows.step_handlers.tool_handler import ToolStepHandler
 from visual_agent_forge.schemas.flow_runs import FlowRunState, StepRunStatus
-from visual_agent_forge.schemas.flows import (FlowConfig, FlowProblem, FlowStep, StepType, form_default_text, input_name,
-                                            validate_form_values)
+from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, FlowStep, StepType, input_name
+from visual_agent_forge.schemas.forms import form_default_text, validate_form_values
 
 LOOP_ITEMS = 2
 # A loop that keeps going past failures (on_error: collect/continue) expects

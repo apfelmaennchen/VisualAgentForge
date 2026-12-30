@@ -50,7 +50,8 @@ from visual_agent_forge.schemas.flow_runs import (
     utc_now,
 )
 from visual_agent_forge.backend.services.flows.flow_check_service import check_flow
-from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem, validate_form_values
+from visual_agent_forge.schemas.flows import FlowConfig, FlowProblem
+from visual_agent_forge.schemas.forms import validate_form_values
 
 
 CHANGED_FLOW = (
