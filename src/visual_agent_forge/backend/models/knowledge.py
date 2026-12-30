@@ -42,6 +42,22 @@ class KnowledgeFile(Base):
     )
 
 
+class KnowledgeSource(Base):
+    """Where a knowledge file came from: the URL a page or a document was
+    taken from (knowledge_add, the globe icon, `vaf knowledge add`). Apart
+    from KnowledgeFile, which indexing rewrites: a rebuild keeps it, only
+    deleting the file (or replacing it by an upload) ends it. A downloaded
+    PDF has no other trace of its link."""
+
+    __tablename__ = "knowledge_sources"
+
+    file_path = Column(String, primary_key=True)  # relative to the knowledge folder
+    url = Column(Text, nullable=False)
+    retrieved_at = Column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
+    )
+
+
 class KnowledgeIndex(Base):
     """The one record of how the index's vectors were made (see
     services/knowledge/vector_index.py): vectors of another model, size or

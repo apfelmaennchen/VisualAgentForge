@@ -63,6 +63,7 @@ def test_the_search_endpoint_reranks_on_request(monkeypatch):
     from visual_agent_forge.schemas.knowledge import SearchRequest
 
     asked = []
+    monkeypatch.setattr(endpoint.sources, "of", lambda db, paths: {})
     monkeypatch.setattr(endpoint.knowledge_service, "search_hybrid",
                         lambda db, query, sub_path=None, limit=5: asked.append(limit) or hits(limit))
     monkeypatch.setattr(endpoint.reranker, "rerank",

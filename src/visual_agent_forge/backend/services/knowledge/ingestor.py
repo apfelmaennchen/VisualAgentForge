@@ -21,7 +21,14 @@ from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
-from visual_agent_forge.backend.services.knowledge import embeddings, file_text, language, markdown_cleanup, vector_index
+from visual_agent_forge.backend.services.knowledge import (
+    embeddings,
+    file_text,
+    language,
+    markdown_cleanup,
+    sources,
+    vector_index,
+)
 from visual_agent_forge.backend.services.knowledge.markdown_chunker import (
     MarkdownChunker,
 )
@@ -76,9 +83,11 @@ def delete_chunks(db: Session, rel_path: str) -> int:
 
 
 def forget_file(db: Session, rel_path: str) -> None:
-    """Removes a file from the index: its chunks and its record (no commit)."""
+    """Removes a file from the index: its chunks, its record and its source
+    (no commit). Only for a file that is gone or deleted."""
     delete_chunks(db, rel_path)
     db.query(KnowledgeFile).filter(KnowledgeFile.file_path == rel_path).delete()
+    sources.forget(db, [rel_path])
 
 
 class KnowledgeIngestor:

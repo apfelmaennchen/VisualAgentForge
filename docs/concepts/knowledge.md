@@ -28,6 +28,14 @@ knowledge/
   file you attached). His tool `knowledge_add` does what the globe and
   book icons do, after you approve the call; a flow can use it too (with
   `approve: true` and a review step before it).
+- **Where a file came from:** what came from a URL (a page through the
+  globe icon or `knowledge_add`, a PDF link, `vaf knowledge add`) keeps
+  its URL in the index. The file list and the chunk view show it as a
+  link, every search hit names it (`Source:`, in a flow the field
+  `source`), so a dossier can link its sources. A page saved as Markdown
+  also names it in its first lines. The URL goes when the file is deleted
+  or replaced by an upload; files added before 2026-12-30 have none
+  (add them again from their URL to get it).
 - A file added while an index update runs (a flow adding its sources one
   by one) is indexed right after that run: a run reads the folder's file
   list when it starts, so its folder gets one more run of its own. You do

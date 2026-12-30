@@ -400,9 +400,9 @@ Lists the folders of the project's knowledge base. Use it before searching to pa
 
 ### `knowledge_search`
 
-Searches the project's knowledge base (hybrid: meaning + keywords). Returns matching chunks with chunk_id, file, language, section and a snippet. Read the text around a hit with knowledge_fetch_context_window. Keywords are only found in the language they are written in: when the knowledge base has documents in several languages (the result says which), put the question in each of them into 'alternatives', e.g. query 'EVA duration', alternatives ['Dauer Außeneinsatz Mondoberfläche']. No fitting hit: search again with other words.
+Searches the project's knowledge base (hybrid: meaning + keywords). Returns matching chunks with chunk_id, file, its source (the URL it was taken from, if any), language, section and a snippet. Read the text around a hit with knowledge_fetch_context_window. Keywords are only found in the language they are written in: when the knowledge base has documents in several languages (the result says which), put the question in each of them into 'alternatives', e.g. query 'EVA duration', alternatives ['Dauer Außeneinsatz Mondoberfläche']. No fitting hit: search again with other words.
 
-**Data in flows:** {hits: [{chunk_id, file, language, section, score, text}]}, text is the whole chunk · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
+**Data in flows:** {hits: [{chunk_id, file, source, language, section, score, text}]}, text is the whole chunk; source: the URL the file was taken from, null for a file that came from none · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|

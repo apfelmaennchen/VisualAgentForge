@@ -25,7 +25,7 @@ from visual_agent_forge.backend.forge.tools.library.file_download_tool import do
 from visual_agent_forge.backend.forge.tools.path_resolver import resolve_read_path, workbench_root
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.backend.services.knowledge import web_import
+from visual_agent_forge.backend.services.knowledge import sources, web_import
 from visual_agent_forge.backend.services.knowledge.knowledge_status import (
     add_work_file,
     create_folder,
@@ -71,6 +71,8 @@ def knowledge_add(
             # A document behind the URL: into the work folder first, as download_file does
             loaded = download_file(_project, _session_id, url=source, _json_output=True)
             result, indexing = _add_file(_project, _session_id, loaded["files"][0], folder)
+            # The file alone does not say where it came from (a page names it in its text)
+            sources.remember(_project, result.saved[0], source)
         else:
             page, result, indexing = web_import.add(_project, source, WEB_FOLDER if folder is None else folder)
             title = page.title

@@ -602,6 +602,8 @@ class KnowledgeUI:
             ui.badge(label, color=color).classes("w-24 flex-none justify-center")
             with ui.column().classes("gap-0 flex-1 min-w-0 overflow-hidden"):
                 ui.label(short_path(info.path, self.folder)).classes("w-full text-sm text-slate-800 truncate")
+                if info.source:
+                    source_link(info.source)
                 if info.error:
                     ui.label(info.error).classes("w-full text-xs text-rose-600 truncate").tooltip(info.error)
                 elif info.status in STATUS_HELP:
@@ -633,6 +635,8 @@ class KnowledgeUI:
                 ui.label(where).classes("text-sm text-slate-800 truncate flex-1")
                 if hit.chunk_index is not None:
                     ui.label(f"chunk {hit.chunk_index}").classes("text-xs text-slate-500 flex-none")
+            if hit.source:
+                source_link(hit.source)
             ui.label(score_line(hit)).classes("text-xs text-sky-700")
             ui.label(content[:SNIPPET] + ("…" if len(content) > SNIPPET else "")).classes(
                 "text-xs text-slate-600"
@@ -640,10 +644,18 @@ class KnowledgeUI:
 
 
 
+def source_link(url: str) -> None:
+    """Where a file came from, opened in a new tab (not the row's or card's own click)."""
+    ui.link(url, url, new_tab=True).classes("w-full text-xs text-sky-700 truncate block").tooltip(
+        f"Taken from {url}").on("click.stop", lambda: None)
+
+
 def render_chunks(data: FileChunks, selected: int | None) -> None:
     """A file's chunks as cards, the `selected` one marked and scrolled to."""
     sizes = [approx_tokens(c.content) for c in data.chunks]
     ui.label(data.path).classes("text-sm font-bold text-slate-800 break-all")
+    if data.source:
+        source_link(data.source)
     if not data.chunks:
         ui.label("Not in the index.").classes("text-xs text-slate-500")
         return

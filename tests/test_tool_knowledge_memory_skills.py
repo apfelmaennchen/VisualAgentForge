@@ -492,11 +492,17 @@ def test_knowledge_search_gives_flows_the_hits(monkeypatch):
 
     rows = [{"chunk_id": 7, "file_path": "a.md", "header_path": "Intro", "rrf_score": 0.0321, "distance": 0.2,
              "content": "Full text of the chunk."}]
-    monkeypatch.setattr(module, "with_knowledge", lambda project, work: (rows, {"a.md": "en"}, {"en": 1}))
+    rows.append({**rows[0], "chunk_id": 8, "file_path": "b.pdf"})
+    monkeypatch.setattr(module, "with_knowledge", lambda project, work: (
+        rows, {"a.md": "en"}, {"en": 1}, {"b.pdf": "https://arxiv.org/pdf/1201.4089v3"}))
     executor = ToolExecutor([module.knowledge_search], context={"_project": None, "_json_output": True})
     data = executor.execute("knowledge_search", {"query": "intro"}).data
-    assert data == {"hits": [{"chunk_id": 7, "file": "a.md", "language": "en", "section": "Intro", "score": 0.0321,
-                              "text": "Full text of the chunk."}]}
+    # source is always there: the URL a file was taken from, null for one that came from none
+    assert data == {"hits": [
+        {"chunk_id": 7, "file": "a.md", "source": None, "language": "en", "section": "Intro", "score": 0.0321,
+         "text": "Full text of the chunk."},
+        {"chunk_id": 8, "file": "b.pdf", "source": "https://arxiv.org/pdf/1201.4089v3", "language": None,
+         "section": "Intro", "score": 0.0321, "text": "Full text of the chunk."}]}
 
 
 def test_languages_of_the_knowledge_base_and_several_phrasings(knowledge):

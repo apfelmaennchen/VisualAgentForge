@@ -3892,6 +3892,17 @@ facts belong to the session, shared ones to the project.
 - [ ] An approval (e.g. `knowledge_add`) during such a turn still shows its
       card, and a stopped job still ends at once.
 
+## 2026-12-30 (e): the source URL of knowledge files
+
+- [ ] *Collect sources* with a PDF among the kept sources: in *Knowledge*
+      the PDF's row shows its URL as a link (opens in a new tab, the row's
+      chunks do not open), the chunk view shows it under the file name.
+- [ ] A web page through the globe icon: the same, the link of the page.
+- [ ] Trico asked "where does this come from?" after a `knowledge_search`
+      hit from the middle of the PDF: he names the URL from the hit.
+- [ ] Uploading a file of the same name over it, or deleting it: the link
+      is gone.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

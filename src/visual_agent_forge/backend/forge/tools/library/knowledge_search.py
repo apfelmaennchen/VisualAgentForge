@@ -22,7 +22,7 @@ from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.schemas.tools import ToolCategory
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.core.logger import logger
-from visual_agent_forge.backend.services.knowledge import knowledge_service, language, reranker
+from visual_agent_forge.backend.services.knowledge import knowledge_service, language, reranker, sources
 from visual_agent_forge.config import settings
 
 SNIPPET_LENGTH = settings.DEFAULT_SNIPPET_LENGTH
@@ -106,13 +106,15 @@ def rerank(query: str, candidates: list[dict[str, Any]], count: int, mode: str) 
     external_content=True,
     description=(
         "Searches the project's knowledge base (hybrid: meaning + keywords). Returns "
-        "matching chunks with chunk_id, file, language, section and a snippet. Read the text around a "
+        "matching chunks with chunk_id, file, its source (the URL it was taken from, if any), language, "
+        "section and a snippet. Read the text around a "
         "hit with knowledge_fetch_context_window. Keywords are only found in the language they are "
         "written in: when the knowledge base has documents in several languages (the result says "
         "which), put the question in each of them into 'alternatives', e.g. query 'EVA duration', "
         "alternatives ['Dauer Außeneinsatz Mondoberfläche']. No fitting hit: search again with other words."
     ),
-    data_note='{hits: [{chunk_id, file, language, section, score, text}]}, text is the whole chunk',
+    data_note='{hits: [{chunk_id, file, source, language, section, score, text}]}, text is the whole chunk; '
+              'source: the URL the file was taken from, null for a file that came from none',
     read_only=True,
 )
 def knowledge_search(
@@ -138,19 +140,21 @@ def knowledge_search(
 
     mode = settings.KNOWLEDGE_RERANK
 
-    def search(db: Any) -> tuple[list[dict[str, Any]], dict[str, str], dict[str, int]]:
+    def search(db: Any) -> tuple[list[dict[str, Any]], dict[str, str], dict[str, int], dict[str, str]]:
         if mode == "off":
             rows = knowledge_service.search_queries(db, queries, sub_path=sub_path, limit=count)
         else:
             rows = rerank(query, knowledge_service.search_queries(
                 db, queries, sub_path=sub_path, limit=max(count, settings.RERANK_CANDIDATES)), count, mode)
-        languages = knowledge_service.file_languages(db, sorted({r["file_path"] for r in rows}))
-        return rows, languages, knowledge_service.language_counts(db)
+        files = sorted({r["file_path"] for r in rows})
+        languages = knowledge_service.file_languages(db, files)
+        return rows, languages, knowledge_service.language_counts(db), sources.of(db, files)
 
-    rows, languages, counts = with_knowledge(_project, search)
+    rows, languages, counts, urls = with_knowledge(_project, search)
     if _json_output:
         return {"hits": [
-            {"chunk_id": r["chunk_id"], "file": r["file_path"], "language": languages.get(r["file_path"]),
+            {"chunk_id": r["chunk_id"], "file": r["file_path"], "source": urls.get(r["file_path"]),
+             "language": languages.get(r["file_path"]),
              "section": r["header_path"], "score": round(float(r["rrf_score"]), 4),
              **({"rerank": r["rerank_score"]} if "rerank_score" in r else {}), "text": r["content"] or ""}
             for r in rows
@@ -177,7 +181,8 @@ def knowledge_search(
         results.append(
             f"[{index}] Chunk ID: {row['chunk_id']}\n"
             f"File: {row['file_path']} (Section: {row['header_path']})\n"
-            f"{details}Score: {row['rrf_score']:.4f}\n"
+            + (f"Source: {urls[row['file_path']]}\n" if row["file_path"] in urls else "")
+            + f"{details}Score: {row['rrf_score']:.4f}\n"
             f"Snippet: {snippet}\n"
         )
     return head + "\n".join(results)

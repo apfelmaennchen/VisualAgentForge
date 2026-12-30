@@ -44,6 +44,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-30
 
+- Knowledge: a file taken from a URL (a web page, a PDF link through
+  `knowledge_add`) keeps its URL; the file list and the chunk view show it
+  as a link, `knowledge_search` names it in every hit (`source`). A
+  downloaded paper had no trace of its link before.
 - A chat with a long tool result (a paper read with `read_file`) and much
   thinking no longer falls behind the model and grows the server to many GB:
   a reader that is slower than the stream keeps only the newest state
