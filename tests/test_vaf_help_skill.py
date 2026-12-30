@@ -105,8 +105,10 @@ def test_trico_searches_the_knowledge_base_but_delegates_reading():
 
     trico = agent_loader.load_from_file(agent_loader.BUILTIN_AGENTS_DIR / "trico.md")
     knowledge = {t for t in trico.tools if t.startswith("knowledge_")}
-    # knowledge_add files a source (after approval), it reads nothing
-    assert knowledge == {"knowledge_search", "knowledge_add"} and "delegate_knowledge" in trico.skills
+    # knowledge_add files a source (after approval), knowledge_list_files
+    # lists the files with their sources: neither reads a document
+    assert knowledge == {"knowledge_search", "knowledge_add", "knowledge_list_files"}
+    assert "delegate_knowledge" in trico.skills
     assert "run_sub_agent" in trico.tools
 
 

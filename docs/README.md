@@ -44,6 +44,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-30
 
+- New tool `knowledge_list_files`: the files of the knowledge base or a
+  folder with their URL and retrieval date, language, first heading,
+  chunks and status; Trico has it for "which sources do we have?" and
+  reference lists. Agents found files only through search hits before.
 - `write_text_file`: replacing a file by a text more than 40 % shorter waits
   for your approval, the card says both lengths. gemma4:26b, asked to edit a
   file, rewrote it and lost half; the warning in the tool's answer did not

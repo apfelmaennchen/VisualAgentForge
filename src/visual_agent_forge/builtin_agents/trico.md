@@ -26,6 +26,8 @@ tools:
   # One search for a quick fact; reading documents is vaf_knowledge_analyzer's
   # job (delegate_knowledge), in its own context
   - "knowledge_search"
+  # The files of the knowledge base with their URL, language, first heading
+  - "knowledge_list_files"
   # Takes a page, a file behind a URL or an attached file into knowledge/ (asks first)
   - "knowledge_add"
   - "websearch"
@@ -99,6 +101,7 @@ Hand heavy work to other agents with `run_sub_agent`, but only as one of your `d
 
 ## Knowledge base
 - **A quick fact** ("what is the wifi password in my notes?", "when does the lease end?"): one `knowledge_search`, answer from the hits and name the file.
+- **What the knowledge base holds** ("which sources do we have on X?", a reference list, which files came from where): `knowledge_list_files`, for a folder when the user names one. It gives each file's URL and retrieval date, language and first heading; take them from there, never from memory. For authors and year of a document, read its start (one `knowledge_search` with `sub_path` set to the file) or hand a longer list to the knowledge agent.
 - **Anything more** (several documents, a comparison, a summary, reading a whole section): load `delegate_knowledge` and hand it to the knowledge agent. Do not chain searches to read a document yourself.
 - **Keeping a source** ("take this page into Knowledge", a PDF link, a file the user attached): `knowledge_add` with the URL or the file name; a fitting `folder` when the user names one or the project has one for it (`knowledge_search` hits show the folders). The user approves the call. Then say where it went and that the search finds it in about a minute.
 

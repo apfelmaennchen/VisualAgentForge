@@ -35,7 +35,9 @@ knowledge/
   `source`), so a dossier can link its sources. A page saved as Markdown
   also names it in its first lines. The URL goes when the file is deleted
   or replaced by an upload; files added before 2026-12-30 have none
-  (add them again from their URL to get it).
+  (add them again from their URL to get it). `knowledge_list_files` lists
+  the files of a folder with their URL and the day each was taken, for a
+  list of sources.
 - A file added while an index update runs (a flow adding its sources one
   by one) is indexed right after that run: a run reads the folder's file
   list when it starts, so its folder gets one more run of its own. You do
@@ -282,8 +284,10 @@ in *Knowledge* (no agent deletes files).
   embeddings model was trained with for search queries (Qwen3-Embedding:
   "Instruct: … Query: …"; also mxbai-embed-large and
   snowflake-arctic-embed); documents are embedded as they are.
-- Agents use five tools, each for one purpose: `knowledge_list_structure`
-  (folders), `knowledge_search` (where is something), `knowledge_fetch_context_window`
+- Agents use six tools, each for one purpose: `knowledge_list_structure`
+  (folders), `knowledge_list_files` (the files with their URL, retrieval
+  date, language, first heading and status: a list of sources),
+  `knowledge_search` (where is something), `knowledge_fetch_context_window`
   (the text around a hit; 0/0 for the chunk alone), `knowledge_file_outline`
   (a file's sections with their chunk ranges, and reading portions,
   `windows`, of at most `max_chunks` chunks, default 50) and `knowledge_fetch_chunks` (a section or window in

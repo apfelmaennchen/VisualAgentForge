@@ -3912,6 +3912,15 @@ facts belong to the session, shared ones to the project.
 - [ ] A change that keeps the length (a section rewritten with
       `replace: true`) and `edit_text_file`: no card.
 
+## 2026-12-30 (g): knowledge_list_files
+
+- [ ] Trico, in a project with a papers folder (some added from URLs):
+      "which sources do we have in papers?": he calls `knowledge_list_files`
+      with `folder: papers`, names each file with its URL and date, and
+      makes up no URL for a file without one.
+- [ ] "Make a reference list of papers": authors and year only where he read
+      them (a search in the file or the knowledge agent), not guessed.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
