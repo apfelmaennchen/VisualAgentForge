@@ -14,6 +14,7 @@ Run one server at a time (they share the memory), each run appends one
 line to a results file, and `table` puts the runs side by side:
 
     python3 scripts/backend_compare.py run ollama --model qwen4 --think low
+    python3 scripts/backend_compare.py run ollama --model qwen4 --think low --option draft_num_predict=2
     python3 scripts/backend_compare.py run openai --url http://127.0.0.1:8081 \\
         --model Qwen4-35B-A3B --think low --label "Gufo qwen4-35b-a3b-q4"
     python3 scripts/backend_compare.py table
@@ -84,8 +85,10 @@ def post(url: str, body: dict) -> dict:
 
 
 class Ollama:
-    def __init__(self, url: str, model: str, think: str | None, context: int, max_tokens: int):
+    def __init__(self, url: str, model: str, think: str | None, context: int, max_tokens: int,
+                 options: dict | None = None):
         self.url, self.model, self.context, self.max_tokens = url.rstrip("/"), model, context, max_tokens
+        self.options = options or {}
         self.think = {None: None, "on": True, "off": False}.get(think, think)
         self.previous = (0, 0)  # prompt and answer tokens of the call before: in the cache
 
@@ -96,7 +99,7 @@ class Ollama:
         body = {"model": self.model, "messages": messages, "tools": TOOLS, "stream": False,
                 # num_gpu 99 as VAF's agents set it: without it Ollama guesses the layers for
                 # the GPU from its VRAM, and with 512 MiB VRAM (all GTT) put part on the CPU
-                "options": {"num_ctx": self.context, "num_gpu": 99, "num_predict": self.max_tokens}}
+                "options": {"num_ctx": self.context, "num_gpu": 99, "num_predict": self.max_tokens, **self.options}}
         if self.think is not None:
             body["think"] = self.think
         started = time.monotonic()
@@ -180,10 +183,28 @@ class OpenAI:
         return {"role": "tool", "content": text, "tool_call_id": message["tool_calls"][0]["id"]}
 
 
+def parse_option(text: str) -> tuple[str, object]:
+    """key=value with the value as a number or true/false where it is one."""
+    key, sep, value = text.partition("=")
+    if not sep or not key:
+        sys.exit(f"--option {text}: expected key=value")
+    if value.lower() in ("true", "false"):
+        return key, value.lower() == "true"
+    for kind in (int, float):
+        try:
+            return key, kind(value)
+        except ValueError:
+            pass
+    return key, value
+
+
 def run(args: argparse.Namespace) -> None:
-    kind = Ollama if args.backend == "ollama" else OpenAI
     url = args.url or ("http://127.0.0.1:11434" if args.backend == "ollama" else "http://127.0.0.1:8080")
-    backend = kind(url, args.model, args.think, args.context, args.max_tokens)
+    options = dict(parse_option(o) for o in args.option)
+    if options and args.backend != "ollama":
+        sys.exit("--option is for Ollama's options; an OpenAI server sets them at its start.")
+    backend = (Ollama(url, args.model, args.think, args.context, args.max_tokens, options) if args.backend == "ollama"
+               else OpenAI(url, args.model, args.think, args.context, args.max_tokens))
     # A new first line: no cache of an earlier run counts
     system = (f"Run {uuid.uuid4()}.\nYou are a helpful assistant of Visual Agent Forge. Use the tools when "
               "they help; answer in English.\n\n# Reference\n\n" + text_of(args.prompt_tokens, "tools.md", "knowledge.md"))
@@ -214,7 +235,8 @@ def run(args: argparse.Namespace) -> None:
     step(2)
     print(file=sys.stderr)
 
-    record = {"label": args.label or f"{args.backend} {args.model}" + (f", think={args.think}" if args.think else ""),
+    record = {"label": args.label or f"{args.backend} {args.model}" + (f", think={args.think}" if args.think else "")
+              + "".join(f", {k}={v}" for k, v in options.items()), "options": options,
               "backend": args.backend, "model": args.model, "think": args.think, "context": args.context,
               "date": datetime.now().astimezone().isoformat(timespec="seconds"), "calls": calls}
     with Path(args.results).open("a", encoding="utf-8") as out:
@@ -278,6 +300,8 @@ def main() -> None:
     r.add_argument("--max-tokens", type=int, default=2048, help="most tokens a call may write (default 2048)")
     r.add_argument("--prompt-tokens", type=int, default=6500, help="about this many tokens of reference text")
     r.add_argument("--result-tokens", type=int, default=5000, help="about this many tokens of document")
+    r.add_argument("--option", action="append", default=[], metavar="KEY=VALUE",
+                   help="an Ollama option, e.g. draft_num_predict=2 (repeatable; Ollama only)")
     r.add_argument("--label", help="the column's name in the table")
     r.add_argument("--results", default=str(RESULTS))
     t = sub.add_parser("table", help="the runs of the results file side by side")

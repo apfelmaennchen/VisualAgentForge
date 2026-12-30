@@ -236,7 +236,8 @@ from the cache, reasoning tokens. Run one server at a time; each `run`
 appends to `backend_compare.jsonl`, `table` puts the runs side by side:
 `python3 scripts/backend_compare.py run ollama --model qwen4 --think low`,
 `python3 scripts/backend_compare.py run openai --url http://127.0.0.1:8081 --model Qwen4-35B-A3B --think low`,
-`python3 scripts/backend_compare.py table`. It measures speed only, not
+`python3 scripts/backend_compare.py table`. `--option key=value` passes an
+Ollama option (e.g. `draft_num_predict=2`); an OpenAI server sets its own at its start. It measures speed only, not
 whether VAF works with the server (VAF talks to Ollama's API).
 
 Last, every model call of each prompt: the prompt's tokens as Ollama
