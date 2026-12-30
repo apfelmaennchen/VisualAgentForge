@@ -18,7 +18,7 @@ inputs:
   - name: papers
     type: bool
     label: Also scholarly papers (OpenAlex)
-    description: "The same queries in OpenAlex, a free catalogue of papers: open access ones only, read from their PDF. English terms find most"
+    description: "Also searches OpenAlex, a free catalogue of papers, open access ones only, read from their PDF. An agent turns the topic and the queries above into short English terms for it (shown in the review)"
     required: false
     default: false
 output: added
@@ -36,14 +36,26 @@ steps:
           query: "{{ query }}"
           max_results: 8
 
-  # Optional: the same queries in OpenAlex (an empty list when off)
+  # Optional: OpenAlex wants short English terms as in titles and
+  # abstracts, not web queries; one agent call derives them
+  - id: derive
+    type: condition
+    condition: "inputs.papers"
+    then:
+      - id: derive_queries
+        type: agent
+        agent_id: data_extractor
+        task_id: paper_queries
+        inputs:
+          topic: "{{ inputs.topic }}"
+          queries: "{{ inputs.queries }}"
+
   - id: paper_queries
     type: script
-    script: if_papers
+    script: paper_list
     execution_mode: python
     inputs:
-      queries: "{{ inputs.queries }}"
-      papers: "{{ inputs.papers }}"
+      derived: "{{ steps.derive }}"
 
   - id: scholar
     type: loop
@@ -132,6 +144,9 @@ steps:
       |---|---|---|---|
       {% for row in steps.rows %}| {{ row.title }} | {{ row.url }} | {{ row.kind }} | {{ row.reason }} |
       {% endfor %}
+      {% if steps.paper_queries %}
+      OpenAlex searched: {{ steps.paper_queries | join(' · ') }}
+      {% endif %}
       {% if steps.candidates.known %}
       Left out, in the knowledge base already: {{ steps.candidates.known | join(', ') }}
       {% endif %}
@@ -174,7 +189,7 @@ Find, read, rate, choose, add: the model only judges, one page at a time.
 | Step | Shows |
 |---|---|
 | `search` | a loop of **tool steps**: one `websearch` per query, no model |
-| `paper_queries`, `scholar` | with *Also scholarly papers* on: the same queries in **OpenAlex** (`openalex_search`, open access only), a tool step per query; off: an empty list, the loop runs no step |
+| `derive`, `paper_queries`, `scholar` | with *Also scholarly papers* on: a condition runs one agent call (`data_extractor`, task `paper_queries`) that turns the topic and the web queries into 2–4 short English terms as they stand in titles and abstracts (web queries carry words like "open access full text" that OpenAlex does not find), named in the review; then **OpenAlex** (`openalex_search`, open access only), a tool step per query. Off: no model call, an empty list, the loop runs no step |
 | `known` | a **tool step**: `knowledge_list_files` gives the URLs the knowledge base holds already |
 | `candidates` | inline Python merges the web hits and the papers (a paper by its PDF link, else its page), drops duplicate URLs and those already in the knowledge base (named in the review) |
 | `fetch` | a loop of `scrape_website` with `on_error: collect`: a paywall or a dead link is kept as an error entry, the run goes on; `concurrency: 4`, since only the network is waited for (the rating loop gains little from parallel calls: reading a page is the GPU's work, see the model benchmarks) |
@@ -193,8 +208,10 @@ access full text") articles. Then *Synthesize documents* on the folder
 writes a dossier from them.
 
 ```python
-def if_papers(queries, papers):
-    return list(queries or []) if papers else []
+def paper_list(derived):
+    """The derived OpenAlex queries; [] when the condition ran no branch."""
+    queries = derived.get("queries") if isinstance(derived, dict) else None
+    return [str(q).strip() for q in queries or [] if str(q).strip()]
 
 
 def _same(url):

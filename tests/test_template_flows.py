@@ -1512,6 +1512,8 @@ class SourceTools(BaseStepHandler):
 
 class Rater(BaseStepHandler):
     async def execute(self, step, step_index, context, resolved_inputs):
+        if step.task_id == "paper_queries":
+            return {"queries": ['"career calling"', "calling work meaning"]}
         if resolved_inputs["url"] == "https://c.org/off":
             raise RuntimeError("no JSON in the answer")
         return {"useful": True, "kind": "article", "title": "Long A", "reason": "On the topic."}

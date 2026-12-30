@@ -3935,6 +3935,9 @@ facts belong to the session, shared ones to the project.
 
 ## 2026-12-30 (i): Collect sources with OpenAlex; one file per URL
 
+- [ ] *Collect sources* with *Also scholarly papers* and a German topic:
+      the review names 2–4 English OpenAlex terms (no "study", "open
+      access"); note the model and whether they fit the topic.
 - [ ] *Collect sources* with *Also scholarly papers* and English queries:
       papers in the table with their PDF link, rated `paper`; a PDF that
       does not load (publisher's block) stays out like a dead link.

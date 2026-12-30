@@ -24,12 +24,16 @@ def _run(project, tools, **inputs):  # noqa: F811
 
 def test_papers_only_when_asked_and_by_their_pdf(project):  # noqa: F811
     off = SourceTools()
-    _run(project, off)
-    assert "openalex_search" not in off.calls
+    run = _run(project, off)
+    assert "openalex_search" not in off.calls and run.results["paper_queries"] == []
+    assert "OpenAlex searched" not in run.steps["review"].request["message"]
 
     on = SourceTools()
     run = _run(project, on, papers=True)
-    assert on.calls.count("openalex_search") == 2  # one per query
+    # Short English terms derived by one agent call, one search each, named in the review
+    assert run.results["paper_queries"] == ['"career calling"', "calling work meaning"]
+    assert on.calls.count("openalex_search") == 2
+    assert 'OpenAlex searched: "career calling" · calling work meaning' in run.steps["review"].request["message"]
     urls = [c["url"] for c in run.results["candidates"]["candidates"]]
     # The PDF, not the catalogue page; a paper whose page is a web hit already counts once
     assert "https://arxiv.org/pdf/1.pdf" in urls and "https://openalex.org/W1" not in urls

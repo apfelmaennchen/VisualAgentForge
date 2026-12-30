@@ -57,8 +57,11 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   slash, a `#…` part or after a redirect) and name its file; delete it to
   take a newer version. The same page again used to replace its file, and a
   second folder got a second copy that every search found twice.
-- *Collect sources* (pack *text*): *Also scholarly papers (OpenAlex)* runs
-  the same queries in OpenAlex too, open access papers read from their PDF;
+- *Collect sources* (pack *text*): *Also scholarly papers (OpenAlex)* also
+  searches OpenAlex, open access papers read from their PDF; one agent call
+  turns the topic and the web queries into 2–4 short English terms for it
+  (web queries carry words like "open access full text" that titles and
+  abstracts do not), named in the review;
   URLs the knowledge base holds already are left out before reading and
   named in the review. The folder is a field of the review too: *Restart
   from* the review puts candidates into another folder without searching
