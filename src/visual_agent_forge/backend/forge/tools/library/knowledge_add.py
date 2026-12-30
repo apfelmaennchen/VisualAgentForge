@@ -46,7 +46,7 @@ _FILE_SUFFIXES = tuple(s for s in SUPPORTED_SUFFIXES if s not in (".html", ".htm
         "Markdown with its headings; Wikipedia with tables and infobox), a file behind a URL (PDF, DOCX, "
         "EPUB, ...) or a file of the work folder (e.g. one attached in the chat). Indexing runs in the "
         "background, search finds it a minute later. A page of the same title or a file of the same name "
-        "is replaced."
+        "is replaced; a URL taken before is refused (the answer names its file)."
     ),
     requires_approval=True,
     data_note="{path (in knowledge/), title (of a web page, else null), replaced, indexing}",
@@ -69,6 +69,7 @@ def knowledge_add(
     if source.lower().startswith(("http://", "https://")):
         if PurePosixPath(urlparse(source).path).suffix.lower() in _FILE_SUFFIXES:
             # A document behind the URL: into the work folder first, as download_file does
+            sources.refuse_known(_project, source)
             loaded = download_file(_project, _session_id, url=source, _json_output=True)
             result, indexing = _add_file(_project, _session_id, loaded["files"][0], folder)
             # The file alone does not say where it came from (a page names it in its text)

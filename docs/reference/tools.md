@@ -457,7 +457,7 @@ Reads a section or a reading window of a knowledge file: from first_chunk to las
 
 ### `knowledge_add`
 
-Takes a source into the project's knowledge base, so later searches find it: a web page (kept as Markdown with its headings; Wikipedia with tables and infobox), a file behind a URL (PDF, DOCX, EPUB, ...) or a file of the work folder (e.g. one attached in the chat). Indexing runs in the background, search finds it a minute later. A page of the same title or a file of the same name is replaced.
+Takes a source into the project's knowledge base, so later searches find it: a web page (kept as Markdown with its headings; Wikipedia with tables and infobox), a file behind a URL (PDF, DOCX, EPUB, ...) or a file of the work folder (e.g. one attached in the chat). Indexing runs in the background, search finds it a minute later. A page of the same title or a file of the same name is replaced; a URL taken before is refused (the answer names its file).
 
 **Approval:** always · **Data in flows:** {path (in knowledge/), title (of a web page, else null), replaced, indexing}
 

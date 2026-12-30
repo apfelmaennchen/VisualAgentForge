@@ -206,7 +206,10 @@ def add(project: ProjectContext, url: str, folder: str = WEB_FOLDER,
     same title is replaced) and starts an index update of that folder in
     the background. (page, saved, whether indexing started; False: a run
     is going on, the folder is indexed right after it.)"""
+    sources.refuse_known(project, url)
     page = fetch(url, project)
+    if page.url != url:
+        sources.refuse_known(project, page.url)  # redirected to a page taken before
     if folder and not resolve_folder(project, None)[0].joinpath(folder.strip("/")).is_dir():
         create_folder(project, folder)  # web/ the first time; checks the name
     result = save_uploads(project, folder, [(file_name(page.title), document(page).encode("utf-8"))])

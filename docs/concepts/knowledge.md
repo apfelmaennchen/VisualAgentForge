@@ -68,8 +68,11 @@ like everything else (large binaries may belong into `.gitignore`).
    `vaf knowledge add <url>`): VAF loads it and keeps it as a Markdown file
    with its headings, so every chunk knows its section ("Apollo 11 ›
    Erster Ausstieg"), then indexes it. From the top level it goes into
-   `knowledge/web/`, otherwise into the selected folder; the same page
-   again replaces its file. **Wikipedia** articles come from Wikipedia's
+   `knowledge/web/`, otherwise into the selected folder. A URL that is in
+   the knowledge base already (also with a trailing slash, a `#…` part or
+   after a redirect) is refused with the name of its file: a second copy
+   made every search hit it twice. To take a newer version, delete the
+   file first. **Wikipedia** articles come from Wikipedia's
    API with their tables and the infobox (where an article's key data
    stand), without footnotes, the references list, navigation boxes,
    images and link URLs; the file names the source and the license (CC
@@ -299,8 +302,9 @@ in *Knowledge* (no agent deletes files).
   *Chunks per part* (`portion`, default 18, about 4,700 tokens): how much
   one model call reads. Smaller parts give closer summaries and more
   calls; part, prompt and answer must fit the summarizer's context.
-  *Collect sources* fills such a folder from the web: search, read, rate,
-  your choice, `knowledge_add`. *Bibliography* lists the documents of a
+  *Collect sources* fills such a folder from the web: search (with
+  *Also scholarly papers* in OpenAlex too), read, rate, your choice,
+  `knowledge_add`; URLs the knowledge base holds already are left out. *Bibliography* lists the documents of a
   folder as sources: an agent without tools takes authors, year, title,
   where it appeared and DOI from each document's first chunks (*Chunks read
   per document*, default 3), the URL and the day come from the index; a

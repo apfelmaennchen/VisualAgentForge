@@ -163,9 +163,9 @@ def test_vaf_knowledge_add_saves_and_indexes_with_section_paths(project, pages, 
     paths = {c["header_path"] if isinstance(c, dict) else c.header_path for c in chunks}
     assert "Apollo 11 > Erster Ausstieg" in paths
 
-    # The same article again replaces its file
-    assert cli.main(["knowledge", "add", "https://de.wikipedia.org/wiki/Apollo_11"]) == cli.EXIT_OK
-    assert "replaced" in capsys.readouterr().out
+    # The same article again is refused: one file per URL
+    assert cli.main(["knowledge", "add", "https://de.wikipedia.org/wiki/Apollo_11"]) == cli.EXIT_FAILED
+    assert "as knowledge/web/Apollo 11.md" in capsys.readouterr().err
     pages[API + "Nichts"] = None
     assert cli.main(["knowledge", "add", "https://de.wikipedia.org/wiki/Nichts"]) == cli.EXIT_FAILED
     assert "no article 'Nichts'" in capsys.readouterr().err
