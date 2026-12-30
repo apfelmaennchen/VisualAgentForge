@@ -347,16 +347,22 @@ def test_shared_and_private_facts(workbench):
     assert "- notes (private): (300 characters, read it with memory_retrieve_fact)" in memory(memory_list_keys, p)
 
 
-def test_facts_are_known_in_every_later_conversation(workbench):
+def test_shared_facts_are_kept_private_ones_go_with_the_conversation(workbench):
     p = workbench.project
-    memory(memory_store_fact, p, key="user_name", value="Stefan", is_private=False)
-    memory(memory_store_fact, p, key="answer_style", value="short", is_private=True)
-    # Another session, a sub-agent, a loop iteration: the same facts
-    for session in ("s9", "s1/sub_0123abcd", "s1/items_0"):
-        assert memory(memory_retrieve_fact, p, session=session, key="user_name") == "Stefan"
-        assert memory(memory_retrieve_fact, p, session=session, key="answer_style") == "short"
-    assert "Nothing stored" in memory(memory_retrieve_fact, p, agent="reviewer", key="answer_style")
-    # Deleting a conversation keeps them
+    assert memory(memory_store_fact, p, key="user_name", value="Stefan", is_private=False) == (
+        "Stored 'user_name' (shared, kept for the project).")
+    assert memory(memory_store_fact, p, key="glossary", value="Elizabeth: ch. 1") == (
+        "Stored 'glossary' (private, for this conversation).")
+    # The shared fact in another session, for another agent; the private one only here
+    assert memory(memory_retrieve_fact, p, session="s9", agent="reviewer", key="user_name") == "Stefan"
+    assert "Nothing stored" in memory(memory_retrieve_fact, p, session="s9", key="glossary")
+    # A sub-agent and the passes of a loop share the conversation's (a merge list grows pass by pass)
+    assert memory(memory_retrieve_fact, p, session="s1/sub_0123abcd", key="glossary") == "Elizabeth: ch. 1"
+    memory(memory_store_fact, p, session="s1/summarize_3", key="glossary", value="Elizabeth: ch. 1; Clerval: ch. 4")
+    assert memory(memory_retrieve_fact, p, session="s1/summarize_4/sub_0123abcd", key="glossary") == (
+        "Elizabeth: ch. 1; Clerval: ch. 4")
+    assert "Nothing stored" in memory(memory_retrieve_fact, p, agent="reviewer", key="glossary")
+    # Deleting the conversation deletes its private facts, the shared ones stay
     from visual_agent_forge.backend.core.database import get_session_by_path
     from visual_agent_forge.backend.services.db_services import clear_session_history
     db = get_session_by_path(p.db_path)
@@ -364,7 +370,26 @@ def test_facts_are_known_in_every_later_conversation(workbench):
         clear_session_history(db, "s1")
     finally:
         db.close()
-    assert memory(memory_retrieve_fact, p, session="s9", key="user_name") == "Stefan"
+    assert "Nothing stored" in memory(memory_retrieve_fact, p, key="glossary")
+    assert memory(memory_retrieve_fact, p, key="user_name") == "Stefan"
+
+
+def test_sharing_a_key_replaces_the_agents_private_value(workbench):
+    from visual_agent_forge.backend.core.database import get_session_by_path
+    from visual_agent_forge.backend.services import memory_service
+
+    p = workbench.project
+    db = get_session_by_path(p.db_path)
+    try:  # a rule stored private for the project, as from 2026-09-24 to 2026-12-28
+        memory_service.store_fact(db, memory_service.PROJECT, "rule_style", "long answers", agent_id="writer")
+    finally:
+        db.close()
+    assert memory(memory_retrieve_fact, p, session="s9", key="rule_style") == "long answers"
+    memory(memory_store_fact, p, key="rule_style", value="answer briefly")  # private, this conversation
+    memory(memory_store_fact, p, key="rule_style", value="answer briefly", is_private=False)
+    for session in ("s1", "s9"):
+        assert memory(memory_retrieve_fact, p, session=session, key="rule_style") == "answer briefly"
+    assert memory(memory_list_keys, p, session="s9") == "Stored facts (1):\n- rule_style: answer briefly"
 
 
 def test_several_facts_in_one_call(workbench):
@@ -386,28 +411,10 @@ def test_several_facts_in_one_call(workbench):
 
 def test_forget_a_fact(workbench):
     p = workbench.project
-    memory(memory_store_fact, p, key="user_address", value="Main St 1")
+    memory(memory_store_fact, p, key="user_address", value="Main St 1", is_private=False)
     assert memory(memory_delete_fact, p, session="s9", key="user_address") == "Forgot 'user_address'."
     assert "Nothing stored" in memory(memory_retrieve_fact, p, key="user_address")
     assert "Nothing stored" in memory(memory_delete_fact, p, key="user_address")
-
-
-def test_facts_stored_per_session_before_are_still_read_there(workbench):
-    from visual_agent_forge.backend.core.database import get_session_by_path
-    from visual_agent_forge.backend.services import memory_service
-
-    p = workbench.project
-    db = get_session_by_path(p.db_path)
-    try:  # as the memory tools stored facts before they were project-wide
-        memory_service.store_fact(db, "s1", "customer", "ACME (old)")
-    finally:
-        db.close()
-    memory(memory_store_fact, p, key="customer", value="ACME")
-    assert memory(memory_retrieve_fact, p, key="customer") == "ACME (old)"  # the session's own wins there
-    assert memory(memory_retrieve_fact, p, session="s1/sub_0123abcd", key="customer") == "ACME (old)"
-    assert memory(memory_retrieve_fact, p, session="s9", key="customer") == "ACME"
-    assert memory(memory_delete_fact, p, key="customer") == "Forgot 'customer'."  # both
-    assert "Nothing stored" in memory(memory_retrieve_fact, p, key="customer")
 
 
 def test_memory_input_checks(workbench):
@@ -485,11 +492,17 @@ def test_knowledge_search_gives_flows_the_hits(monkeypatch):
 
     rows = [{"chunk_id": 7, "file_path": "a.md", "header_path": "Intro", "rrf_score": 0.0321, "distance": 0.2,
              "content": "Full text of the chunk."}]
-    monkeypatch.setattr(module, "with_knowledge", lambda project, work: (rows, {"a.md": "en"}, {"en": 1}))
+    rows.append({**rows[0], "chunk_id": 8, "file_path": "b.pdf"})
+    monkeypatch.setattr(module, "with_knowledge", lambda project, work: (
+        rows, {"a.md": "en"}, {"en": 1}, {"b.pdf": "https://arxiv.org/pdf/1201.4089v3"}))
     executor = ToolExecutor([module.knowledge_search], context={"_project": None, "_json_output": True})
     data = executor.execute("knowledge_search", {"query": "intro"}).data
-    assert data == {"hits": [{"chunk_id": 7, "file": "a.md", "language": "en", "section": "Intro", "score": 0.0321,
-                              "text": "Full text of the chunk."}]}
+    # source is always there: the URL a file was taken from, null for one that came from none
+    assert data == {"hits": [
+        {"chunk_id": 7, "file": "a.md", "source": None, "language": "en", "section": "Intro", "score": 0.0321,
+         "text": "Full text of the chunk."},
+        {"chunk_id": 8, "file": "b.pdf", "source": "https://arxiv.org/pdf/1201.4089v3", "language": None,
+         "section": "Intro", "score": 0.0321, "text": "Full text of the chunk."}]}
 
 
 def test_languages_of_the_knowledge_base_and_several_phrasings(knowledge):

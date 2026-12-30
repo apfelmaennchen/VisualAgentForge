@@ -113,20 +113,25 @@ only the last turns (`VAF_HISTORY_TURNS`, see [agents](agents.md)), and
 answer); `session_history_read` shows a turn in full, with its tool
 results. Both read only the agent's own session.
 
-The memory tools keep facts beyond a conversation, for the whole project:
-the user's name, preferences, lasting decisions are known in every later
-session. A fact is private to the agent that stored it unless it is
-stored with `is_private: false`, then every agent can read it (facts about
-the user any agent may use; Trico's rules stay his). `memory_list_keys`
+The memory tools keep facts in two places. **Shared** (`is_private:
+false`): kept for the project, every agent reads them in every later
+conversation: the user's name, preferences, rules for how to work
+(Trico stores those shared). **Private** (the default): the storing
+agent's notes for this conversation, deleted with the session; a
+sub-agent shares its caller's, and the passes of a flow's loop share
+their run's (a list one pass extends, the next reads). A private fact wins over a shared one with the
+same key in its conversation; sharing a key removes the agent's own
+private value of it. `memory_list_keys`
 shows each key with its value when that is short (up to 200 characters),
 so a rule like "answer briefly" is in front of the model from its first
 turn; `memory_retrieve_fact` reads longer ones, one or several (up to 20)
 in one call. `memory_delete_fact` forgets one (e.g. when the user asks
-to). Deleting a session keeps them. Storing one asks for your approval
+to). Storing one asks for your approval
 once outside content is in the conversation (see
-[below](#outside-content-and-lasting-facts)). What was said in a conversation is in
-its session history instead. (Facts stored per session by earlier
-versions are still read in that session.)
+[below](#outside-content-and-lasting-facts)). (Private facts stored from
+2026-09-24 to 2026-12-28 were kept for the project; their agent still
+reads them in every conversation.) What was said in a conversation is in
+its session history instead.
 
 **Read-only tools** only read (mail, tables, PDFs, the knowledge base, the
 web, places, the clock, remembered facts) and change nothing; the tool
@@ -151,6 +156,7 @@ These calls wait for a person by default:
 | `imap_set_flags` | when it sets `\Deleted` |
 | `generic_api_request` | every method except `GET` |
 | `memory_store_fact` | once outside content is in the conversation ([why](#outside-content-and-lasting-facts)) |
+| `write_text_file` | when `replace` makes a file more than 40 % shorter: the card names both lengths (a model asked to edit a file rewrote it and lost half; the old version is kept as a dated copy either way) |
 
 The chat and the flow run view show an approval card with the exact
 arguments (recipient, subject, text, attachments …), and the reason when a
@@ -308,8 +314,10 @@ compiler built into VAF (no LaTeX, no server). The template's agent
 
 - **template + data:** the model fills a template with JSON and the layout
   is done. The template skill brings `invoice` (sums and tax computed in
-  the template), `cv`, `letter` and `chart` (bar or line, drawn without
-  packages), each with an `*.example.json` the model copies the structure
+  the template), `cv`, `letter` and `chart` (bar, line or pie, drawn without
+  packages; one series per compared group, the unit once above the values;
+  a pie's shares and percentages computed in the template; another `kind`
+  is an error), each with an `*.example.json` the model copies the structure
   from. This works well with small models; Typst itself they know less
   well.
 - **source:** Typst markup for anything else; the skill has a short cheat

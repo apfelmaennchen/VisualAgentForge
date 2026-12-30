@@ -248,7 +248,10 @@ n-gram table, Q4_K_M; tools, images, thinking `false`, `low`, `medium`,
 `temperature 1`, `top_k 20`, `top_p 0.95` (Qwen's values for thinking;
 without thinking Qwen recommends `temperature 0.7`, `top_p 0.8`,
 `presence_penalty 1.5`) and `draft_num_predict 4`. The pace points to a
-MoE with about 3B active; Ollama does not say. `auto` keeps its earlier
+MoE with about 3B active; Ollama does not say. Gufo serves the same
+model as Qwen4 35B-A3B (22 GB loaded fits 35B in Q4_K_M, not 56B; the
+rest of the count is the n-gram table):
+[Gufo against Ollama](#gufo-against-ollama-2026-12-30). `auto` keeps its earlier
 thinking, as Qwen's "preserve thinking" wants.
 
 | `vaf_default` (2026-12-04) | Prompt 1 (cold) | Prompt 2 (warm) | Writing |
@@ -281,6 +284,10 @@ thinking, as Qwen's "preserve thinking" wants.
   not measured; most tests here are German).
 - **German in a chat** (2026-12-08, tried by hand): clearly weak, no
   match for `qwen3.8:27b` or `gemma4:26b`. English not tried.
+- **As Trico** (2026-12-30, a project copy used for real, `think: low`,
+  draft 2, 64K): unfit. It thinks on and on and chases things nobody
+  asked for, in a conversation with 24 tools and 9 skills. Trico stays
+  with `gemma4:26b`.
 
 **As a builder** fast, slips of form, and weaker in meaning than the two
 above. Builds take 3–10 minutes with the review (13–22 minutes for the
@@ -497,9 +504,22 @@ context ran out, and sent the check a sentence instead of a flow
   for 11,583 tokens: only the start (system prompt and tools, about
   6,600 tokens) came from the cache, the first turn was read again,
   probably because its template shows earlier turns differently from how
-  it showed them during the turn (not checked; `include_thinking_history:
-  false` would be the first thing to try). `ollama ps` says 2.8 GB, far
-  below its weights.
+  it showed them during the turn. Not the earlier turns' thinking
+  (12-26, Ollama 0.40.26, `think=medium`): with `--no-thinking-history`
+  the second prompt's first call took 16.4 s for 11,674 tokens, with its
+  thinking kept 17.1 s for 11,915; both times only the system prompt and
+  tools (about 6,700 tokens) came from the cache and the first turn
+  (about 5,000) was read again at about 300 a second. Whole prompts
+  65.7 / 50.4 s kept, 75.4 / 50.1 s left out (the cold one with 12.7 s
+  loading): no gain. It has no template to read: `--template` shows only
+  `{{ .Prompt }}`, the model file names `RENDERER glimmer-1.5` and
+  `PARSER glimmer`, so Ollama formats the turns in its own code. The
+  re-reading most likely comes from there (earlier turns rendered
+  differently from the running one), not from what VAF sends; a matter
+  for Ollama. So does its thinking in a flow starting with a copy of the
+  instruction (12-26, *code bench*). `ollama ps` says 2.8–3.3 GB, far below
+  its weights; `amdgpu_top` shows 19,849 MiB (about 20.8 GB) in graphics
+  memory with it loaded (12-26), so plan for about 21 GB.
   Its thinking levels (12-22, Ollama 0.40.25, right in every run): as
   shipped (`xhigh`) 89.9 / 69.2 s with 1,350–1,420 tokens a prompt and a
   `calculator` call it did not need; `medium` 57.1 / 50.3 s, 630–730
@@ -861,8 +881,45 @@ reboot, kernel 6.18.4 or newer). Measured here:
 - ROCm saw 32 GB where Vulkan saw 47 (11-06,
   [below](#rocm-against-vulkan-2026-11-06)): it needs the GTT limit
   raised, the split AMD advises. Not measured with that split yet.
+- 0.5 GB VRAM and 57 GB GTT (12-30, `amdgpu.gttsize` and
+  `ttm.pages_limit` for `MemTotal` less 4 GiB): Vulkan writes as fast as
+  with 32 + 24 GB (`qwen4` with `think=low` 55–56 tok/s, as that morning),
+  but only with `num_gpu 99`: without it Ollama guesses the layers for the
+  GPU from the VRAM and wrote at 23–33 tok/s, part of it on the CPU. The
+  agents VAF ships set `num_gpu: 99`; an agent of your own should too.
+  The first cold prompt after the change read at 173 tok/s once (6,548
+  tokens in 37.8 s), the later ones at 930–1,040.
 - Tools then show "512 MB VRAM"; what the card holds `amdgpu_top` shows
   (VRAM and GTT together).
+
+**Two models side by side: Ollama unloads by its estimate, not by what
+the models take** (2026-12-30, Ollama 0.40.26, Vulkan, 57 GB GTT;
+`OLLAMA_NUM_PARALLEL=2`, `OLLAMA_KV_CACHE_TYPE=q8_0`,
+`OLLAMA_NUM_BATCH=2048`). `qwen4` in *Synthesize documents*
+(`text_summarizer`, `num_ctx` 32768) and `qwen3.8:27b` as Trico (65536)
+were loaded in turn, each evicting the other, though together they took
+about 39 GB (`ollama ps`: 22 + 17 GB). Ollama's log has two figures for
+the same load:
+
+| Metric | `qwen4`, 32768 | `qwen3.8:27b`, 65536 |
+|---|---|---|
+| llama.cpp, before loading (`projected to use`) | 21.6 GiB | – |
+| `ollama ps` | 22 GB | 17 GB |
+| Ollama's scheduler (`predicted`, evicting) | 36.2 GiB | 42.7 GiB |
+| … for a context of (`predicted_num_ctx`) | 65,536 | 131,072 |
+
+- The scheduler counts each agent's `num_ctx` once per parallel slot
+  (`OLLAMA_NUM_PARALLEL=2`: twice), and its estimate stays well above
+  what llama.cpp allocates: probably without the q8_0 cache and the
+  attention layers whose cache does not grow with the context (qwen4's
+  linear ones, gemma4's sliding window); not checked.
+- So 79 GiB "needed" against 57 available, and a model switch on every
+  hand-over between the flow and Trico (qwen4 loads in about 6 s).
+- What lowers the estimate: `OLLAMA_NUM_PARALLEL=1` (then one request
+  per model at a time: a flow loop's `concurrency` on one model waits)
+  and a smaller `num_ctx` where it is enough (Trico's conversation filled
+  27 % of 64K). The line `predicted=` in `journalctl -u ollama` shows
+  what Ollama reckons after a change. Not measured yet.
 
 ### The prompt cache
 
@@ -881,6 +938,57 @@ Use the model's own value (`ollama show`): gemma4 brings 3, nemotron 2,
 qwen4 4. For gemma4:12b 3 and 4 wrote equally fast; nemotron and qwen4
 write faster with 2 (a shorter draft is accepted more often). The agents
 VAF ships do not set it; the values we measured are comments in them.
+
+### Gufo against Ollama (2026-12-30)
+
+[Gufo](https://gufo.blog) is an inference engine for Ryzen AI machines
+(own kernels for RDNA 3.5, an OpenAI-compatible API, a few chosen models,
+in a container). `scripts/backend_compare.py` sent both the same agent
+turn: a system prompt with tools and a question (7,156 tokens), a tool
+result of about 5,200 tokens, a follow-up; `think=low` in both, 32K
+context, 0.5 GB VRAM and 57 GB GTT, Ollama 0.40.26 with `num_gpu 99`.
+
+| Metric | Gufo, Qwen4 35B-A3B (UD-Q4_K_XL, DFlash2 draft) | Ollama `qwen4` (Q4_K_M), draft 2 | Ollama `qwen4`, draft 4 (its default) |
+|---|---|---|---|
+| Prefill (read, not cached) | 3,118–3,202 tok/s | 976–1,005 | 981–1,009 |
+| Writing, the long answer (365–462 tokens) | 164 tok/s | 64 | 50 |
+| First token after the tool result | 1.7 s | 5.4 s | 5.3 s |
+| From the cache (per call) | 0 / 58 / 100 % | the same | the same |
+| Three calls, without loading | 9.0 s | 21.8 s | 27.4 s |
+
+The same turn with NemoChonk Nano 95B-A7B (Ollama: `mistral-5-nano`,
+family `nemochonk`; Gufo: `nemochonk-nano-95b-a7b-q4`, UD-Q4_K_XL, with
+`--stream-experts`), `think=low`, three runs on Gufo, two on Ollama:
+
+| Metric | Gufo, NemoChonk (runs 2 and 3) | Ollama `mistral-5-nano` (Q4_K_M) |
+|---|---|---|
+| Prefill (read, not cached) | 1,781–1,827 tok/s (the first run 1,395–1,686) | 536–552 |
+| Writing, the long answer (270–473 tokens) | 59–60 tok/s | 42 |
+| First token after the tool result | 2.8–2.9 s | 9.3 s |
+| From the cache (per call) | 0 / 57 / 100 % | the same |
+| Three calls, without loading | 14.0–15.4 s | 36.8–42.2 s (load 42.6–43.2 s) |
+
+- With qwen4 reading about three times as fast and writing about two and
+  a half times; with NemoChonk reading about 3.3 times, writing 1.4
+  times (Gufo's draft accepted about half its tokens, with qwen4 two
+  thirds and more). The caches work alike.
+- NemoChonk (60.3 GB) does not fit Gufo's GPU memory whole: with
+  `--stream-experts` it held 14.7 GB of GTT after the first run and 47.9 GB
+  after the third, the experts it used moved over; RAM was full beside
+  it (1.9 GB free), so nothing else of size runs at the same time.
+  Ollama loads its 51 GB each time from the SSD, as the file does not fit
+  the page cache beside it.
+- qwen4: one run each; Gufo had its model loaded (7.2 s at its start),
+  Ollama loaded in 6.2 s. Gufo takes 29 GB of GPU memory for the model, its draft model and the
+  image projector, and up to 16.5 GB of RAM for its prompt cache, against
+  22 GB for Ollama; at its start it takes the model's whole context
+  (1M tokens, 31 GB of cache) unless `--context` says less.
+- Tool calls work (a tool call with `reasoning_content` apart, the
+  arguments by grammar); the answer reports the times and the cache.
+- VAF talks to Ollama's API; Gufo speaks only the OpenAI API, serves one
+  model per class chosen at its start, and sets the context there, not
+  per agent. A backend for it would be a change of VAF's model layer, not
+  a setting.
 
 ### ROCm against Vulkan (2026-11-06)
 

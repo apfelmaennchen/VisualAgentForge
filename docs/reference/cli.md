@@ -214,6 +214,32 @@ the same way on every system and vendor is not simple, so the bench does
 not try: check with your system's tools (`nvidia-smi`, `amdgpu_top`,
 Activity Monitor) if it matters.
 
+`scripts/bench_table.sh` runs `vaf bench` for several models and puts
+them side by side in one Markdown table: load time, writing and reading
+speed (only the tokens really read, not those from the cache), VRAM and
+GTT from the amdgpu driver and RAM (without the GTT, which is system RAM
+and counts in "used" RAM too, so the three add up), their peaks while the bench runs
+(sampled every second, as the bench unloads the model at its end; other
+loaded models are unloaded first), and the context. `--option`
+applies to every model, `model@key=value,…` to one:
+`scripts/bench_table.sh --option think=low qwen4 qwen4@draft_num_predict=2`.
+Above the table it lists the hardware (CPU, RAM, GPU with its VRAM and
+GTT), the OS and kernel, Ollama's version and the date. Linux with an AMD
+GPU (the amdgpu driver) only: elsewhere it stops with a message.
+
+`scripts/backend_compare.py` sends one agent turn, shaped like a VAF chat,
+to Ollama or to an OpenAI-compatible server (Gufo, llama-server): a long
+system prompt with tools and a question (about 6,500 tokens), the answer
+and a document of about 5,000 tokens, a follow-up. Per call: time to
+first token, reading (only what was not in the cache), writing, the share
+from the cache, reasoning tokens. Run one server at a time; each `run`
+appends to `backend_compare.jsonl`, `table` puts the runs side by side:
+`python3 scripts/backend_compare.py run ollama --model qwen4 --think low`,
+`python3 scripts/backend_compare.py run openai --url http://127.0.0.1:8081 --model Qwen4-35B-A3B --think low`,
+`python3 scripts/backend_compare.py table`. `--option key=value` passes an
+Ollama option (e.g. `draft_num_predict=2`); an OpenAI server sets its own at its start. It measures speed only, not
+whether VAF works with the server (VAF talks to Ollama's API).
+
 Last, every model call of each prompt: the prompt's tokens as Ollama
 reported them, the prefill seconds, the tokens generated. Ollama may
 report a call's whole prompt even when it took most of it from its cache,

@@ -39,6 +39,7 @@ from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.forge.tools.http_utils import validate_public_url
 from visual_agent_forge.backend.forge.tools.library.trafilatura_tool import fetch_page
 from visual_agent_forge.backend.schemas.project import ProjectContext
+from visual_agent_forge.backend.services.knowledge import sources
 from visual_agent_forge.backend.services.knowledge.knowledge_status import (
     create_folder,
     ingestion_tracker,
@@ -209,6 +210,7 @@ def add(project: ProjectContext, url: str, folder: str = WEB_FOLDER,
     if folder and not resolve_folder(project, None)[0].joinpath(folder.strip("/")).is_dir():
         create_folder(project, folder)  # web/ the first time; checks the name
     result = save_uploads(project, folder, [(file_name(page.title), document(page).encode("utf-8"))])
+    sources.remember(project, result.saved[0], page.url)
     logger.info(f"Knowledge: web page {page.url} saved as {result.saved[0]} ({project.slug}).")
     if not index:
         return page, result, False

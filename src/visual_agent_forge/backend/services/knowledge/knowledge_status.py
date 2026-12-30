@@ -29,6 +29,7 @@ from visual_agent_forge.backend.services.knowledge.ingestor import (
     points_outside,
 )
 from visual_agent_forge.backend.schemas.project import ProjectContext
+from visual_agent_forge.backend.services.knowledge import sources
 from visual_agent_forge.backend.services.knowledge.knowledge_service import get_chunks_for_file, normalize_sub_path
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.knowledge import (
@@ -127,6 +128,7 @@ def all_file_statuses(project: ProjectContext) -> list[KnowledgeFileInfo]:
     db = get_session_by_path(project.db_path)
     try:
         records = {r.file_path: r for r in db.query(KnowledgeFile).all()}
+        urls = sources.of(db)
         chunk_counts = dict(
             db.query(ChunkModel.file_path, func.count(ChunkModel.id)).group_by(ChunkModel.file_path).all()
         )
@@ -168,6 +170,7 @@ def all_file_statuses(project: ProjectContext) -> list[KnowledgeFileInfo]:
                 indexed_at=_utc(record.indexed_at) if record else None,
                 chunks=chunks,
                 error=record.error if record else None,
+                source=urls.get(rel),
             )
     for rel in set(records) | set(chunk_counts):
         if rel in infos:
@@ -179,6 +182,7 @@ def all_file_statuses(project: ProjectContext) -> list[KnowledgeFileInfo]:
             indexed_at=_utc(record.indexed_at) if record else None,
             chunks=chunk_counts.get(rel, 0),
             error=record.error if record else None,
+            source=urls.get(rel),
         )
 
     return sorted(infos.values(), key=lambda f: f.path)
@@ -211,6 +215,7 @@ def file_chunks(project: ProjectContext, path: str) -> FileChunks:
         chunks = get_chunks_for_file(db, relative)
         return FileChunks(
             path=relative,
+            source=sources.of(db, [relative]).get(relative),
             chunks=[
                 ChunkView(id=c.id, chunk_index=c.chunk_index, header_path=c.header_path, content=c.content)
                 for c in chunks
@@ -265,6 +270,15 @@ def save_uploads(project: ProjectContext, folder: str, files: list[tuple[str, by
             result.replaced.append(rel)
         path.write_bytes(content)
         result.saved.append(rel)
+    if result.replaced:
+        # An upload in place of a downloaded file: the old URL is not its source
+        # (knowledge_add and the web import set the new one after saving)
+        db = get_session_by_path(project.db_path)
+        try:
+            sources.forget(db, result.replaced)
+            db.commit()
+        finally:
+            db.close()
     if result.saved:
         logger.info(f"Knowledge: uploaded {', '.join(result.saved)} ({project.slug}).")
     return result

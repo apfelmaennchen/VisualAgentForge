@@ -3560,6 +3560,358 @@ there.
       click shows it again; the book and the ✕ on the chip still do their
       own thing only.
 
+## 179. Summarize a book: which models, how small (2026-12-23)
+
+For the blog post "Summarizing a book with a local model": *Summarize a
+document* on one whole novel, *Frankenstein* (Project Gutenberg EPUB,
+ebook 84, 438,820 characters), the same focus for every run: "the main
+themes, characters and their roles". Public domain and English, so
+readers can repeat it; but every model knows the book, so a chat can
+fill what it did not read from memory (see the chat runs).
+
+**Before the runs**
+
+- A project with the pack *text* (`vaf examples add text`); the EPUB in
+  `knowledge/books/`, indexed: `books/pg84-images-3.epub`, 43 reading
+  portions of 18 chunks (the letters, the chapters, the long ones in two,
+  and two of the Gutenberg license).
+- `VAF_DEFAULT_CONTEXT=32768` for the flow runs (the same `num_ctx` in
+  every step, no reloads).
+- The key, from the book: Victor, the creature, Walton and the frame
+  story, Elizabeth, Clerval, William, Justine, the De Laceys, the
+  creature's demand for a mate, the destroyed companion, the murders of
+  Clerval and Elizabeth, the chase into the Arctic; themes: ambition,
+  responsibility of a creator, isolation, revenge. Order to check: the
+  female destroyed (ch. 20) before the creature's threat.
+- The model of a run: in the project's `agents/text_summarizer.md`, the
+  line `model: "default"` → `model: "gemma4:e4b"` etc.; back to
+  `"default"` after the runs.
+
+**Runs** (`vaf flow run summarize_document -i file=books/pg84-images-3.epub
+-i "focus=the main themes, characters and their roles"`; then `vaf flow
+record <run id>` for the run record)
+
+- [x] `gemma4:26b` (2026-12-23): 4 min 23 s, overview 10,352 tokens in,
+      757 out (19 s). The best: every main character with their role, the
+      themes, the frame story. A garbled quote: the part summary's
+      paraphrase "his benevolence was turned to malice by misery" came back
+      in quotation marks as "malice was turned to malice by misery and
+      isolation" (the book: "I was benevolent and good; misery made me a
+      fiend").
+- [x] `gemma4:12b` (2026-12-23): 8 min 19 s, overview 13,184 tokens in,
+      672 out (37 s). Good, but Elizabeth's death is missing from the
+      overview (it is in the part summary of chapter 23).
+- [x] `gemma4:e4b` (2026-12-23): 2 min 51 s, overview 10,422 tokens in,
+      605 out (11 s). In order and fairly complete, but never names Victor
+      ("the narrator", "the creator"); the creature's confrontation before
+      the destroyed companion (reversed); the focus on themes mostly gone;
+      the Gutenberg license under "open questions".
+- [x] `qwen4` (2026-12-23, `think: false`, `temperature` 0.3): 10 min 14 s,
+      part summaries about twice as long (20,878 tokens out in all), so
+      the overview read 21,917 tokens and wrote 2,057 (66 s). The richest
+      overview, with real quotes ("I was benevolent and good; misery made
+      me a fiend"), every death, the frame and its end; it names the two
+      license parts as no narrative. Mistakes of the merge: Victor's line
+      "unfashioned creatures, but half made up" (Letter 4, the stranger)
+      given to the creature; the giant on the first sledge and the rescued
+      stranger read as one (the part summary already said "the same
+      sledge"); the creature's "self-immolation" told as done, not
+      announced.
+- [ ] `gemma4:e2b` for both steps.
+- [ ] Split: `gemma4:e4b` for the parts, `gemma4:26b` for the overview. A
+      copy of `agents/text_summarizer.md` as
+      `agents/text_summarizer_large.md` (in it `name:
+      "text_summarizer_large"` and `model: "gemma4:26b"`), in the
+      project's `flows/summarize_document.md` the step `overview` with
+      `agent_id: text_summarizer_large`. Afterwards set it back to
+      `text_summarizer`. Does the overview get Victor's name, the order
+      and the themes back?
+- [ ] With a narrower focus, on `gemma4:26b`: `-i "focus=who is
+      responsible for the deaths, and how the creature became what it
+      is"`. Do the parts without anything on it say so in one line? Is
+      the overview shorter, and does it still name the De Laceys?
+- [x] The chat against the flow, 32k (2026-12-23): the EPUB attached in
+      a new chat session, `vaf_default` on `gemma4:26b` (`think: low`,
+      `num_ctx` 32768), "summarize the book with a focus on main themes,
+      characters and their roles. Use the read_file tool … Do not use a
+      skill or flow." (Without that last sentence it offered the flow.)
+      Four `read_file` calls: the start (28,672 characters), chapters 1, 5
+      and 10: about 65,000 of 439,000 characters, **15 %**; about 70 s. A
+      confident summary of the whole novel, no word that it read only
+      part. Asked "what about the rest of the book?", it read chapter 11
+      (18 % in all) and described everything to the end correctly: from
+      the model's memory, not the file.
+- [x] The chat, 128k (2026-12-23): the same with `num_ctx` 128000. Five
+      `read_file` calls of 48,000 characters (start 0, 85,401, 176,455,
+      243,536, 374,883): about **55 %**, 2 min 52 s; the prompt grew from
+      8,333 to 66,755 tokens, the last round 60 s. Skipped chapters 3–4,
+      8–10 and 19–23. The summary never mentions the mate the creature
+      demands, although it read chapter 17; the destroyed companion and
+      Clerval's murder are missing too.
+- [ ] Optional: the whole book as one chat message (the text pasted, no
+      tool) to `gemma4:26b` with `num_ctx` 131072 (if the memory holds
+      it). What does the answer leave out?
+- [x] A book the models hardly know (2026-12-23): Wilhelm Waiblinger, *Der
+      kranke Hölderlin* (Projekt Gutenberg EPUB, German, 97,709 characters,
+      about 25,000 tokens: an introduction by Paul Friedrich, then
+      Waiblinger's account). Chat, `gemma4:26b`, `num_ctx` 128000: three
+      `read_file` calls (0, 48,000, 96,000), **the whole book**, 65 s, the
+      last prompt 33,735 tokens. A good summary in two parts with real
+      details (the titles "Majestät", "Heiligkeit", the piano, Möbius'
+      "Lazarettpoesie" quoted in the introduction, Diotima, the forced
+      theology); one mistake: the carpenter's house put in Nürtingen (it is
+      in Tübingen; Nürtingen is his mother's town), and "published 1830"
+      (Waiblinger died in 1830). The book fits the context, so the chat
+      reads it all: "when it fits, don't cut".
+- [x] The same book in a 32k chat (2026-12-23, `gemma4:26b`): four
+      `read_file` calls of 28,672 characters, **the whole book**, 1 min
+      58 s; the prompt grew to 31,054 tokens and was 26,524 for the answer
+      (older tool results shortened). The carpenter again in **Nürtingen**;
+      Friedrich's introduction (Lange, Möbius, the critique) left out, the
+      whole book given to Waiblinger; "five years observing" (the book:
+      "mehrere Jahre", and a summer "more than five years" ago); the answer
+      in English, the request was German.
+- [x] The same book with the flow, `qwen4` (2026-12-23): 7 parts (the
+      title page, the introduction in 2, Waiblinger's text in 4), 3 min
+      34 s, the overview 5,871 tokens in, 1,763 out (42 s). The carpenter
+      rightly in **Tübingen**, the "Neislingen" note read right (Lauffen,
+      Nürtingen); the publisher (Xenien-Verlag, Leipzig), Waiblinger's
+      dates and his death in Rome after a pneumonia, Lange's
+      pathography, Möbius' "Lazarettpoesie", Haug as "Herr Baron von
+      Haug". One invention in a part summary (part 3/4): the narrator
+      called "Baron von Im Hof"; no such name in the book (Hölderlin
+      calls his visitors "Herr Baron").
+- [x] The same with `gemma4:26b` (2026-12-23): 7 parts, **1 min 10 s**,
+      short part summaries (the overview 2,843 tokens in, 577 out, 10 s).
+      No mistake of place (it names the Österberg and the Neckar, not the
+      town), both texts kept apart (Lange's *dementia praecox
+      catatonica* in the introduction, Waiblinger's account after it);
+      a part summary takes the narrator for "the Baron" (the "Herr Baron"
+      Hölderlin calls him), like qwen4's "Baron von Im Hof". The overview
+      in English (the task is English; the summarizer's rule "the language
+      of the text" did not hold).
+- [ ] After `vaf examples update text` (2026-12-23: both summarizer
+      tasks name the language of the text): *Der kranke Hölderlin* with
+      `gemma4:26b` and the English focus: part summaries and overview in
+      German, headings too; *Frankenstein* still in English.
+- [ ] A text no model can know (an own report or manuscript, or
+      *Frankenstein* with changed chapters 19–23): the 32k chat and the
+      flow on it, to show the gap without memory.
+
+**Found on the way**
+
+- The flow spent two calls on the Project Gutenberg license
+  (`content_windows` left out reference lists only). Since 2026-12-23 a
+  last heading with "Gutenberg" and "license" is left out too:
+- [ ] `vaf examples update text`, then a run on the EPUB: 41 parts, no
+      section "THE FULL PROJECT GUTENBERG™ LICENSE" in the report, the
+      first part (Gutenberg's header with the title) still read.
+
+## 180. A comparing focus in Summarize a document (2026-12-27)
+
+*Synthesize documents* on `local-prompts` (24 pages from *Collect sources*)
+with "What rules for tool calling prompts hold for local models, and where
+do Qwen, Gemma and Mistral differ?": 29 of 36 part summaries said only "The
+provided text holds nothing on the focus", among them a Gemma function
+calling tutorial and Mistral's function calling docs; the dossier set 13
+sources aside. Each document is about one model, the focus compares three.
+Both summarizer tasks now say that a piece of the focus counts.
+
+- [ ] `vaf examples update text`, then the same run, same question: far
+      fewer parts with "nothing on the focus" (only pages off the topic),
+      the dossier cites most of the 24 and compares the three models.
+- [ ] A focus with one question only ("the main points"): summaries as
+      before.
+
+## 180b. Summarize a document: fixed line, overview starts with content (2026-12-28)
+
+The run after §180's fix (gemma4:12b by mistake, 6 min 36 s): 10 of 36
+parts with content (before 7), and 2 parts wrote the new rule back word
+for word ("holds nothing on the focus only when it touches no piece of
+it"), and most overviews opened with "does not contain information on…"
+so the dossier again set 14 sources aside, some with content.
+
+- [ ] `vaf examples update text`, *Synthesize documents* on
+      `local-prompts` with gemma4:26b and the same question: parts without
+      content say exactly "Nothing on the focus."; overviews start with
+      content; far fewer sources under *Sources not used* than 14.
+
+Run with gemma4:26b (2026-12-28, 3 min 33 s): the fixed line works (25
+parts say exactly "Nothing on the focus.", none copies a rule) and only 6
+of 24 overviews open with what is missing; but still only 11 of 36 parts
+with content and 12 sources not used. The parts read "rules for tool
+calling prompts for local models" strictly: Mistral's function calling
+docs and Ollama's posts on structured output count as nothing. Open: the
+same run with a question that does not compare ("… for local models
+such as Qwen, Gemma and Mistral?"), to see how much is the question.
+
+## 180c. Dossier headings in the language of the question (2026-12-28)
+
+English questions got foreign headings: with gemma4:12b "Différences
+entre…", "Questions ouvertes", "Sources non utilisées"; with gemma4:26b
+"Contradicciones" and "Fuentes no utilizadas" in an English dossier. No
+source was in French or Spanish; the task said four times "in the
+language of the question" and that the names given were not the headings.
+Now it names the English headings and says the rest once.
+
+- [x] `vaf examples update text`, *Synthesize documents* with an English
+      question (gemma4:26b and 12b): all headings English. (2026-12-29 with
+      12b: all English, 24 of 36 parts with content, 8 min 16 s; with 26b:
+      all English, 17 of 36, 3 min 56 s.)
+- [ ] The same with a German question on an English folder: all headings
+      and the text German.
+
+The run with the broader question ("How should tool calling and
+structured output be prompted for local models such as Qwen, Gemma and
+Mistral?", 3 min 55 s): 17 of 36 parts with content (the comparing
+question: 11), 8 sources not used (12), sections on Qwen, Gemma and
+Mistral with their formats. The question was the main cause of §180.
+
+## 181. Memory: private per conversation, shared for the project (2026-12-28)
+
+From 2026-09-24 every fact was kept for the project, private ones too, so
+an agent could not keep notes for one conversation only. Now private
+facts belong to the session, shared ones to the project.
+
+- [ ] Trico, new conversation: "Call me Stefan, and answer briefly from
+      now on." He stores both with `is_private: false`; in a new
+      conversation he knows the name and answers briefly.
+- [ ] An older project whose Trico has private rules from before: they
+      still apply in a new conversation; changing one ("answer in detail
+      again") stores it shared and the old one no longer wins.
+- [ ] A chat agent with memory tools stores a private note; a new
+      conversation does not know it; deleting the first session removes it
+      (*Dashboard › Sessions*), the shared facts stay.
+- [ ] A flow with a loop (`concurrency: 1`) whose agent stores a private
+      fact per pass and reads it in the next (a growing list): pass 2 sees
+      pass 1's entry; a new run starts empty.
+
+## 180d. Synthesize documents: chunks per part (2026-12-29)
+
+- [ ] `vaf examples update text`: the start form of *Synthesize
+      documents* shows *Chunks per part* with 18 and its help text.
+- [ ] A run with 12 on `local-prompts`: more `summarize_section` calls than
+      with 18 (36 there), each with a smaller prompt in the run record.
+
+## 180e. Dossier check: dates as one value (2026-12-29)
+
+- [ ] *Synthesize documents* on `local-prompts` (the Ollama blog's
+      "December 6, 2024"): a date in the dossier written as 2024-12-06
+      is no longer under *Numbers in no summary*; a date that is in no
+      summary is named as a whole date.
+
+## 180f. On error explained in the list; larger tooltips; Collect sources keeps failures (2026-12-29)
+
+- [ ] Flow editor, *Cards*, a loop: *On error* opens a list with
+      "fail: one failure stops the run", "continue: leave failures out",
+      "collect: keep failures as entries (…)"; no tooltip over it; the
+      field shows the bare value; *Save* writes it (checked in a browser:
+      `continue` saved).
+- [ ] Any tooltip (e.g. *Blocks*/*Cards*) is readable without zooming.
+- [ ] *Collect sources*: keep a URL that does not load (e.g. a made-up
+      page on a real domain) and two good ones → the two are added, the
+      result lists the third with its error.
+
+## 180g. Dossier check: quotes looked up in the knowledge base (2026-12-29)
+
+- [ ] `vaf examples update text`, *Synthesize documents* on `local-prompts`
+      with gemma4:26b: the check ends with "All N quotes are in the
+      sources' text" or names few; each named one, searched in *Knowledge*,
+      is really not in that file (or spans two chunks).
+- [ ] The same with qwen4 as `text_summarizer`: its German "quotes" from
+      English pages ("der eigentliche Prompt-Hebel", "erfordert ein für
+      Tool-Use trainiertes Modell") are named.
+- [ ] The run record shows one `knowledge_search` per quote and cited file
+      (`sub_path` is the file), no model call.
+- [ ] Workbench: "search for 'payment' only in contracts/lease.pdf" → the
+      agent passes the file as `sub_path`; every hit is from that file.
+
+## 2026-12-29 (h): text the model wrote that never arrived
+
+- [ ] qwen4, a chat without tools: "Repeat exactly, nothing else: The tag
+      `<tool_call>` starts it. Done." → with Ollama's qwen4 parser the
+      answer ends at "The tag `" (under 200 tokens: no notice yet).
+- [ ] *Synthesize documents* with qwen4 as dossier writer on the
+      local-prompts folder: if the dossier ends mid-sentence at a format
+      example, the step's agent section in the run record has
+      "**Notice:** The model wrote … tokens, but only about … arrived" and
+      the VAF log a warning.
+- [ ] gemma4:26b, the same flow: no such notice (all text arrives).
+- [ ] qwen4 in the chat: "draw a pie chart A=52% B=18% C=30% as SVG" →
+      if it computes the arcs with `calculator`, no notice on lost text.
+
+## 2026-12-29 (i): the chart's unit, series and pie
+
+- [ ] Workbench with `vaf_default`: "a bar chart of A 100, B 200, C 150 in
+      Einheiten as PNG" → one series, the bars centred under their labels,
+      "Einheiten" once above the values, no legend.
+- [ ] "revenue 2025 and 2026 per quarter as a bar chart" → two series, a
+      legend, the bars side by side per quarter.
+- [ ] "a pie chart of my costs: rent 9600, power 1450, internet 480 €" →
+      `kind: "pie"` with the plain values, a round pie, the legend with
+      each value and its percentage (adding up to 100 %); no table or bar
+      chart instead.
+- [ ] "a donut chart of …" → `render_typst` reports the unknown kind; the
+      model takes `pie` or Typst markup, and does not claim a donut.
+
+## 2026-12-30: scripts/bench_table.sh
+
+- [ ] On the Ryzen AI Max: `scripts/bench_table.sh --option think=low qwen4
+      qwen4@draft_num_predict=2` → two columns; VRAM / GTT / RAM close to
+      what `amdgpu_top` shows with the model loaded; the speeds match the
+      bench reports.
+
+## 2026-12-30 (b): scripts/backend_compare.py
+
+- [ ] `run ollama --model qwen4 --think low` → three calls; the first a cold
+      start, the later ones mostly from the cache; the numbers close to
+      `vaf bench`'s for qwen4.
+- [ ] Gufo running (`run openai --url http://127.0.0.1:8081 --model
+      Qwen4-35B-A3B --think low`) → three calls; Gufo accepts the answer
+      sent back with `reasoning_content` and `reasoning_effort` (else its
+      HTTP error is shown); `table` shows both columns.
+
+## 2026-12-30 (c): the inspector names a YAML error
+
+- [ ] A project copy of Trico with `think` twice under `options:` (e.g.
+      `think: true` and `think: low`): opening it shows "Invalid YAML in line
+      …: found duplicate key "think" …" in red above the fields, with the line
+      of the file; *Save* says "Not saved: …" and leaves the file as it was.
+- [ ] Deleting one `think` line in the editor: the red note goes, the fields
+      fill again, *Save* works; adding a tool through the select works after it.
+- [ ] The same with a task (*Tasks*), a skill (*Skills*) and a flow's file
+      (*Flows*, Edit, file view): a broken line shows the note, Save refuses.
+
+## 2026-12-30 (d): a long tool result does not stall the chat
+
+- [ ] Trico (`gemma4:26b`, thinking on) reads a long paper from Knowledge
+      with `read_file` and answers: the thinking streams smoothly, the answer
+      appears when the model is done, and the server's memory
+      (`ps -o rss -p <pid>` of `visual_agent_forge.server`) stays within a
+      few hundred MB; no CPU at 100 % after the answer.
+- [ ] An approval (e.g. `knowledge_add`) during such a turn still shows its
+      card, and a stopped job still ends at once.
+
+## 2026-12-30 (e): the source URL of knowledge files
+
+- [ ] *Collect sources* with a PDF among the kept sources: in *Knowledge*
+      the PDF's row shows its URL as a link (opens in a new tab, the row's
+      chunks do not open), the chunk view shows it under the file name.
+- [ ] A web page through the globe icon: the same, the link of the page.
+- [ ] Trico asked "where does this come from?" after a `knowledge_search`
+      hit from the middle of the PDF: he names the URL from the hit.
+- [ ] Uploading a file of the same name over it, or deleting it: the link
+      is gone.
+
+## 2026-12-30 (f): write_text_file asks before it cuts a file down
+
+- [ ] Trico with a draft of a few thousand characters, asked "rewrite it in
+      three sentences": an approval card "Replaces <name> (… characters) by
+      a text of … characters, …% shorter"; *Reject*: the file is unchanged,
+      no dated copy; *Approve*: replaced, the old one kept as a dated copy.
+- [ ] A change that keeps the length (a section rewritten with
+      `replace: true`) and `edit_text_file`: no card.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

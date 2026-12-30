@@ -1,6 +1,6 @@
 ---
 name: Summarize a document
-description: Reads a knowledge file part by part (no search; only reference lists are left out), summarizes each part and writes an overview of the whole.
+description: Reads a knowledge file part by part (no search; only reference lists and a Project Gutenberg license are left out), summarizes each part and writes an overview of the whole.
 session_history: false
 inputs:
   - name: file
@@ -33,8 +33,8 @@ steps:
       file_path: "{{ inputs.file }}"
       max_chunks: "{{ inputs.portion }}"
 
-  # 2. The portions with content: a reference list costs model calls and
-  #    says nothing about the focus
+  # 2. The portions with content: a reference list or an e-book's license
+  #    costs model calls and says nothing about the focus
   - id: windows
     type: script
     script: content_windows
@@ -104,7 +104,7 @@ Map-reduce over a document without a model deciding what to read:
 | Step | Shows |
 |---|---|
 | `plan` | a **tool step**: `knowledge_file_outline` plans the reading portions, no model |
-| `windows` | inline Python leaves out reference lists (`NO_CONTENT`: References, Literaturverzeichnis, …): model calls that say nothing about the focus |
+| `windows` | inline Python leaves out reference lists (`NO_CONTENT`: References, Literaturverzeichnis, …) and the license of a Project Gutenberg e-book: model calls that say nothing about the focus |
 | `parts` | a loop over the portions: a tool step reads one (`knowledge_fetch_chunks`), an agent without tools summarizes it |
 | `joined`, `report` | inline Python puts the parts and the overview together |
 | `overview` | an agent writes the overview from the part summaries |
@@ -119,11 +119,14 @@ NO_CONTENT = {"references", "reference list", "bibliography", "literature", "wor
 
 
 def content_windows(windows):
-    """The reading portions without reference lists. A portion is skipped
-    only when every section in it is one; mixed ones are read."""
+    """The reading portions without reference lists and without the license
+    at the end of a Project Gutenberg e-book ("THE FULL PROJECT GUTENBERG™
+    LICENSE": two of 43 parts of Frankenstein, and a small model listed it
+    under open questions). A portion is skipped only when every section in
+    it is one; mixed ones are read."""
     def is_list(header):
         last = header.split(">")[-1].split("(part")[0].strip(" _*#").lower()
-        return last in NO_CONTENT
+        return last in NO_CONTENT or ("gutenberg" in last and "license" in last)
 
     return [w for w in windows if not all(is_list(h) for h in (w.get("headers") or [w["title"]]))]
 

@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.core.database import get_db
 from visual_agent_forge.backend.core.project_loader import CurrentProject
-from visual_agent_forge.backend.services.knowledge import knowledge_service, reranker, web_import
+from visual_agent_forge.backend.services.knowledge import knowledge_service, reranker, sources, web_import
 from visual_agent_forge.backend.services.knowledge.knowledge_status import (
     IngestionBusy,
     KnowledgePathError,
@@ -124,4 +124,5 @@ def search_knowledge(req: SearchRequest, db: Session = Depends(get_db)) -> list[
             rows = knowledge_service.search_hybrid(db, query=req.query, sub_path=req.sub_path, limit=req.limit)
     except Exception as exc:  # typically: the embeddings model is not available
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"Search failed: {exc}") from exc
-    return [SearchHit.model_validate(row) for row in rows]
+    urls = sources.of(db, {row["file_path"] for row in rows})
+    return [SearchHit.model_validate({**row, "source": urls.get(row["file_path"])}) for row in rows]

@@ -749,3 +749,26 @@ def test_an_older_index_gets_its_substring_table_from_the_chunks(tmp_path):
     finally:
         db.close()
     assert [tuple(r) for r in rows] == [(7, "apollo.pdf")] and "chunks_fts" not in tables
+
+
+def test_a_search_scope_can_name_one_file(project):
+    """The dossier check looks a quote up in the file it is cited for:
+    among the whole folder's hits the right chunk was often missing."""
+    from visual_agent_forge.backend.services.knowledge import knowledge_service
+
+    (project.knowledge_dir / "contracts" / "b.txt.md").write_text("Contract with Miller, old.")
+    (project.knowledge_dir / "contracts" / "c.txt").write_text("Contract with Smith.")
+    ingest(project)
+    db = get_session_by_path(project.db_path)
+    try:
+        def files(sub_path):
+            return {r["file_path"] for r in knowledge_service.search_hybrid(db, "Contract with", sub_path, 10)}
+
+        assert files("contracts") == {"contracts/b.txt", "contracts/b.txt.md", "contracts/c.txt"}
+        assert files("contracts/b.txt") == {"contracts/b.txt"}  # not b.txt.md: the file, not a prefix
+        assert files("knowledge/contracts/c.txt") == {"contracts/c.txt"}
+        assert knowledge_service.search_scope(db, "contracts/") == ("contracts/", False)
+        assert knowledge_service.search_scope(db, "contracts/none.txt") == ("contracts/none.txt/", False)
+        assert files(".") >= {"a.md", "contracts/c.txt"}  # the whole knowledge base
+    finally:
+        db.close()

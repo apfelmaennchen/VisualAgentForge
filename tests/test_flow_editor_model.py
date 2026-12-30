@@ -277,3 +277,17 @@ def test_an_input_field_writes_a_list_as_a_list(text, value):
     assert input_value(text) == value
     if isinstance(value, list):
         assert input_value(input_text(value)) == value and input_text(value).startswith('["')
+
+
+def test_on_error_options_carry_their_description():
+    """A tooltip does not show while a select is open: the choice itself
+    says what each option does."""
+    from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import OPTION_LABELS, labelled_options
+
+    options = labelled_options("on_error", ["fail", "continue", "collect"])
+    assert list(options) == ["fail", "continue", "collect"]  # the values stay
+    assert options["collect"].startswith("collect: keep failures as entries")
+    assert labelled_options("item_var", ["a"]) == ["a"]
+    # The field shows the label up to its colon: it must be the value
+    for key, labels in OPTION_LABELS.items():
+        assert all(label.split(":")[0] == value for value, label in labels.items()), key

@@ -46,7 +46,7 @@ def client(project):
 
 
 def test_a_session_goes_with_its_sub_sessions_and_folder_only(project):
-    run_tool(memory_store_fact, project, key="user_name", value="Stefan")
+    run_tool(memory_store_fact, project, key="user_name", value="Stefan", is_private=False)
     response = client(project).delete("/sessions/s1/history")
     assert response.status_code == 200 and response.json() == {"kept_files": []}
     for gone in ("s1", "s1/sub_0123abcd", "s1/items_0"):

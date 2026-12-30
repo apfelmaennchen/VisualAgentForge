@@ -66,8 +66,24 @@ def approval_reason(func: Callable, external_seen: set[str] | None) -> str | Non
             "it could have planted this call.")
 
 
+def flag_value(func: Callable, args: dict[str, Any], context: dict[str, Any] | None = None) -> Any:
+    """The tool's `requires_approval` for this call: a bool, or a check of
+    the arguments; a check with a second parameter also gets the call's
+    context (project, work folder: what the file holds now) and may answer
+    with a reason in words, shown on the approval card."""
+    flag = getattr(func, "requires_approval", False)
+    if not callable(flag):
+        return bool(flag)
+    try:
+        if len(inspect.signature(flag).parameters) > 1:
+            return flag(args, context)
+        return flag(args)
+    except Exception:
+        return True  # when in doubt, ask
+
+
 def needs_approval(func: Callable, tool_name: str, args: dict[str, Any], policy: dict[str, Any] | None,
-                   external_seen: set[str] | None = None) -> bool:
+                   external_seen: set[str] | None = None, context: dict[str, Any] | None = None) -> bool:
     """Tool flag (True or a check on the arguments, or outside content in
     the context for `approval_after_external`), extended by the agent's
     'approval_required' and waived by its 'auto_approve' lists."""
@@ -78,13 +94,7 @@ def needs_approval(func: Callable, tool_name: str, args: dict[str, Any], policy:
         return True
     if approval_reason(func, external_seen):
         return True
-    flag = getattr(func, "requires_approval", False)
-    if callable(flag):
-        try:
-            return bool(flag(args))
-        except Exception:
-            return True  # when in doubt, ask
-    return bool(flag)
+    return bool(flag_value(func, args, context))
 
 
 # Library tools report soft failures by *returning* a message instead of
@@ -282,7 +292,7 @@ class ToolExecutor:
         seen = active_context.get(EXTERNAL_SEEN_KEY)
         if seen is None:
             seen = self.context.setdefault(EXTERNAL_SEEN_KEY, set())
-        if needs_approval(func, tool_name, llm_args, active_context.get(APPROVAL_POLICY_KEY), seen):
+        if needs_approval(func, tool_name, llm_args, active_context.get(APPROVAL_POLICY_KEY), seen, active_context):
             try:
                 if args_model is not None:
                     validate_args(args_model, llm_args)
@@ -294,7 +304,9 @@ class ToolExecutor:
                     f"'{tool_name}' needs a person's approval, which is not possible in this run. "
                     "Do not retry; report what you wanted to do instead."
                 )
-            decision = approve(tool_name, llm_args, approval_reason(func, seen))
+            flag = flag_value(func, llm_args, active_context)
+            reason = approval_reason(func, seen) or (flag if isinstance(flag, str) else None)
+            decision = approve(tool_name, llm_args, reason)
             record["approval"] = getattr(decision, "status", None) or (
                 "approved" if decision.approved else "rejected"
             )

@@ -28,6 +28,14 @@ knowledge/
   file you attached). His tool `knowledge_add` does what the globe and
   book icons do, after you approve the call; a flow can use it too (with
   `approve: true` and a review step before it).
+- **Where a file came from:** what came from a URL (a page through the
+  globe icon or `knowledge_add`, a PDF link, `vaf knowledge add`) keeps
+  its URL in the index. The file list and the chunk view show it as a
+  link, every search hit names it (`Source:`, in a flow the field
+  `source`), so a dossier can link its sources. A page saved as Markdown
+  also names it in its first lines. The URL goes when the file is deleted
+  or replaced by an upload; files added before 2026-12-30 have none
+  (add them again from their URL to get it).
 - A file added while an index update runs (a flow adding its sources one
   by one) is indexed right after that run: a run reads the folder's file
   list when it starts, so its folder gets one more run of its own. You do
@@ -254,7 +262,9 @@ in *Knowledge* (no agent deletes files).
 - **Searching** combines two rankings with Reciprocal Rank Fusion: the
   nearest vectors to the question (meaning) and a full-text search for its
   significant words (keywords, BM25). A folder (`sub_path`) narrows both
-  before ranking. Fusion counts ranks, not scores, so full-text hits below
+  before ranking; `sub_path` may also name one indexed file, then only its
+  chunks are searched (the dossier check looks a quote up in the file it
+  is cited for). Fusion counts ranks, not scores, so full-text hits below
   a fifth of the best hit's BM25 score are left out: chunks of a novel that
   merely share "wurden" and "Erde" with the question would otherwise push
   out the one chunk that contains the rare word asked for ("Bodenproben").
@@ -281,7 +291,10 @@ in *Knowledge* (no agent deletes files).
   see the [tool reference](../reference/tools.md). The example flow
   *Summarize a document* reads a file part by part with them, without a
   model deciding what to read; *Synthesize documents* runs it for every
-  document of a folder and writes a dossier on one question.
+  document of a folder and writes a dossier on one question; both have
+  *Chunks per part* (`portion`, default 18, about 4,700 tokens): how much
+  one model call reads. Smaller parts give closer summaries and more
+  calls; part, prompt and answer must fit the summarizer's context.
   *Collect sources* fills such a folder from the web: search, read, rate,
   your choice, `knowledge_add`.
 

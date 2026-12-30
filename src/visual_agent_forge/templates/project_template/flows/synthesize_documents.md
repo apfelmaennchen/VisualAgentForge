@@ -17,6 +17,12 @@ inputs:
     description: Which files of the folder, e.g. '*.pdf' or '*.md' (Collect sources saves pages as .md); all by default
     required: false
     default: "*"
+  - name: portion
+    type: number
+    label: Chunks per part
+    description: How much of a document one model call reads, about 260 tokens a chunk. Smaller parts give closer summaries and more calls; 18 suits a 12B model with a 32k context. Part, prompt and answer must fit the summarizer's context
+    required: false
+    default: 18
 output: report
 steps:
   # 1. A tool step, no model: the documents of the folder
@@ -51,6 +57,7 @@ steps:
         inputs:
           file: "{{ path }}"
           focus: "{{ inputs.focus }}"
+          portion: "{{ inputs.portion }}"
           with_parts: false
 
   # 3. Code puts the overviews under their file names
@@ -71,7 +78,31 @@ steps:
       focus: "{{ inputs.focus }}"
       sources: "{{ steps.sources }}"
 
-  # 5. Code checks the dossier against the sources: what a model cannot
+  # 5. The dossier's quotes, looked up in the knowledge base: a model
+  #    that summarized in another language quoted its own translation
+  - id: quotes
+    type: script
+    script: dossier_quotes
+    execution_mode: python
+    inputs:
+      dossier: "{{ steps.dossier }}"
+      paths: "{{ steps.paths }}"
+
+  - id: quote_hits
+    type: loop
+    over: "{{ steps.quotes }}"
+    item_var: quote
+    on_error: collect
+    steps:
+      - id: find
+        type: tool
+        tool: knowledge_search
+        inputs:
+          query: "{{ quote.text }}"
+          sub_path: "{{ quote.scope }}"
+          limit: 10
+
+  # 6. Code checks the dossier against the sources: what a model cannot
   #    vouch for itself
   - id: report
     type: script
@@ -82,6 +113,8 @@ steps:
       sources: "{{ steps.sources }}"
       paths: "{{ steps.paths }}"
       results: "{{ steps.summarize }}"
+      quotes: "{{ steps.quotes }}"
+      hits: "{{ steps.quote_hits }}"
 ---
 
 ### Synthesize documents
@@ -95,7 +128,8 @@ Divide and conquer over several documents: no model decides what to read.
 | `summarize` | a loop runs the flow **Summarize a document** per document (`flow_ref`), with `with_parts: false`: only its overview comes back. `on_error: collect` keeps going past a document that fails |
 | `sources` | inline Python puts the overviews under their file names; a failed document is named, not left out |
 | `dossier` | an agent without tools writes the dossier (task `write_dossier`): introduction, sections across the sources with the file name on every statement, contradictions, open questions, and last the sources it did not use, each with why |
-| `report` | inline Python checks the dossier and adds a *Check* section: numbers that are in no summary, file names that are no source (page titles with spaces and commas read whole), labels in brackets that are no file name (a made-up source), sources neither cited nor named with a reason, sources cited and still listed as not used, documents that could not be summarized |
+| `quotes`, `quote_hits` | inline Python takes the dossier's quotes of three words or more (a quote shortened with "…" in its pieces) with the files named on their line; a **tool step** `knowledge_search` per quote in each file it is cited for (`sub_path` names the file), no model |
+| `report` | inline Python checks the dossier and adds a *Check* section: quotes that are in no chunk of the files they are cited for (qwen4 summarized English pages in German and the dossier quoted its translation; a quote across two chunks is reported too), numbers that are in no summary, file names that are no source (page titles with spaces and commas read whole), labels in brackets that are no file name (a made-up source), sources neither cited nor named with a reason, sources cited and still listed as not used, documents that could not be summarized |
 
 Designed with *Build a flow* (qwen3.8:27b drafted it from a request of a
 few lines), extended by hand: `with_parts: false` on the sub-flow, the
@@ -147,9 +181,36 @@ NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
 FILE = re.compile(r"[\w.-]+\.(?:pdf|docx?|epub|md|txt|html?|pptx|xlsx|csv)\b", re.IGNORECASE)
 
 
+# A date is one value, however it is written: a dossier wrote 2024-12-06
+# for a source's "December 6, 2024", and the check took the "06" for a
+# number no summary has
+MONTHS = {m: i + 1 for i, m in enumerate((
+    "january february march april may june july august september october november december").split())}
+MONTHS.update({m: i + 1 for i, m in enumerate((
+    "januar februar märz april mai juni juli august september oktober november dezember").split())})
+MONTH = "(" + "|".join(sorted(MONTHS, key=len, reverse=True)) + ")"
+ISO_DATE = re.compile(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b")
+MONTH_DAY_YEAR = re.compile(MONTH + r"\s+(\d{1,2}),?\s+(\d{4})\b", re.IGNORECASE)
+DAY_MONTH_YEAR = re.compile(r"\b(\d{1,2})\.?\s+" + MONTH + r",?\s+(\d{4})\b", re.IGNORECASE)
+
+
+def _dates(text):
+    """The dates of a text as ISO strings, and the text without them."""
+    found = set()
+
+    def iso(year, month, day):
+        found.add(f"{int(year):04d}-{int(month):02d}-{int(day):02d}")
+        return " "
+
+    text = ISO_DATE.sub(lambda m: iso(*m.groups()), text)
+    text = MONTH_DAY_YEAR.sub(lambda m: iso(m[3], MONTHS[m[1].lower()], m[2]), text)
+    text = DAY_MONTH_YEAR.sub(lambda m: iso(m[3], MONTHS[m[2].lower()], m[1]), text)
+    return found, text
+
+
 def _numbers(text):
     # Single digits are list numbers and counts ("3 studies"), not findings
-    found = set()
+    found, text = _dates(text)
     for n in NUMBER.findall(FILE.sub(" ", text)):
         n = n.replace(",", ".")
         if len(n.replace(".", "")) > 1:
@@ -214,7 +275,58 @@ def nameless_citations(body, names):
     return sorted(set(found))
 
 
-def check_dossier(dossier, sources, paths, results):
+QUOTE = re.compile(r'"([^"\n]+)"|\u201c([^\u201d\n]+)\u201d|\u201e([^\u201c\u201d\n]+)[\u201c\u201d]')
+DASHES = re.compile(r"[\u2010-\u2015\u2212]")
+
+
+def _plain(text):
+    """Text as a quote is compared: no Markdown marks, one kind of quote
+    mark and dash, single spaces, lower case."""
+    text = DASHES.sub("-", str(text)).replace("\u2019", "'").replace("\u2018", "'")
+    text = re.sub(r"[*_`]", "", text)
+    return " ".join(text.split()).lower()
+
+
+def dossier_quotes(dossier, paths):
+    """The dossier's quotes of three words or more, one entry per quote and
+    file named on its line, with the search scope: that file (among the
+    whole folder's hits the right chunk was often missing), or the folder
+    for a quote without one. Two-word terms ("required", "auto") are not
+    quotes; one shortened with an ellipsis is checked in its pieces."""
+    names = {DASHES.sub("-", p.rsplit("/", 1)[-1]): p for p in paths}
+    folder = paths[0].rsplit("/", 1)[0] if paths else ""
+    out, seen = [], set()
+    for line in CODE.sub(" ", str(dossier)).splitlines():
+        files = [n for n in names if n.lower() in DASHES.sub("-", line).lower()]
+        for m in QUOTE.finditer(line):
+            quote = next(g for g in m.groups() if g)
+            for piece in re.split(r"\s*(?:\u2026|\.\.\.)\s*", quote):
+                piece = piece.strip(" ,.;:")
+                if len(piece.split()) < 3 or (piece, tuple(files)) in seen:
+                    continue
+                seen.add((piece, tuple(files)))
+                for name in files or [None]:
+                    out.append({"text": piece, "files": files, "scope": names[name] if name else folder})
+    return out
+
+
+def unquoted(quotes, hits):
+    """The quotes no search hit holds word for word, as "quote" (file, …):
+    a quote is found when one search of its files finds it."""
+    found, order = {}, []
+    for quote, result in zip(quotes or [], hits or []):
+        key = (quote["text"], tuple(quote["files"]))
+        if key not in found:
+            found[key] = False
+            order.append(key)
+        chunks = result.get("hits", []) if isinstance(result, dict) else []
+        if any(_plain(quote["text"]) in _plain(c.get("text", "")) for c in chunks):
+            found[key] = True
+    return [f'"{text}"' + (f" ({', '.join(files)})" if files else "")
+            for text, files in order if not found[(text, files)]]
+
+
+def check_dossier(dossier, sources, paths, results, quotes=None, hits=None):
     """What code can check and a model cannot vouch for: every number in
     the dossier is in a summary, every file it cites is a source, every
     source is cited or named in the last section with why it is not used.
@@ -266,6 +378,11 @@ def check_dossier(dossier, sources, paths, results):
         lines.append(f"- Cited, but no source of this run: {', '.join(unknown)}")
     if nameless:
         lines.append(f"- Cited as a source, but no file name: {', '.join(nameless)}")
+    if quotes:
+        missed = unquoted(quotes, hits)
+        count = len({(q["text"], tuple(q["files"])) for q in quotes})
+        lines.append(f"- Quotes in no source text (check them): {'; '.join(missed)}" if missed
+                     else f"- All {count} quotes are in the sources' text.")
     if unseen:
         lines.append(f"- Numbers in no summary (check them): {', '.join(unseen)}")
     else:

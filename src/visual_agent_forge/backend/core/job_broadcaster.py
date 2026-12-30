@@ -8,6 +8,11 @@ For jobs, the latest StreamUpdateEvent of a running job is kept and sent
 to every new subscriber first, so a client that attaches late (page reload,
 switching sessions) sees the current steps, e.g. a pending approval, even
 if the job is waiting and publishes nothing new.
+
+A StreamUpdateEvent is a whole state (every step so far), sent on every
+token; a subscriber that reads slower than the model writes keeps only the
+newest one waiting (SnapshotQueue): queued in full, a read file's text in
+every token's copy, they grew to 10 GB and hours of work behind the answer.
 """
 
 from __future__ import annotations
@@ -22,13 +27,26 @@ from visual_agent_forge.schemas.job_stream_event import (
 )
 
 
+class SnapshotQueue(asyncio.Queue):
+    """A subscriber's queue: a StreamUpdateEvent replaces one still waiting
+    at its end (the newer state includes the older); every other event (the
+    stop, an error, a flow step) is kept, in order."""
+
+    def _put(self, item: Any) -> None:
+        waiting = self._queue  # type: ignore[attr-defined]
+        if isinstance(item, StreamUpdateEvent) and waiting and isinstance(waiting[-1], StreamUpdateEvent):
+            waiting[-1] = item
+            return
+        super()._put(item)  # type: ignore[misc]
+
+
 class JobBroadcaster:
     def __init__(self) -> None:
         self._subscribers: dict[str, set[asyncio.Queue]] = {}
         self._latest: dict[str, StreamUpdateEvent] = {}
 
     def subscribe(self, job_id: str) -> asyncio.Queue:
-        queue: asyncio.Queue = asyncio.Queue()
+        queue: asyncio.Queue = SnapshotQueue()
         self._subscribers.setdefault(job_id, set()).add(queue)
         latest = self._latest.get(job_id)
         if latest is not None:

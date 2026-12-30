@@ -142,9 +142,18 @@ uv tool install git+https://github.com/apfelmaennchen/VisualAgentForge.git
 visual-agent-forge
 ```
 
+To install exactly the pre-release `0.1.0rc1` instead of the newest state
+of `main`, install it by its tag (one line; start VAF afterwards with
+`visual-agent-forge` as above):
+
+```bash
+uv tool install git+https://github.com/apfelmaennchen/VisualAgentForge.git@0.1.0rc1
+```
+
 On first start, VAF checks Ollama, suggests the models (`gemma4:12b` for the agents, `qwen3-embedding:4b` for the knowledge base) and downloads what is missing. Then open **http://localhost:8000**.
 
-Update any time with `uv tool upgrade visual-agent-forge`.
+Update any time with `uv tool upgrade visual-agent-forge` (an install by
+tag stays on that tag: install again with a newer tag, or without one).
 
 ## 🧭 First steps
 

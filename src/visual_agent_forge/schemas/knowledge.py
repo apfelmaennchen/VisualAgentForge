@@ -35,6 +35,7 @@ class KnowledgeFileInfo(BaseModel):
     indexed_at: datetime | None = Field(default=None, description="None: not indexed or indexed before VAF kept track")
     chunks: int = 0
     error: str | None = None
+    source: str | None = Field(default=None, description="The URL the file was taken from, if it came from one")
 
 
 class KnowledgeCounts(BaseModel):
@@ -101,6 +102,7 @@ class ChunkView(BaseModel):
 
 class FileChunks(BaseModel):
     path: str
+    source: str | None = Field(default=None, description="The URL the file was taken from, if it came from one")
     chunks: list[ChunkView] = Field(default_factory=list)
 
 
@@ -131,6 +133,7 @@ class SearchHit(BaseModel):
     content: str
     rrf_score: float
     distance: float | None = None
+    source: str | None = Field(default=None, description="The URL the file was taken from, if it came from one")
     rank_vec: int | None = None
     rank_fts: int | None = None
     rerank_score: float | None = Field(default=None, description="0-10 from the reranking model, if reranked")

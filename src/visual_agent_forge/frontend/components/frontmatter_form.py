@@ -43,6 +43,9 @@ class FrontmatterForm(ui.card):
         # False while the editor text cannot be parsed: form edits would
         # otherwise overwrite the user's text with the last valid state.
         self._doc_valid = True
+        # Why the text cannot be parsed, shown above the fields: without it
+        # the fields stay empty and refuse every change without a reason
+        self.error: Optional[str] = None
         self.inputs = {}
         self._updating = False
 
@@ -77,6 +80,10 @@ class FrontmatterForm(ui.card):
 
     def _build_ui(self):
         with self:
+            self._error_label = ui.label("").classes(
+                "w-full text-xs text-red-800 bg-red-50 border border-red-200 rounded-md p-2 mb-2 whitespace-pre-wrap"
+            )
+            self._error_label.set_visibility(False)
             with ui.row().classes('w-full items-center gap-4 flex-wrap mb-2'):
                 for field in self.fields:
                     key = field['key']
@@ -158,6 +165,20 @@ class FrontmatterForm(ui.card):
                     comp.props(remove='error error-message')
                 comp.update()
 
+    def _set_error(self, error: Optional[str]) -> None:
+        self.error = error
+        self._doc_valid = error is None
+        self._error_label.set_text(f"{error}\nThe fields show the file again once the text is fixed." if error else "")
+        self._error_label.set_visibility(error is not None)
+
+    def blocks_save(self) -> bool:
+        """True (and says why) while the text cannot be parsed: a saved file
+        the form cannot read opens with empty fields."""
+        if self.error:
+            ui.notify(f"Not saved: {self.error}", type="negative", multi_line=True)
+            return True
+        return False
+
     @property
     def current_yaml_data(self):
         return self.doc.data
@@ -203,7 +224,7 @@ class FrontmatterForm(ui.card):
         if self._updating:
             return
         if not self._doc_valid:
-            ui.notify("Fix the YAML in the editor first", color="warning")
+            ui.notify(f"Fix the YAML in the editor first: {self.error}", color="warning", multi_line=True)
             self._updating = True  # resetting the field must not re-enter here
             self._sync_to_form()
             self._updating = False
@@ -242,10 +263,10 @@ class FrontmatterForm(ui.card):
 
         try:
             self.doc.set_text(full_text)
-            self._doc_valid = True
-        except ValueError:
+            self._set_error(None)
+        except ValueError as exc:
             # Keep the last valid state while the user is still typing
-            self._doc_valid = False
+            self._set_error(str(exc))
             self._updating = False
             return
 
@@ -263,10 +284,10 @@ class FrontmatterForm(ui.card):
         normalized = (content or "").replace('\r\n', '\n')
         try:
             self.doc.set_text(normalized)
-            self._doc_valid = True
-        except ValueError:
+            self._set_error(None)
+        except ValueError as exc:
             self.doc.set_text("")
-            self._doc_valid = False
+            self._set_error(str(exc))
         self.full_editor.value = normalized
 
         self._sync_to_form()

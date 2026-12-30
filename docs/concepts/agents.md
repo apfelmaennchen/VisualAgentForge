@@ -170,7 +170,17 @@ When a model call runs into the end of its context (Ollama's
 `done_reason: length`), the chat says so: "(No answer: the context was
 full (num_ctx …)…)" instead of a blank answer, or a notice under an
 answer that may be cut off. Whether it worked, the *Prefill* pace under an
-answer shows (high with the cache). Ollama's own settings matter too: see
+answer shows (high with the cache).
+
+A notice also says when far fewer tokens arrived than the model wrote
+(Ollama's count, `eval_count`, against about four characters a token,
+a digit one, as Qwen and Gemma split numbers into digits;
+answers of 200 tokens or more): Ollama reads each answer with a parser of
+the model's family, and qwen4's takes its `<tool_call>` token for the
+start of a tool call even in a text about tool calls, holds everything
+after it back and drops it without an error. The answer then ends in the
+middle of a sentence; the log has a warning, the run record the notice.
+Run it again, or use another model for it. Ollama's own settings matter too: see
 [Ollama's settings](../reference/configuration.md#ollamas-settings-for-vaf).
 
 An outline keeps a result's first line, its headings and

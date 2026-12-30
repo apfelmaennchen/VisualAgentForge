@@ -1397,12 +1397,14 @@ def test_build_a_flow_tries_the_draft_on_example_inputs(project):
 def test_summarize_document_skips_reference_lists_and_can_leave_out_the_parts(project):
     """The real run of Synthesize documents: 3 of 13 parts of a paper were
     its reference list, and the dossier got every document's part by part
-    as well (fine for 4 PDFs, too much for 15)."""
+    as well (fine for 4 PDFs, too much for 15). A Project Gutenberg
+    e-book's license is no content either."""
     from visual_agent_forge.backend.core.database import get_session_by_path
     from visual_agent_forge.backend.models import ChunkModel
 
     with get_session_by_path(project.db_path) as db:
-        for index, header in enumerate(["Paper > Intro", "Paper > Results", "Paper > References", "Paper > References"]):
+        for index, header in enumerate(["Paper > Intro", "Paper > Results", "Paper > References", "Paper > References",
+                                        "Book > THE FULL PROJECT GUTENBERG™ LICENSE"]):
             db.add(ChunkModel(file_path="paper.pdf", chunk_index=index, header_path=header, content=f"Text {index}."))
         db.commit()
     flow = load(project, "summarize_document")
@@ -1532,6 +1534,19 @@ def test_collect_sources_rates_and_adds_only_what_you_keep(project):
     assert tools.added == [{"source": "https://a.org/long", "folder": "sources"}]
 
 
+def test_synthesize_documents_passes_the_part_size_on(project):
+    """The part size was fixed at Summarize a document's 18 chunks: it is
+    the dossier flow's own input now, with the same default and a help
+    text, and goes to every document's sub-flow."""
+    flow = load(project, "synthesize_documents")
+    portion = next(i for i in flow.inputs if i.name == "portion")
+    sub = next(i for i in load(project, "summarize_document").inputs if i.name == "portion")
+    assert portion.default == sub.default == 18 and not portion.required
+    assert "context" in portion.description
+    text = (project.flows_dir / "synthesize_documents.md").read_text(encoding="utf-8")
+    assert 'portion: "{{ inputs.portion }}"' in text
+
+
 def test_check_dossier_reads_file_names_with_other_hyphens(project):
     """gpt-oss:20b wrote every file name with U+2011: the check found none
     cited and took parts of the names for numbers no summary has."""
@@ -1551,6 +1566,82 @@ def test_check_dossier_reads_file_names_with_other_hyphens(project):
                                    "r = 0.16", ["k/fpsyg-11-552828.pdf", "k/behavsci-13-00684-with-cover.pdf"],
                                    ["x", "y"])
     assert "Every summarized source is cited." in short and "All 1 numbers are in the summaries." in short
+
+
+def test_check_dossier_takes_a_date_as_one_value(project):
+    """qwen4 wrote 2024-12-06 for a source's "December 6, 2024": the check
+    reported "06" as a number in no summary."""
+    text = (project.flows_dir / "synthesize_documents.md").read_text(encoding="utf-8")
+    code = text.split("```python", 1)[1].split("```", 1)[0]
+    scope: dict = {}
+    exec(compile(code, "synthesize_documents", "exec"), scope)
+    check = scope["check_dossier"]
+    found = check("Since 2024-12-06 Ollama takes a schema (a.md).", "## a.md\n\nDecember 6, 2024: schemas.",
+                  ["k/a.md"], ["x"])
+    assert "Numbers in no summary" not in found and "All 1 numbers are in the summaries." in found
+    german = check("Seit dem 6. Dezember 2024 (a.md).", "## a.md\n\nDecember 6, 2024", ["k/a.md"], ["x"])
+    assert "Numbers in no summary" not in german
+    # Another day is still reported, as one date, not as its pieces
+    other = check("Since 2024-12-07 (a.md).", "## a.md\n\nDecember 6, 2024", ["k/a.md"], ["x"])
+    assert "Numbers in no summary (check them): 2024-12-07" in other
+
+
+def test_check_dossier_looks_quotes_up_in_the_sources(project):
+    """qwen4 wrote most overviews in German for English pages, and the
+    dossier quoted its translation ("der eigentliche Prompt-Hebel") as the
+    page's words: the check looks every quote up in the knowledge base."""
+    text = (project.flows_dir / "synthesize_documents.md").read_text(encoding="utf-8")
+    code = text.split("```python", 1)[1].split("```", 1)[0]
+    scope: dict = {}
+    exec(compile(code, "synthesize_documents", "exec"), scope)
+    name = "Function calling and structured JSON outputs with Ollama.md"
+    other = "Tool Calling Breaks After a Few Turns.md"
+    dossier = (f'One source names descriptions "der eigentliche Prompt-Hebel der Modelle" [{name}].\n'
+               f'"The training signal is stronger than your system prompt. Always." [{other}]\n'
+               f'Rules stated "twice emphatically" and `"a quoted code string here"` [{other}]\n'
+               f'It says \u201cevery LLM \u2026 format baked into its weights\u201d [{other}].')
+    quotes = scope["dossier_quotes"](dossier, [f"knowledge/p/{name}", f"knowledge/p/{other}"])
+    assert [q["text"] for q in quotes] == [
+        "der eigentliche Prompt-Hebel der Modelle", "The training signal is stronger than your system prompt. Always",
+        "format baked into its weights"]  # terms of two words, code and a short piece are left out
+    # Searched in the file it is cited for
+    assert [q["scope"] for q in quotes] == [f"knowledge/p/{name}", f"knowledge/p/{other}", f"knowledge/p/{other}"]
+    loose = scope["dossier_quotes"]('As "it depends on the family" says.', [f"knowledge/p/{name}"])
+    assert loose == [{"text": "it depends on the family", "files": [], "scope": "knowledge/p"}]  # no file: the folder
+    both = scope["dossier_quotes"](f'"a b c" [{name}, {other}]', [f"knowledge/p/{name}", f"knowledge/p/{other}"])
+    assert [q["scope"] for q in both] == [f"knowledge/p/{name}", f"knowledge/p/{other}"]  # one search per file
+
+    page = ("Every LLM has a tool calling **format baked into its weights** during training. "
+            "The training signal is stronger than your system\nprompt. Always.")
+    hits = [{"hits": [{"file": f"p/{name}", "text": "Function descriptions are the real lever."}]},
+            {"hits": [{"file": f"p/{other}", "text": page}]},
+            {"hits": []}]  # the search in its file found nothing
+    args = (dossier, "## x", [f"k/{name}", f"k/{other}"], ["x", "y"], quotes)
+    report = scope["check_dossier"](*args, hits)
+    assert (f'Quotes in no source text (check them): "der eigentliche Prompt-Hebel der Modelle" ({name}); '
+            f'"format baked into its weights" ({other})') in report
+    hits[2] = {"hits": [{"file": f"p/{other}", "text": page}]}
+    hits[0] = {"error": "search failed"}  # a failed search: reported, not passed
+    report = scope["check_dossier"](*args, hits)
+    assert f'Quotes in no source text (check them): "der eigentliche Prompt-Hebel der Modelle" ({name})' in report
+    hits[0] = {"hits": [{"file": f"p/{name}", "text": "... der eigentliche Prompt-Hebel der Modelle ..."}]}
+    assert "All 3 quotes are in the sources' text." in scope["check_dossier"](*args, hits)
+    # A quote cited for two files: found when one of them holds it
+    two = scope["check_dossier"](f'"a b c" [{name}, {other}]', "## x", [f"k/{name}", f"k/{other}"], ["x", "y"],
+                                 both, [{"hits": []}, {"hits": [{"text": "x a b c y"}]}])
+    assert "All 1 quotes are in the sources' text." in two
+    check = scope["check_dossier"]("Nothing quoted (a.md).", "## a.md", ["k/a.md"], ["x"], [], [])
+    assert "Quotes in no source" not in check and "quotes are in" not in check
+
+
+def test_synthesize_documents_searches_each_quote_in_its_folder(project):
+    flow = load(project, "synthesize_documents")
+    text = (project.flows_dir / "synthesize_documents.md").read_text(encoding="utf-8")
+    loop = text.split("- id: quote_hits", 1)[1].split("- id: report", 1)[0]
+    assert "on_error: collect" in loop and "tool: knowledge_search" in loop
+    assert "query: \"{{ quote.text }}\"" in loop
+    assert "sub_path: \"{{ quote.scope }}\"" in loop
+    assert [s.id for s in flow.steps][-3:] == ["quotes", "quote_hits", "report"]
 
 
 def test_check_dossier_with_page_titles_and_the_sources_not_used(project):
@@ -1620,3 +1711,36 @@ def test_a_helper_inside_a_function_is_no_script(project, caplog):
     with caplog.at_level(logging.WARNING):
         load(project, "summarize_document")
     assert "is_list" not in caplog.text
+
+
+def test_the_summarizer_tasks_name_the_language_of_the_text():
+    """Der kranke Hölderlin (German) came back in English: the tasks are
+    English, and the agent's rule "the language of the text" lost against
+    them. Each task says it now, beside the text."""
+    tasks = settings.TEMPLATES_DIR / "tasks"
+    assert "in the language of the text below" in (tasks / "summarize_section.md").read_text(encoding="utf-8")
+    assert "in the language of the\nsummaries" in (tasks / "combine_summaries.md").read_text(encoding="utf-8")
+
+
+def test_the_summarizer_tasks_take_a_piece_of_a_comparing_focus():
+    """A focus that compares three models ("where do Qwen, Gemma and Mistral
+    differ?") made 29 of 36 part summaries say "nothing on the focus":
+    each document is about one model. The tasks say that a piece counts."""
+    tasks = settings.TEMPLATES_DIR / "tasks"
+    section = (tasks / "summarize_section.md").read_text(encoding="utf-8")
+    assert "summarize\n  what this part says on any piece of it" in section
+    # A fixed line to give, not a rule to copy: two parts wrote the rule back word for word
+    assert "Only when the part touches no piece of\n  the focus, answer with the single line: Nothing on the focus." in section
+    # The overview starts with what is there: an opening "does not contain" made the
+    # dossier set aside pages whose overview had content
+    combine = (tasks / "combine_summaries.md").read_text(encoding="utf-8")
+    assert "Start with what the document says" in combine and "the last sentence says which part" in combine
+
+
+def test_the_dossier_task_names_the_english_headings():
+    """'The names below say what a part holds, not what its heading is
+    called' plus four times 'in the language of the question' made English
+    questions get French or Spanish headings ("Fuentes no utilizadas")."""
+    task = (settings.TEMPLATES_DIR / "tasks" / "write_dossier.md").read_text(encoding="utf-8")
+    assert "For a question in\nEnglish they are: Contradictions, Open questions, Sources not used" in task
+    assert "not what its\nheading is called" not in task and "heading in the language of the question" not in task

@@ -114,4 +114,6 @@ class FlowInspector:
                 self._pushing = False
 
     async def _save(self) -> None:
+        if self.card.blocks_save():
+            return
         await self._on_save(self.card.get_full_content())

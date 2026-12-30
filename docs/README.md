@@ -42,6 +42,121 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-30
+
+- `write_text_file`: replacing a file by a text more than 40 % shorter waits
+  for your approval, the card says both lengths. gemma4:26b, asked to edit a
+  file, rewrote it and lost half; the warning in the tool's answer did not
+  stop it. A flow's tool step with `replace` gets a check warning to set
+  `approve: true`.
+- Knowledge: a file taken from a URL (a web page, a PDF link through
+  `knowledge_add`) keeps its URL; the file list and the chunk view show it
+  as a link, `knowledge_search` names it in every hit (`source`). A
+  downloaded paper had no trace of its link before.
+- A chat with a long tool result (a paper read with `read_file`) and much
+  thinking no longer falls behind the model and grows the server to many GB:
+  a reader that is slower than the stream keeps only the newest state
+  waiting, and the chat draws a running job at its timer's pace (0.2 s), not
+  on every token. Measured with 4,000 thinking tokens after a 280 KB result:
+  10 s and 355 MB, before not done after 300 s and 742 MB, still growing.
+- Inspector (agents, tasks, skills, flows): a file whose frontmatter is not
+  valid YAML (e.g. a key twice) shows why and in which line above the fields,
+  which stayed empty without a word; *Save* refuses such a text with the same
+  message instead of writing a file the form then cannot read.
+- Model benchmarks: Ollama with 0.5 GB VRAM and 57 GB GTT (as fast, with
+  `num_gpu 99` only), and Gufo against Ollama on the same agent turn (qwen4 and NemoChonk).
+  `qwen4` as Trico, used for real: unfit (thinks on and on, chases phantoms).
+  Two models side by side: Ollama unloads by an estimate far above what they take
+  (`OLLAMA_NUM_PARALLEL` counts the context per slot).
+- `scripts/backend_compare.py`: the same agent turn against Ollama and an
+  OpenAI-compatible server such as Gufo, with time to first token,
+  reading, writing and the cache per call; `--option` passes Ollama options
+  such as `draft_num_predict=2`.
+- `scripts/bench_table.sh`: `vaf bench` for several models in one
+  Markdown table, with the peaks of VRAM, GTT and RAM while each model runs
+  (Linux, AMD GPU); RAM without the GTT it also counts, so the three add up.
+
+### 2026-12-29
+
+- The `chart` template reports an unknown `kind` as an error: it drew
+  every kind but `line` as bars, and a model that guessed `pie` said it
+  was done with a bar chart.
+- The notice on text that never arrived counts each digit as a token: a
+  calculator call full of coordinates (qwen4 drawing a pie chart) counted
+  as half its tokens and raised the notice although everything had
+  arrived.
+- The `chart` template draws pie charts too (`kind: "pie"`): one series,
+  the shares and percentages computed in the template, an error for a
+  second series, a negative value or a value missing. A model had said a
+  pie could not be drawn in plain Typst and laid out something else.
+- The `chart` template of `typst_documents` shows its unit once above
+  the values instead of at each (a word like "Einheiten" broke every
+  value's line), and the skill says that three bars are one series with
+  three values: a series per bar left each bar off-centre.
+- A notice (chat, log, run record) when far fewer tokens arrived than the
+  model wrote: Ollama's qwen4 parser takes the `<tool_call>` token in a
+  text about tool calls for a call and drops the rest of the answer without
+  an error (a dossier ended mid-sentence after 7,000 characters of 5,056
+  tokens). The run record now also shows each turn's notices.
+- *Synthesize documents* has *Chunks per part* (`portion`) like *Summarize
+  a document* and passes it on: before, its documents were always read in
+  parts of 18 chunks. Same default, so a run without it is unchanged.
+- The dossier check takes a date as one value, however it is written:
+  2024-12-06 in the dossier is found as "December 6, 2024" (or "6.
+  Dezember 2024") in a summary. Before, it reported "06" as a number in
+  no summary.
+- `knowledge_search`: `sub_path` may name one file (`contracts/lease.pdf`),
+  then only its chunks are searched.
+- The dossier check of *Synthesize documents* looks every quote of three
+  words or more up in the knowledge base (`knowledge_search` per quote in
+  each file it is cited for, no model; a first version searched the whole
+  folder, and the right chunk was often not among its hits) and names the
+  ones that are in no chunk of those files: qwen4 wrote most overviews in German for English pages, and
+  the dossier quoted its own translation as the pages' words.
+- *Collect sources* adds the pages you kept with `on_error: collect`: a
+  page that fails to load now stays in the result with its error, and the
+  pages after it are still added. Before, one failure ended the run.
+- Flow editor: the choices of *On error* and *Output* say what they do in
+  the list itself (the tooltip did not show while the list was open);
+  tooltips everywhere are larger (13 px instead of 10).
+
+### 2026-12-28
+- *Synthesize documents* (pack *text*): the dossier task names the headings
+  for an English question (Contradictions, Open questions, Sources not used);
+  English questions had got French or Spanish headings. Existing projects
+  get it with `vaf examples update text`.
+- *Summarize a document* (pack *text*): a part without anything on the focus
+  answers with the fixed line "Nothing on the focus." (a small model had
+  copied the rule's wording instead), and an overview starts with what the
+  document says, the missing part of the focus last (an opening "does not
+  contain" made *Synthesize documents* set such pages aside). Existing
+  projects get it with `vaf examples update text`.
+- Memory: a private fact (the default) is again a note for this conversation
+  and goes with it; a shared one (`is_private: false`) is kept for the
+  project, for every agent. Trico stores what he should know later (facts
+  about you, your rules for him) shared. Private facts stored since
+  2026-09-24 stay readable for their agent. Existing projects get the
+  template agents' wording with `vaf examples update`. The passes of a
+  flow's loop share their run's private facts, so a list can grow pass by
+  pass ([flows](concepts/flows.md)).
+
+### 2026-12-27
+- *Summarize a document* (pack *text*): a focus that compares (several models,
+  several questions) no longer makes the parts about one of them "nothing on the
+  focus"; both summarizer tasks say that a piece of the focus counts. Existing
+  projects get it with `vaf examples update text`.
+- README: the install of the pre-release by its tag (`…VisualAgentForge.git@0.1.0rc1`)
+  as a command of its own, apart from starting VAF.
+
+### 2026-12-23
+- Example flow *Summarize a document* (pack *text*): the license at the
+  end of a Project Gutenberg e-book is left out like a reference list
+  (two of 43 model calls for *Frankenstein*). Existing projects get it
+  with `vaf examples update text`.
+- *Summarize a document*: the summaries are in the language of the
+  document again, also with an English focus (a German book came back in
+  English: the tasks' own language won over the agent's rule).
+
 ### 2026-12-22
 - Chat: a file attached again (the same one in a new session) is taken;
   before, the attach button did nothing until the page was reloaded. An

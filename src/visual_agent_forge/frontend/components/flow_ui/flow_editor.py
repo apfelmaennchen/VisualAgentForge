@@ -33,6 +33,7 @@ from visual_agent_forge.frontend.components.flow_ui.flow_editor_model import (
     nested_lists,
     step_number,
     STEP_FIELDS,
+    labelled_options,
     STEP_TYPES,
     append_script,
     available_references,
@@ -760,11 +761,14 @@ class FlowEditor:
             options = options + [str(value)]
         if source == "tasks":
             options = {task: self.task_labels.get(task, task) for task in options}
+        else:
+            options = labelled_options(key, options)
+        described = isinstance(options, dict) and source != "tasks"
         select = ui.select(
             options,
             value=None if value is None else str(value),
             label=label,
-            with_input=True,
+            with_input=not described,  # typing would show the description
             # Agents/tasks only from the project's files (no typos); scripts
             # may also name a CLI command
             new_value_mode="add-unique" if source == "scripts" else None,
@@ -778,7 +782,11 @@ class FlowEditor:
         ).props("dense outlined options-dense").classes("min-w-[160px] flex-1 text-xs")
         if source == "flows" and step.get("type") == "loop":
             select.props("clearable")  # optional: a loop runs nested steps or a flow
-        if hint:
+        if described:
+            # The list says what each option does; a tooltip would stay over
+            # it while it is open. The field shows the bare value.
+            select.add_slot("selected-item", "<span>{{ props.opt.label.split(':')[0] }}</span>")
+        elif hint:
             select.tooltip(hint)
         if source in ("agents", "tasks"):
             with select.add_slot("append"):

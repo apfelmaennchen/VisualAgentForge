@@ -57,3 +57,39 @@ def test_what_it_refuses_and_that_it_asks(workbench, indexing):  # noqa: F811
                        ).ApprovalDecision(approved=False, status="denied"))
     assert "rejected this call" in refused
     assert tool.knowledge_add.requires_approval is True and indexing == []
+
+
+def test_the_url_stays_with_the_file(workbench, indexing, monkeypatch):  # noqa: F811
+    """A downloaded paper has no other trace of its link: the index keeps
+    where each file came from, shows it in the file list and the chunks; an
+    upload in its place or deleting the file ends it."""
+    from visual_agent_forge.backend.core.database import get_session_by_path
+    from visual_agent_forge.backend.services.knowledge import knowledge_status, sources
+
+    project = workbench.project
+    monkeypatch.setattr(web_import, "fetch", lambda url, project: WebPage(url, "Sourdough basics", "# Sourdough\n\nFlour."))
+    run_tool(tool.knowledge_add, project, source="https://bread.example/sourdough")
+
+    def fake_download(project, session_id, url, _json_output):
+        (workbench.root / "s1" / "child" / "1201.4089v3.pdf").write_bytes(b"%PDF-1.4 x")
+        return {"files": ["1201.4089v3.pdf"]}
+
+    monkeypatch.setattr(tool, "download_file", fake_download)
+    run_tool(tool.knowledge_add, project, source="https://arxiv.org/pdf/1201.4089v3.pdf", folder="ontology")
+
+    def urls():
+        db = get_session_by_path(project.db_path)
+        try:
+            return sources.of(db)
+        finally:
+            db.close()
+
+    assert urls() == {"web/Sourdough basics.md": "https://bread.example/sourdough",
+                      "ontology/1201.4089v3.pdf": "https://arxiv.org/pdf/1201.4089v3.pdf"}
+    listed = {f.path: f.source for f in knowledge_status.all_file_statuses(project)}
+    assert listed["ontology/1201.4089v3.pdf"] == "https://arxiv.org/pdf/1201.4089v3.pdf"
+    assert knowledge_status.file_chunks(project, "web/Sourdough basics.md").source == "https://bread.example/sourdough"
+
+    knowledge_status.save_uploads(project, "web", [("Sourdough basics.md", b"# My own notes\n")])
+    knowledge_status.delete_file(project, "ontology/1201.4089v3.pdf")
+    assert urls() == {}

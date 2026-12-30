@@ -257,7 +257,7 @@ Reads a document from the work or knowledge folder as text: Markdown, text, JSON
 
 Saves a text file (Markdown, text, JSON, YAML, CSV, XML, SVG, TOML, LaTeX, Typst; no scripts or HTML) in your work folder: a draft, notes, a plan or data to work on over time. The work folder is the chat's or the flow run's own folder in the project's workbench (in a loop of a flow, the pass's folder in it); give a file name only, no folder. The answer names the path; move_file files it into a project folder afterwards. An existing file of that name is only replaced with replace=true (its old version is kept as a dated copy); to change parts of it, use edit_text_file.
 
-**Data in flows:** {path, characters, replaced, backup}: path relative to the project (workbench/<work folder>/<name>); backup the old version's dated copy when one was replaced, else null
+**Approval:** when replace makes a file more than 40% shorter · **Data in flows:** {path, characters, replaced, backup}: path relative to the project (workbench/<work folder>/<name>); backup the old version's dated copy when one was replaced, else null
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -400,15 +400,15 @@ Lists the folders of the project's knowledge base. Use it before searching to pa
 
 ### `knowledge_search`
 
-Searches the project's knowledge base (hybrid: meaning + keywords). Returns matching chunks with chunk_id, file, language, section and a snippet. Read the text around a hit with knowledge_fetch_context_window. Keywords are only found in the language they are written in: when the knowledge base has documents in several languages (the result says which), put the question in each of them into 'alternatives', e.g. query 'EVA duration', alternatives ['Dauer Außeneinsatz Mondoberfläche']. No fitting hit: search again with other words.
+Searches the project's knowledge base (hybrid: meaning + keywords). Returns matching chunks with chunk_id, file, its source (the URL it was taken from, if any), language, section and a snippet. Read the text around a hit with knowledge_fetch_context_window. Keywords are only found in the language they are written in: when the knowledge base has documents in several languages (the result says which), put the question in each of them into 'alternatives', e.g. query 'EVA duration', alternatives ['Dauer Außeneinsatz Mondoberfläche']. No fitting hit: search again with other words.
 
-**Data in flows:** {hits: [{chunk_id, file, language, section, score, text}]}, text is the whole chunk · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
+**Data in flows:** {hits: [{chunk_id, file, source, language, section, score, text}]}, text is the whole chunk; source: the URL the file was taken from, null for a file that came from none · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `query` | text | yes |  | Question or search terms |
 | `alternatives` | list of text |  |  | The same question in the other languages of the documents, or in other words; all are searched and the hits combined |
-| `sub_path` | text |  |  | Optional folder to search in, e.g. 'contracts/2026' |
+| `sub_path` | text |  |  | Optional folder to search in, e.g. 'contracts/2026', or one file, e.g. 'contracts/2026/lease.pdf' |
 | `limit` | integer |  | `5` | Number of results (1-20) |
 
 ### `knowledge_fetch_context_window`
@@ -600,7 +600,7 @@ Reads one file of a skill (template, reference, schema, example) as listed by lo
 
 ### `memory_store_fact`
 
-Remembers a fact under a short key, for all later conversations too; overwrites the old value. Private by default (only you read it): your rules and notes. is_private=false shares it with all agents: facts about the user any agent may use (name, place, language). A rule for how you work: key 'rule_…', one short sentence. Never store passwords or other secrets.
+Remembers a fact under a short key; overwrites the old value. Private by default: only you read it, in this conversation (notes for the task at hand); it goes with the conversation. is_private=false keeps it for the project, known to all agents in every later conversation: facts about the user (name, place, language) and rules for how to work (key 'rule_…', one short sentence). Never store passwords or other secrets.
 
 **Approval:** when outside content is in the conversation (a file, page, mail ... read) · **Data in flows:** text: a confirmation
 
@@ -608,7 +608,7 @@ Remembers a fact under a short key, for all later conversations too; overwrites 
 |---|---|---|---|---|
 | `key` | text | yes |  | Short descriptive key, e.g. 'customer_name' |
 | `value` | text | yes |  | The information to remember |
-| `is_private` | true/false |  | `True` | False: shared with all agents; default private (only you) |
+| `is_private` | true/false |  | `True` | False: kept for the project, shared with all agents; default private (only you, this conversation) |
 
 ### `memory_retrieve_fact`
 
@@ -622,7 +622,7 @@ Reads remembered facts by their keys (your private value first, then the shared 
 
 ### `memory_list_keys`
 
-Lists the facts you can read (shared and your private ones): each key with its value when that is short (up to 200 characters); read longer ones with memory_retrieve_fact.
+Lists the facts you can read (the shared ones and your private ones of this conversation): each key with its value when that is short (up to 200 characters); read longer ones with memory_retrieve_fact.
 
 **Data in flows:** text: the stored keys, each with its value when that is short · **Read-only:** usable in watch triggers
 

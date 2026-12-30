@@ -731,7 +731,7 @@ By default one failed iteration fails the loop (and the run). With
 step can report or retry them. Either way the loop's step state lists them
 under `failed_iterations`, and the log has a warning per failure.
 
-Which one fits:
+In the flow editor the list of *On error* says the same in short. Which one fits:
 
 | The loop … | `on_error` |
 |---|---|
@@ -1042,7 +1042,8 @@ Markdown document:
   e.g. a second run on the same model), the system prompt (if the project
   keeps them, see below), the instruction as the agent got it, its thinking, each tool
   call with arguments, approval decision and result (from the tool call
-  log), and the answer; for decision steps answer, probability and
+  log), the answer and the notices the turn gave (an answer cut off at the
+  end of the context, text the model wrote that never arrived); for decision steps answer, probability and
   confidence; for review steps what the person saw and answered, and when;
 - the result, and agent calls no step names (an earlier attempt, a
   sub-agent).
@@ -1100,6 +1101,11 @@ mail. The consistency check reports an `output` that names an unknown step.
   its own; a file one pass creates is for the later steps of the same pass
   (render and send in one pass, as *Personal serial letters* does), not for
   a later loop.
+- **Memory in loops:** private memory facts (`memory_store_fact`, see
+  [tools](tools.md)) belong to the run's session, not the pass's: a pass
+  reads what the earlier ones stored, e.g. a list of names that grows
+  chapter by chapter. Use `concurrency: 1` for that; parallel passes
+  writing the same key overwrite each other. They go with the session.
 - **Pause / step mode:** *Pause* stops the run after the step running now,
   inside a loop or a sub-flow too: a loop of agent calls stops after the
   current call, iterations running in parallel each finish their step

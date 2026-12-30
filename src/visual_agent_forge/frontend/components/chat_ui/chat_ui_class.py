@@ -242,6 +242,11 @@ class ChatUI:
                 and (job_state.status != "running" or bool(job_state.final_answer))
             )
 
+            if job_state is not None and not force:
+                # A token from the store: the timer draws it. Drawing here,
+                # on every token, re-rendered all steps' Markdown each time;
+                # with a long tool result the stream fell hours behind
+                return
             if force or self._last_cache_key != cache_key:
                 self._last_cache_key = cache_key
                 self._update_ui_state()

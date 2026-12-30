@@ -62,9 +62,33 @@ def check_text_file(name: str, text: str, suffixes: tuple[str, ...] = TEXT_SUFFI
         raise ValueError(f"The text has {len(text):,} characters, more than {MAX_CHARS:,}: split it into files.")
 
 
+def shortens_much(args: dict[str, Any], context: dict[str, Any] | None = None) -> str | bool:
+    """Replacing a file by a much shorter text waits for a person: a model
+    told it may lose half a file had already done so (gemma4:26b rewrote a
+    file it was to edit, half of it gone); a word in its answer was not
+    enough. The reason names both lengths for the approval card."""
+    if not args.get("replace"):
+        return False
+    if not context or context.get("_project") is None:
+        # The flow check reads the arguments only: whether it asks depends on the file
+        raise ValueError("depends on the file it replaces")
+    name = str(args.get("name") or "")
+    target = session_output_path(context["_project"], context.get("_session_id") or "", name)
+    if not target.is_file():
+        return False
+    old = len(target.read_text(encoding="utf-8", errors="replace"))
+    new = len(str(args.get("text") or ""))
+    if not old or new >= old * SHRUNK:
+        return False
+    return (f"Replaces {target.name} ({old:,} characters) by a text of {new:,} characters, "
+            f"{1 - new / old:.0%} shorter. The old version is kept as a dated copy beside it.")
+
+
 @ollama_tool(
     category=ToolCategory.DOCUMENTS,
     name="write_text_file",
+    requires_approval=shortens_much,
+    approval_note=f"when replace makes a file more than {1 - SHRUNK:.0%} shorter",
     description=(
         "Saves a text file (Markdown, text, JSON, YAML, CSV, XML, SVG, TOML, LaTeX, Typst; no scripts or HTML) "
         "in your work folder: a draft, notes, a plan or data "

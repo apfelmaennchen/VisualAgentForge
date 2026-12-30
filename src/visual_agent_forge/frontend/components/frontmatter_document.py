@@ -70,6 +70,18 @@ Path = Sequence[str | int]
 _MISSING = object()
 
 
+def yaml_error_text(exc: YAMLError) -> str:
+    """One line a person can act on, with the line of the file: ruamel's own
+    message counts lines from the frontmatter's first line and runs over
+    several lines with a link to its docs."""
+    mark = getattr(exc, "problem_mark", None)
+    problem = getattr(exc, "problem", None)
+    if mark is None or not problem:
+        return f"Invalid YAML: {exc}"
+    # +1: ruamel counts from 0; +1: the opening '---' line above the YAML
+    return f"Invalid YAML in line {mark.line + 2}: {problem}"
+
+
 class FrontmatterError(ValueError):
     """The text could not be parsed as frontmatter document."""
 
@@ -97,7 +109,7 @@ class FrontmatterDocument:
             try:
                 data = self.yaml.load(yaml_text) if yaml_text.strip() else CommentedMap()
             except YAMLError as exc:
-                raise FrontmatterError(f"Invalid YAML: {exc}") from exc
+                raise FrontmatterError(yaml_error_text(exc)) from exc
             if not isinstance(data, CommentedMap):
                 raise FrontmatterError("The frontmatter must be a mapping of keys to values.")
         self.data, self.body = data, body

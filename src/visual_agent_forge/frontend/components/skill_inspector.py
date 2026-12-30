@@ -174,7 +174,7 @@ class SkillInspectorEditor:
                 ).tooltip("Close panel")
 
     async def save(self) -> None:
-        if not self.card or not self.file_path:
+        if not self.card or not self.file_path or self.card.blocks_save():
             return
         content = self.card.get_full_content()
         if not skill_name_of(content):

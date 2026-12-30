@@ -83,6 +83,21 @@ Details in [`flows_roadmap.md`](flows_roadmap.md). Summary:
    do, check) as an example pack first, then a board of card files with a
    folder trigger as an experiment, a board in the core only if that holds
    ([flows roadmap](flows_roadmap.md#several-agents-on-a-plan-what-vaf-can-already-do-idea-2026-12-05-after-the-release)).
+7. **A loop gets one sub-session, like a sub-agent** (decided 2026-12-28,
+   the first item after 2.0): all passes of a loop run in `<run>/<loop>`
+   instead of one session per pass (`<run>/<loop>_<i>`), so
+   `session_history: true` shows a pass the earlier passes (today only the
+   earlier steps of its own pass, never the chat or the other passes).
+   Files keep a subfolder per pass (`<run>/<loop>/<i>`), so parallel
+   passes never overwrite each other. Needs: session and work folder
+   apart (today `path_resolver` derives the folder from the session id;
+   the file tools get the folder too), nested loops
+   (`<run>/<outer>/<inner>`, files `<run>/<outer>/<i>/<inner>/<j>`), the
+   run record, a pass's chat view, resume and review steps in loops; the
+   docs say "history across passes only with `concurrency: 1`" (parallel
+   passes write into one history). Old runs keep their sessions, no code
+   for them. Memory needs nothing: private facts belong to the top-level
+   session since 2026-12-28.
 6. **A library of sub-flows** (plan 2026-12-07, after the release):
    small, tested sub-flows (research with checked sources, figures by
    script, a text draft, a check against the goal, task extraction) in an
@@ -201,6 +216,39 @@ vaf knowledge reindex [--project P] [--folder F]
    - ✅ Upload and delete files, new/delete folder in the folder selector.
    - Open: moving/renaming files, chunk settings per project, detecting an index
      built with another embeddings model.
+   - **Page numbers per chunk** (idea 2026-12-30, after the release;
+     asked on Reddit for going back to a page of a long PDF): today a hit
+     names the file and its headings, not the page. The pages are there
+     while a PDF is read (`file_text.py` takes it page by page), and
+     `clean_pdf` joins them into one Markdown text before the chunker
+     sees it; running headers and footers, where printed page numbers
+     sit, are removed. The way: a marker per page when joining (e.g.
+     `<!-- page 12 -->`, kept through the cleanup), the chunker keeps a
+     chunk's pages ("12" or "12–13") beside its `header_path` and strips
+     the markers from the text; the index stores them, search hits and
+     the chunk viewer show them, an agent can open that page with
+     `analyze_pdf_file`. To decide: the PDF's page index (what a viewer
+     shows) or the printed number (front matter in roman numerals, a
+     book starting at 15); the index is simple and always there. Other
+     formats with pages (presentations: slide numbers) could follow.
+   - **Duplicates in the knowledge base** (idea 2026-12-30, after the
+     release): today nothing finds them. The index tracks a file by path,
+     size and modification time (to skip unchanged ones), so the same
+     content under two names (`paper.pdf` and `paper (1).pdf`, a PDF and
+     its Markdown copy) is indexed twice; *Collect sources* drops
+     duplicate URLs only among one run's hits, not against what is
+     already there; the search shows the same passage from two files as
+     two hits, which take two places of the results, and a dossier can
+     count one source twice. Three steps, each on its own:
+     1. a hash of the converted text per file in the index; the
+        knowledge view marks "same content as …", a person decides what
+        to delete;
+     2. the search merges equal chunks of several files into one hit
+        with all the file names;
+     3. *Collect sources* checks a URL and the content against the
+        knowledge base before it saves.
+     Near-duplicates (two versions of a paper) a hash does not find; that
+     would need similarity over the vectors, much more work.
 3. **Further UI elements** (collect here):
    - ✅ Start form for declared flow inputs (A/M2), ✅ HITL panel (A/M3).
    - ✅ Tasks view (run a task like a flow step), task as prompt in the
@@ -653,6 +701,73 @@ What VAF needs:
   Reports so far: small models slow on the NPU (Lunar Lake, a 1B model at
   2 tokens a second), speech recognition (Whisper) its real use.
 
+### D4c. The OpenAI API as a second backend, chosen per agent (2026-12-30: first after the release)
+
+Today every agent talks to Ollama. Many engines speak only the OpenAI API
+(llama-server, LM Studio, vLLM, Gufo, cloud providers), and some are much
+faster on a given machine: on the Ryzen AI Max, Gufo read the same agent
+turn about three times as fast as Ollama and wrote about two and a half
+times as fast ([model benchmarks](../reference/model_benchmarks.md#gufo-against-ollama-2026-12-30)).
+The idea: an agent names its backend, Ollama stays the default; not one
+engine built in, but the API.
+
+- **In the agent:** e.g. `backend: openai` beside `model:`; without it
+  Ollama as today. The servers' addresses as app settings in `config.py`
+  (`VAF_*`); a key from the environment, never logged. D4's host per
+  agent and D4b's second engine would use the same choice.
+- **Visible, not silent:** what one backend has and the other has not is
+  said. Ollama's `options` (`num_ctx`, `num_gpu`, `draft_num_predict`)
+  and `keep_alive` do not exist on an OpenAI server (it sets them at its
+  start): an agent that sets them for it fails the check instead of
+  having them ignored. `think` becomes `reasoning_effort`, the thinking
+  comes back as `reasoning_content`; `format` becomes `response_format`.
+- **Telemetry and bench:** what the server reports. `usage` always
+  (tokens: enough for the notices on a full context and on lost output),
+  times only where a server sends them (llama-server's and Gufo's
+  `timings`); no load time and no unloading, so `vaf bench` measures
+  such a server warm.
+- **Model lists:** `/v1/models` instead of `/api/tags` and `/api/show`;
+  no capabilities (tools, vision, thinking) and no family, so what VAF
+  decides from them today (keeping earlier thinking, the vision check)
+  needs a setting per agent or a default.
+- **In the code: a translator behind `orchestrator.client`,** the
+  orchestrator and the Ollama path unchanged. The orchestrator calls
+  `self.client.chat(**kwargs)` with Ollama's request and reads Ollama's
+  stream; the client can be swapped from outside (`job_service` already
+  puts `model_requests.RecordingClient` there for "What the model got").
+  An `OpenAIChatClient` with the same `chat()` turns the request into one
+  for `/v1/chat/completions` and the server's stream back into Ollama's
+  chunks (`message.content`, `thinking`, `tool_calls`, `done`). One
+  translation, not two: a neutral VAF format would need one from each
+  backend and a rebuilt orchestrator; Ollama's format is close to
+  OpenAI's (same roles, the same tool schema: the tools need no change,
+  at most `ollama_schema` renamed). The price: Ollama's format becomes the
+  inner contract. The translator is pure functions, tested with recorded
+  streams. Where it is hard:
+  1. Tool calls while streaming: OpenAI sends `arguments` as text pieces
+     per `index`; the translator joins them and hands on whole calls with
+     `arguments` as an object, as Ollama does.
+  2. `tool_call_id`: Ollama's history has none, OpenAI needs one; the
+     translator gives ids and matches each `role: tool` message to the
+     call before it (by order and name).
+  3. Options: `temperature`, `top_p`, `seed`, `stop`, `num_predict` (as
+     `max_tokens`) carry over; `num_ctx`, `num_gpu` have no counterpart
+     (see "Visible, not silent").
+  4. `think` → `reasoning_effort` (`true` → `medium`, `low`/`high` as
+     they are), the thinking back from `reasoning_content` (the
+     orchestrator reads it already); `format` → `response_format:
+     json_schema`.
+  5. Tokens and times: `usage` with `stream_options.include_usage` gives
+     `prompt_eval_count` and `eval_count`; no `load_duration` or prefill
+     time: the telemetry shows gaps, never made-up values.
+  6. Calls beside the orchestrator: reranking, the flow's decision step,
+     `agent_context`, embeddings and the model lists call Ollama
+     directly; each takes the same client or stays on Ollama, on purpose.
+- **To check before:** tool calls while streaming, a tool call that
+  arrives as text, the cache when several agents share one server (Gufo
+  kept one session in its default), a context set at the server's start
+  shared by every agent on it.
+
 ### D5. Chat commands
 
 Commands typed into the chat input that VAF carries out itself, without a
@@ -1057,6 +1172,34 @@ the prefill), memory. Candidates: gemma4:12b and 26b, muse-glimmer-1.5
 decides `VAF_DEFAULT_VISION_MODEL`, which today simply follows the
 default model.
 
+### D13. Ideas from SparkACEHarness (ideas 2026-12-28, after the release; nothing decided)
+
+Read in the README and the whitepaper of SparkACEHarness, a harness for
+1.7B/4B models (Apache-2.0); their code not looked at, their numbers not
+checked (one run per task, mostly their own benchmarks). Only ideas to
+look at after 2.0, each to be measured on VAF's own run records first:
+
+1. **A task-state line of facts only:** the harness, not the model,
+   tells what was done, e.g. "pg84.epub: read 0–290,875 of 438,820
+   characters" built from the `read_file` calls. Seen 2026-12-27: a 32k
+   chat read 66 % of a book, older results were shortened, and its
+   summary covered a quarter without saying so. Facts, not instructions:
+   theirs were followed in 109 of 405 traces.
+2. **A repetition guard on the stream and a cap on thinking:** a tail
+   that repeats ends the request (they check every 200 characters).
+   Seen in the code bench: devstral in a loop, qwen4 `low` with 29,607
+   tokens out until the context was full. Ending the thinking and going
+   on would need a prefilled answer; whether Ollama allows that with its
+   thinking parser is open.
+3. **Failed tool arguments folded** to one line, so a model does not
+   repeat them (they report 76 % fewer repeated failures).
+4. **A built flow accepted on held-out data** (D8b): run it on new input
+   with other sizes than the example it was built from, with a verdict
+   (ship, try more, back to the builder).
+5. **Checks on delivered files** as a list for check steps and maybe the
+   chat: empty or header-only tables, placeholders left, duplicate
+   sections, totals that do not add up.
+
 ### E. Code review and tests
 
 Modules were built as needs came up, so conventions differ between areas.
@@ -1366,6 +1509,16 @@ only); `SECURITY.md` points to it.
 
 ## 4. Suggested order
 
+**First after the release: D4c**, the OpenAI API as a second backend
+through a translator behind the orchestrator's client (decided 2026-12-30).
+The hardest problems of December came from Ollama, not from VAF: its qwen4
+parser cut answers at a `<tool_call>` token, tool results needed
+`tool_name`, it placed layers by 0.5 GB of VRAM until `num_gpu 99`, and it
+unloads two models by an estimate far above what they take. Gufo read the
+same agent turn about three times as fast. llama-server, LM Studio, vLLM
+and Gufo all run locally, so it stays local-first; the orchestrator stays
+as it is. Then A.7 (16b), small and promised.
+
 | # | What | Why now |
 |---|---|---|
 | 1 | ✅ B Tool review (path safety, robustness, tests) | Security; small, clear scope |
@@ -1386,6 +1539,7 @@ only); `SECURITY.md` points to it.
 | 16 | D8 From a chat to a flow: ✅ skill `flow_authoring`; trace, draft, dialog next | Work done once in a chat becomes a reviewed, repeatable flow |
 | 16a | D8b *Build a flow* from contracts to intent: ✅ items per step; expectations with the examples, real agents in the trial, form rounds apart, review concerns on a click, a broader bench | Built flows that do what was asked, not only what the contracts say |
 | 17 | D9 Git: read-only tools and *Review a branch* first, changes in a worktree later | Recurring work around code with local models, reviewed with git and diff |
+| 16b | A.7 A loop gets one sub-session (after D4c) | `session_history` in loops does what one expects; files and sessions apart |
 | 17a | D10 Ideas from Hermes Agent: a proposed memory review, reviewed skills from experience, Trico on a messenger (after the release) | Agents that remember and learn in the open |
 | 18 | E Code quality after the release: exception handlers, split `trigger_service`, types, split `flow_check_service` ✅ and the other large modules | Errors visible on other computers; the largest modules easier to change |
 

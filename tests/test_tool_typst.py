@@ -255,3 +255,39 @@ def test_markdown_paths_and_names(cached):
     assert markdown(cached, file_path="notes.md", output_name="notes.png").is_error
     assert markdown(cached, file_path="table.xlsx").is_error
     assert markdown(cached, file_path="../../outside.md").is_error
+
+
+def test_a_charts_unit_is_shown_once(project):
+    """The unit stood at every value of the axis: a word ("Einheiten")
+    broke each of them in the narrow column."""
+    import pymupdf
+
+    data = {"title": "Balkendiagramm", "kind": "bar", "unit": "Einheiten", "labels": ["A", "B", "C"],
+            "series": [{"name": "Werte", "values": [100, 200, 150]}]}
+    assert not render(project, template="chart", data=data, output_name="c.pdf").is_error
+    text = pymupdf.open(out(project, "c.pdf"))[0].get_text()
+    assert text.count("Einheiten") == 1 and "200" in text
+
+
+def test_a_pie_chart_computes_its_shares(project):
+    """A model said a pie could not be drawn in plain Typst and laid out
+    a table instead: the template draws it and does the arithmetic."""
+    import pymupdf
+
+    data = {"lang": "de", "title": "Kosten", "kind": "pie", "unit": "€", "labels": ["Miete", "Strom", "Internet"],
+            "series": [{"name": "Kosten", "values": [600, 300, 100]}]}
+    assert not render(project, template="chart", data=data, output_name="pie.pdf").is_error
+    text = pymupdf.open(out(project, "pie.pdf"))[0].get_text()
+    assert "Miete: 600 € (60 %)" in text and "Internet: 100 € (10 %)" in text
+    for wrong, message in [({"series": data["series"] * 2}, "exactly one series"),
+                           ({"series": [{"name": "x", "values": [5, -1, 2]}]}, "negative"),
+                           ({"series": [{"name": "x", "values": [5, 1]}]}, "one value per label")]:
+        result = render(project, template="chart", data={**data, **wrong}, output_name="bad.pdf")
+        assert result.is_error and message in str(result)
+
+
+def test_an_unknown_chart_kind_is_an_error(project):
+    """Every kind but "line" was drawn as bars and reported as rendered."""
+    data = {"title": "x", "kind": "donut", "labels": ["A"], "series": [{"name": "a", "values": [1]}]}
+    result = render(project, template="chart", data=data, output_name="d.pdf")
+    assert result.is_error and 'Unknown kind "donut": use "bar", "line" or "pie".' in str(result)

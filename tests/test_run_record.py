@@ -226,3 +226,13 @@ def test_a_kept_system_prompt_is_shown_once(tmp_path):
     assert not job_service.record_system_prompts(project)
     (tmp_path / ".env").write_text("RECORD_SYSTEM_PROMPTS=true\n", encoding="utf-8")
     assert job_service.record_system_prompts(make_project(tmp_path))
+
+
+def test_a_turns_notice_is_in_the_record():
+    """A cut answer (context full, text a parser dropped) was only said in
+    the chat: the record showed the answer as if it were complete."""
+    turn = run_record.AgentTurn(job_id="job-1", session_id="s", at=datetime.now(timezone.utc),
+                                prompt="x", answer="The model responds with a `", status="completed",
+                                notices=["The model wrote 5,056 tokens, but only about 1,800 arrived as text"])
+    section = "\n".join(run_record._agent_section(turn, []))
+    assert "- **Notice:** The model wrote 5,056 tokens" in section
