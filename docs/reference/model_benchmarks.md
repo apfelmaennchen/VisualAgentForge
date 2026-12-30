@@ -284,6 +284,10 @@ thinking, as Qwen's "preserve thinking" wants.
   not measured; most tests here are German).
 - **German in a chat** (2026-12-08, tried by hand): clearly weak, no
   match for `qwen3.8:27b` or `gemma4:26b`. English not tried.
+- **As Trico** (2026-12-30, a project copy used for real, `think: low`,
+  draft 2, 64K): unfit. It thinks on and on and chases things nobody
+  asked for, in a conversation with 24 tools and 9 skills. Trico stays
+  with `gemma4:26b`.
 
 **As a builder** fast, slips of form, and weaker in meaning than the two
 above. Builds take 3–10 minutes with the review (13–22 minutes for the
