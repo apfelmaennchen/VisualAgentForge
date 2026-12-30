@@ -3921,6 +3921,18 @@ facts belong to the session, shared ones to the project.
 - [ ] "Make a reference list of papers": authors and year only where he read
       them (a search in the file or the knowledge agent), not guessed.
 
+## 2026-12-30 (h): Bibliography
+
+- [ ] A folder of 5–10 papers, some added from URLs, with the default model:
+      one line per paper; authors, year and title match the first page of
+      two PDFs checked by hand; the URL and day only where the file came
+      from one; no year where the paper shows none.
+- [ ] A web page saved as `.md` (Collect sources): title from the page,
+      `web page`, its URL; a scanned PDF without text is under *Failed* or
+      without title, never with made-up data.
+- [ ] qwen4 or a small model as `data_extractor`: does it take a cited
+      paper's authors for the document's own? Note the model.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

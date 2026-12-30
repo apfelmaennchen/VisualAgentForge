@@ -87,7 +87,7 @@ add them when you need them, also later:
 | `mail` | `email_manager` and its skills: find, sort and answer mail (Trico hands mail work to it); *Answer an email*, *Sort inbox* |
 | `documents` | `document_designer` (Typst PDFs), *Write an invoice*, *Serial letters* |
 | `tables` | `tabular_file_agent`: read, compare and change CSV and Excel files |
-| `text` | *Proofread a text* (agent `proofreader`), *Summarize a document*, *Synthesize documents*, *Collect sources* |
+| `text` | *Proofread a text* (agent `proofreader`), *Summarize a document*, *Synthesize documents*, *Collect sources*, *Bibliography* |
 | `decisions` | *Triage a message*, *Compare decision and agent* (decision model) |
 | `weekend_trip` | `trip_planner`, *Weekend trip* (weather, travel time) |
 | `code_review` | `code_review_agent`, and *Research with review*, an example of a review step and a condition (a research draft you approve or send back; not a code review) |
@@ -182,7 +182,9 @@ knowledge file part by part with tool steps (no model deciding what to
 read), summarizes each part and writes an overview; *Synthesize
 documents* runs it for every document of a folder and writes a dossier
 on one question from the overviews; *Collect sources* finds web pages on
-a topic, rates them and adds the ones you keep to the knowledge base. From a
+a topic, rates them and adds the ones you keep to the knowledge base;
+*Bibliography* lists the documents of a folder with authors, year, title
+and the URL each was taken from. From a
 terminal: `vaf flow run weekend_trip -i home=Hamburg -i destinations="Lübeck, Bremen"`.
 
 ## Files in the browser

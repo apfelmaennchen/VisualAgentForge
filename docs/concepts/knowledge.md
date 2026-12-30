@@ -300,7 +300,11 @@ in *Knowledge* (no agent deletes files).
   one model call reads. Smaller parts give closer summaries and more
   calls; part, prompt and answer must fit the summarizer's context.
   *Collect sources* fills such a folder from the web: search, read, rate,
-  your choice, `knowledge_add`.
+  your choice, `knowledge_add`. *Bibliography* lists the documents of a
+  folder as sources: an agent without tools takes authors, year, title,
+  where it appeared and DOI from each document's first chunks (*Chunks read
+  per document*, default 3), the URL and the day come from the index; a
+  field the text does not give stays empty, files not indexed are named.
 
 Settings: [configuration](../reference/configuration.md#app-settings).
 

@@ -44,6 +44,11 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-30
 
+- New example flow *Bibliography* (pack *text*): a list of sources for a
+  knowledge folder. An agent without tools reads each document's first
+  chunks for authors, year, title, where it appeared and DOI (null for what
+  the text does not say); the URL and the day come from the index, never
+  from the model. Existing projects get it with `vaf examples update text`.
 - New tool `knowledge_list_files`: the files of the knowledge base or a
   folder with their URL and retrieval date, language, first heading,
   chunks and status; Trico has it for "which sources do we have?" and

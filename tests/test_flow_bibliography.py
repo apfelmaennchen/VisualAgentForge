@@ -1,0 +1,87 @@
+"""The template flow *Bibliography*: the first chunks of each indexed
+document go to an agent (a stand-in here) for authors, year and title; the
+URL and the day come from the index, never from the model; files it cannot
+read and documents that fail are named."""
+
+import asyncio
+from pathlib import Path
+
+from test_template_flows import load, project, start_inputs  # noqa: F401
+from visual_agent_forge.backend.core.database import get_session_by_path
+from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
+from visual_agent_forge.backend.services.flows.flow_executor_service import FlowExecutorService
+from visual_agent_forge.backend.services.flows.step_handlers import BaseStepHandler
+from visual_agent_forge.backend.services.knowledge import sources
+from visual_agent_forge.schemas.flow_runs import FlowRunState, FlowRunStatus
+from visual_agent_forge.schemas.flows import StepType
+
+ENTRIES = {
+    "papers/ontology.pdf": {"authors": ["Jérôme Euzenat", "Pavel Shvaiko"], "year": "2012",
+                            "title": "Ontology Matching: State of the Art and Future Challenges",
+                            "published_in": "IEEE Transactions on Knowledge and Data Engineering",
+                            "doi": "https://doi.org/10.1109/TKDE.2011.253", "kind": "paper"},
+    "papers/notes.md": {"authors": [], "year": None, "title": None, "published_in": None, "doi": None,
+                        "kind": "other"},
+}
+
+
+class EntryAgent(BaseStepHandler):
+    """What data_extractor would take from the first chunks, without a model."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict] = []
+
+    async def execute(self, step, step_index, context, resolved_inputs):
+        self.calls.append(resolved_inputs)
+        if resolved_inputs["file"] == "papers/broken.pdf":
+            raise RuntimeError("the model answered no JSON")
+        return dict(ENTRIES[resolved_inputs["file"]])
+
+
+def _knowledge(project):  # noqa: F811
+    base = Path(project.knowledge_dir)
+    for rel in ("papers/ontology.pdf", "papers/notes.md", "papers/broken.pdf", "papers/draft.md", "other.md"):
+        (base / rel).parent.mkdir(parents=True, exist_ok=True)
+        (base / rel).write_bytes(b"x")
+    db = get_session_by_path(project.db_path)
+    for rel, chunks in (("papers/ontology.pdf", ["Root", "Ontology Matching > Abstract", "Ontology Matching > Intro",
+                                                 "Ontology Matching > Related work"]),
+                        ("papers/notes.md", ["Reading notes"]), ("papers/broken.pdf", ["Root"]),
+                        ("other.md", ["Other"])):
+        db.add(KnowledgeFile(file_path=rel, chunks=len(chunks)))
+        db.add_all([ChunkModel(file_path=rel, chunk_index=i, header_path=h, content=f"{rel} chunk {i}")
+                    for i, h in enumerate(chunks)])
+    db.commit()
+    db.close()
+    sources.remember(project, "papers/ontology.pdf", "https://arxiv.org/pdf/1201.4089v3.pdf")
+
+
+def test_bibliography_lists_each_document_with_its_source(project):  # noqa: F811
+    _knowledge(project)
+    flow = load(project, "bibliography")
+    executor, agent = FlowExecutorService(), EntryAgent()
+    executor.register_custom_handler(StepType.AGENT, agent)
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                       inputs=start_inputs(flow, {"folder": "knowledge/papers", "start": 2}))
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+
+    # Only the folder's indexed files, each read from its first chunks only
+    assert sorted(c["file"] for c in agent.calls) == ["papers/broken.pdf", "papers/notes.md", "papers/ontology.pdf"]
+    paper = next(c for c in agent.calls if c["file"] == "papers/ontology.pdf")
+    assert "chunk 1" in paper["text"] and "chunk 3" not in paper["text"]
+    assert paper["heading"] == "Ontology Matching"
+
+    report = run.results["report"]
+    lines = report.splitlines()
+    assert lines[0] == "# Sources in knowledge/papers"
+    # Sorted by the first author; the URL and its day from the index
+    entry = next(line for line in lines if "Euzenat" in line)
+    assert entry.startswith("- Jérôme Euzenat & Pavel Shvaiko (2012). *Ontology Matching: State of the Art and "
+                            "Future Challenges*. IEEE Transactions on Knowledge and Data Engineering. "
+                            "https://doi.org/10.1109/TKDE.2011.253 https://arxiv.org/pdf/1201.4089v3.pdf, retrieved ")
+    assert entry.endswith("`papers/ontology.pdf`")
+    # Nothing found: the first heading, marked, no made-up year
+    assert "- (n.d.). *Reading notes (no title found in the text)*. `papers/notes.md`" in lines
+    assert "## Not read" in report and "- `papers/draft.md` (not_indexed)" in lines
+    assert "## Failed" in report and "`papers/broken.pdf`" in report and "other.md" not in report

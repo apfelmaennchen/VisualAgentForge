@@ -205,6 +205,9 @@ makes sense, and the steps can be opened and read.
 - [ ] **Synthesize documents**: a folder with 3–4 indexed papers and a
       question → a dossier citing every paper by file name; the
       contradictions and open questions are about the content.
+- [ ] **Bibliography**: the same folder → one line per paper with authors,
+      year and title as on its first page, the URL and day for those added
+      from a URL; check two entries against the PDFs.
 - [ ] **Weekend trip planner**: places far apart and one that does not
       exist → the unknown place is reported, not invented.
 - [ ] **Triage a message** and **Compare decision and agent**: three
