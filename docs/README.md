@@ -44,6 +44,12 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-30
 
+- A chat with a long tool result (a paper read with `read_file`) and much
+  thinking no longer falls behind the model and grows the server to many GB:
+  a reader that is slower than the stream keeps only the newest state
+  waiting, and the chat draws a running job at its timer's pace (0.2 s), not
+  on every token. Measured with 4,000 thinking tokens after a 280 KB result:
+  10 s and 355 MB, before not done after 300 s and 742 MB, still growing.
 - Inspector (agents, tasks, skills, flows): a file whose frontmatter is not
   valid YAML (e.g. a key twice) shows why and in which line above the fields,
   which stayed empty without a word; *Save* refuses such a text with the same

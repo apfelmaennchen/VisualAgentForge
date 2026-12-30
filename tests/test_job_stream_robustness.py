@@ -15,6 +15,7 @@ from visual_agent_forge.schemas.job_stream_event import (
     ErrorEvent,
     JobStreamEventAdapter,
     StopEvent,
+    StreamUpdateEvent,
     TurnTelemetrySummary,
 )
 
@@ -190,3 +191,27 @@ def test_chat_store_attaches_to_a_job_started_elsewhere():
     store, seen = asyncio.run(scenario())
     assert seen[-1] == ("finished", "flow step result")
     assert store.get_active_job_for_session("flow-s") is None  # cleaned up after the end
+
+
+def test_a_slow_reader_keeps_only_the_newest_state_waiting():
+    """Every token publishes the whole step list; queued in full they took a
+    reader that fell behind (a long read_file result in every copy) to 10 GB.
+    A waiting state is replaced by the newer one; an error or the stop is
+    never dropped and keeps its place."""
+    async def scenario():
+        queue = broadcaster.subscribe("job-slow-reader")
+        try:
+            for n in range(500):
+                broadcaster.publish_nowait("job-slow-reader", StreamUpdateEvent(
+                    steps=[{"type": "thinking_live", "index": 1, "content": "x" * n}]))
+            broadcaster.publish_nowait("job-slow-reader", ErrorEvent(message="boom"))
+            broadcaster.publish_nowait("job-slow-reader", StreamUpdateEvent(steps=[]))
+            await broadcaster.publish("job-slow-reader", StopEvent())
+            assert queue.qsize() == 4
+            first = queue.get_nowait()
+            assert isinstance(first, StreamUpdateEvent) and first.steps[0].content == "x" * 499
+            assert [type(queue.get_nowait()) for _ in range(3)] == [ErrorEvent, StreamUpdateEvent, StopEvent]
+        finally:
+            broadcaster.unsubscribe("job-slow-reader", queue)
+
+    asyncio.run(scenario())

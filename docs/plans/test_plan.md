@@ -3882,6 +3882,16 @@ facts belong to the session, shared ones to the project.
 - [ ] The same with a task (*Tasks*), a skill (*Skills*) and a flow's file
       (*Flows*, Edit, file view): a broken line shows the note, Save refuses.
 
+## 2026-12-30 (d): a long tool result does not stall the chat
+
+- [ ] Trico (`gemma4:26b`, thinking on) reads a long paper from Knowledge
+      with `read_file` and answers: the thinking streams smoothly, the answer
+      appears when the model is done, and the server's memory
+      (`ps -o rss -p <pid>` of `visual_agent_forge.server`) stays within a
+      few hundred MB; no CPU at 100 % after the answer.
+- [ ] An approval (e.g. `knowledge_add`) during such a turn still shows its
+      card, and a stopped job still ends at once.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
