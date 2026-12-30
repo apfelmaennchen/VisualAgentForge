@@ -730,10 +730,39 @@ engine built in, but the API.
   no capabilities (tools, vision, thinking) and no family, so what VAF
   decides from them today (keeping earlier thinking, the vision check)
   needs a setting per agent or a default.
-- **In the code:** the orchestrator talks to one narrow interface (a chat
-  turn with tools, thinking, tokens, streaming), one implementation per
-  backend; the ReAct loop stays as it is. Embeddings and reranking could
-  follow the same way (`/v1/embeddings`), each on its own.
+- **In the code: a translator behind `orchestrator.client`,** the
+  orchestrator and the Ollama path unchanged. The orchestrator calls
+  `self.client.chat(**kwargs)` with Ollama's request and reads Ollama's
+  stream; the client can be swapped from outside (`job_service` already
+  puts `model_requests.RecordingClient` there for "What the model got").
+  An `OpenAIChatClient` with the same `chat()` turns the request into one
+  for `/v1/chat/completions` and the server's stream back into Ollama's
+  chunks (`message.content`, `thinking`, `tool_calls`, `done`). One
+  translation, not two: a neutral VAF format would need one from each
+  backend and a rebuilt orchestrator; Ollama's format is close to
+  OpenAI's (same roles, the same tool schema: the tools need no change,
+  at most `ollama_schema` renamed). The price: Ollama's format becomes the
+  inner contract. The translator is pure functions, tested with recorded
+  streams. Where it is hard:
+  1. Tool calls while streaming: OpenAI sends `arguments` as text pieces
+     per `index`; the translator joins them and hands on whole calls with
+     `arguments` as an object, as Ollama does.
+  2. `tool_call_id`: Ollama's history has none, OpenAI needs one; the
+     translator gives ids and matches each `role: tool` message to the
+     call before it (by order and name).
+  3. Options: `temperature`, `top_p`, `seed`, `stop`, `num_predict` (as
+     `max_tokens`) carry over; `num_ctx`, `num_gpu` have no counterpart
+     (see "Visible, not silent").
+  4. `think` → `reasoning_effort` (`true` → `medium`, `low`/`high` as
+     they are), the thinking back from `reasoning_content` (the
+     orchestrator reads it already); `format` → `response_format:
+     json_schema`.
+  5. Tokens and times: `usage` with `stream_options.include_usage` gives
+     `prompt_eval_count` and `eval_count`; no `load_duration` or prefill
+     time: the telemetry shows gaps, never made-up values.
+  6. Calls beside the orchestrator: reranking, the flow's decision step,
+     `agent_context`, embeddings and the model lists call Ollama
+     directly; each takes the same client or stays on Ollama, on purpose.
 - **To check before:** tool calls while streaming, a tool call that
   arrives as text, the cache when several agents share one server (Gufo
   kept one session in its default), a context set at the server's start
