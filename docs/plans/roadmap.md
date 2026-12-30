@@ -668,6 +668,44 @@ What VAF needs:
   Reports so far: small models slow on the NPU (Lunar Lake, a 1B model at
   2 tokens a second), speech recognition (Whisper) its real use.
 
+### D4c. The OpenAI API as a second backend, chosen per agent (idea 2026-12-30, after the release; nothing decided)
+
+Today every agent talks to Ollama. Many engines speak only the OpenAI API
+(llama-server, LM Studio, vLLM, Gufo, cloud providers), and some are much
+faster on a given machine: on the Ryzen AI Max, Gufo read the same agent
+turn about three times as fast as Ollama and wrote about two and a half
+times as fast ([model benchmarks](../reference/model_benchmarks.md#gufo-against-ollama-2026-12-30)).
+The idea: an agent names its backend, Ollama stays the default; not one
+engine built in, but the API.
+
+- **In the agent:** e.g. `backend: openai` beside `model:`; without it
+  Ollama as today. The servers' addresses as app settings in `config.py`
+  (`VAF_*`); a key from the environment, never logged. D4's host per
+  agent and D4b's second engine would use the same choice.
+- **Visible, not silent:** what one backend has and the other has not is
+  said. Ollama's `options` (`num_ctx`, `num_gpu`, `draft_num_predict`)
+  and `keep_alive` do not exist on an OpenAI server (it sets them at its
+  start): an agent that sets them for it fails the check instead of
+  having them ignored. `think` becomes `reasoning_effort`, the thinking
+  comes back as `reasoning_content`; `format` becomes `response_format`.
+- **Telemetry and bench:** what the server reports. `usage` always
+  (tokens: enough for the notices on a full context and on lost output),
+  times only where a server sends them (llama-server's and Gufo's
+  `timings`); no load time and no unloading, so `vaf bench` measures
+  such a server warm.
+- **Model lists:** `/v1/models` instead of `/api/tags` and `/api/show`;
+  no capabilities (tools, vision, thinking) and no family, so what VAF
+  decides from them today (keeping earlier thinking, the vision check)
+  needs a setting per agent or a default.
+- **In the code:** the orchestrator talks to one narrow interface (a chat
+  turn with tools, thinking, tokens, streaming), one implementation per
+  backend; the ReAct loop stays as it is. Embeddings and reranking could
+  follow the same way (`/v1/embeddings`), each on its own.
+- **To check before:** tool calls while streaming, a tool call that
+  arrives as text, the cache when several agents share one server (Gufo
+  kept one session in its default), a context set at the server's start
+  shared by every agent on it.
+
 ### D5. Chat commands
 
 Commands typed into the chat input that VAF carries out itself, without a
