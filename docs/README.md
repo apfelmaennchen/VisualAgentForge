@@ -42,6 +42,12 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-30
+
+- `scripts/bench_table.sh`: `vaf bench` for several models in one
+  Markdown table, with VRAM, GTT and RAM read while each model is loaded
+  (Linux, AMD GPU).
+
 ### 2026-12-29
 
 - The `chart` template reports an unknown `kind` as an error: it drew

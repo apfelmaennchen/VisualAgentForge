@@ -3854,6 +3854,13 @@ facts belong to the session, shared ones to the project.
 - [ ] "a donut chart of …" → `render_typst` reports the unknown kind; the
       model takes `pie` or Typst markup, and does not claim a donut.
 
+## 2026-12-30: scripts/bench_table.sh
+
+- [ ] On the Ryzen AI Max: `scripts/bench_table.sh --option think=low qwen4
+      qwen4@draft_num_predict=2` → two columns; VRAM / GTT / RAM close to
+      what `amdgpu_top` shows with the model loaded; the speeds match the
+      bench reports.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

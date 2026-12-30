@@ -214,6 +214,15 @@ the same way on every system and vendor is not simple, so the bench does
 not try: check with your system's tools (`nvidia-smi`, `amdgpu_top`,
 Activity Monitor) if it matters.
 
+`scripts/bench_table.sh` runs `vaf bench` for several models and puts
+them side by side in one Markdown table: load time, writing and reading
+speed (only the tokens really read, not those from the cache), VRAM and
+GTT from the amdgpu driver and RAM, read while the model is still loaded
+(other loaded models are unloaded first), and the context. `--option`
+applies to every model, `model@key=value,…` to one:
+`scripts/bench_table.sh --option think=low qwen4 qwen4@draft_num_predict=2`.
+Linux with an AMD GPU; elsewhere VRAM and GTT read 0.
+
 Last, every model call of each prompt: the prompt's tokens as Ollama
 reported them, the prefill seconds, the tokens generated. Ollama may
 report a call's whole prompt even when it took most of it from its cache,
