@@ -3871,6 +3871,17 @@ facts belong to the session, shared ones to the project.
       sent back with `reasoning_content` and `reasoning_effort` (else its
       HTTP error is shown); `table` shows both columns.
 
+## 2026-12-30 (c): the inspector names a YAML error
+
+- [ ] A project copy of Trico with `think` twice under `options:` (e.g.
+      `think: true` and `think: low`): opening it shows "Invalid YAML in line
+      …: found duplicate key "think" …" in red above the fields, with the line
+      of the file; *Save* says "Not saved: …" and leaves the file as it was.
+- [ ] Deleting one `think` line in the editor: the red note goes, the fields
+      fill again, *Save* works; adding a tool through the select works after it.
+- [ ] The same with a task (*Tasks*), a skill (*Skills*) and a flow's file
+      (*Flows*, Edit, file view): a broken line shows the note, Save refuses.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

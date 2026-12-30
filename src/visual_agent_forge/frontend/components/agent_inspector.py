@@ -135,7 +135,7 @@ class AgentInspectorEditor:
 
     async def save_agent(self, filename: str):
         """Saves current card content back to the backend API."""
-        if not self.card:
+        if not self.card or self.card.blocks_save():
             return
 
         updated_content = self.card.get_full_content()

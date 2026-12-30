@@ -77,6 +77,18 @@ def test_parse_error_keeps_previous_state():
         doc.set_text("no frontmatter at all")
 
 
+def test_a_duplicate_key_names_the_key_and_the_line_of_the_file():
+    """Trico's copy with `think: true` and `think: low` in its options opened
+    with empty fields and no reason; the message says what and where."""
+    text = "---\nname: trico\noptions:\n  think: true\n  num_ctx: 65536\n  think: low\n---\nPrompt\n"
+    with pytest.raises(FrontmatterError) as err:
+        FrontmatterDocument().set_text(text)
+    message = str(err.value)
+    assert message.startswith("Invalid YAML in line 6: ")  # the second `think`, counted in the file
+    assert 'duplicate key "think"' in message
+    assert "\n" not in message and "yaml.dev" not in message
+
+
 def test_to_plain_is_pydantic_friendly():
     plain = FrontmatterDocument(FLOW).to_plain()
     assert plain["steps"][0]["agent_id"] == "vaf_default"

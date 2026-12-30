@@ -159,7 +159,7 @@ class TaskInspectorEditor:
             self.container.set_visibility(False)
 
     async def save(self, filename: str) -> None:
-        if not self.card:
+        if not self.card or self.card.blocks_save():
             return
         _, err = await self.api_client.files.save_file_content(
             "tasks", filename, self.card.get_full_content()

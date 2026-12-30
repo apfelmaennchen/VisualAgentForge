@@ -44,6 +44,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-30
 
+- Inspector (agents, tasks, skills, flows): a file whose frontmatter is not
+  valid YAML (e.g. a key twice) shows why and in which line above the fields,
+  which stayed empty without a word; *Save* refuses such a text with the same
+  message instead of writing a file the form then cannot read.
 - Model benchmarks: Ollama with 0.5 GB VRAM and 57 GB GTT (as fast, with
   `num_gpu 99` only), and Gufo against Ollama on the same agent turn (qwen4 and NemoChonk).
 - `scripts/backend_compare.py`: the same agent turn against Ollama and an
