@@ -701,7 +701,7 @@ What VAF needs:
   Reports so far: small models slow on the NPU (Lunar Lake, a 1B model at
   2 tokens a second), speech recognition (Whisper) its real use.
 
-### D4c. The OpenAI API as a second backend, chosen per agent (idea 2026-12-30, after the release; nothing decided)
+### D4c. The OpenAI API as a second backend, chosen per agent (2026-12-30: first after the release)
 
 Today every agent talks to Ollama. Many engines speak only the OpenAI API
 (llama-server, LM Studio, vLLM, Gufo, cloud providers), and some are much
@@ -1509,6 +1509,16 @@ only); `SECURITY.md` points to it.
 
 ## 4. Suggested order
 
+**First after the release: D4c**, the OpenAI API as a second backend
+through a translator behind the orchestrator's client (decided 2026-12-30).
+The hardest problems of December came from Ollama, not from VAF: its qwen4
+parser cut answers at a `<tool_call>` token, tool results needed
+`tool_name`, it placed layers by 0.5 GB of VRAM until `num_gpu 99`, and it
+unloads two models by an estimate far above what they take. Gufo read the
+same agent turn about three times as fast. llama-server, LM Studio, vLLM
+and Gufo all run locally, so it stays local-first; the orchestrator stays
+as it is. Then A.7 (16b), small and promised.
+
 | # | What | Why now |
 |---|---|---|
 | 1 | ✅ B Tool review (path safety, robustness, tests) | Security; small, clear scope |
@@ -1529,7 +1539,7 @@ only); `SECURITY.md` points to it.
 | 16 | D8 From a chat to a flow: ✅ skill `flow_authoring`; trace, draft, dialog next | Work done once in a chat becomes a reviewed, repeatable flow |
 | 16a | D8b *Build a flow* from contracts to intent: ✅ items per step; expectations with the examples, real agents in the trial, form rounds apart, review concerns on a click, a broader bench | Built flows that do what was asked, not only what the contracts say |
 | 17 | D9 Git: read-only tools and *Review a branch* first, changes in a worktree later | Recurring work around code with local models, reviewed with git and diff |
-| 16b | A.7 A loop gets one sub-session (first after 2.0) | `session_history` in loops does what one expects; files and sessions apart |
+| 16b | A.7 A loop gets one sub-session (after D4c) | `session_history` in loops does what one expects; files and sessions apart |
 | 17a | D10 Ideas from Hermes Agent: a proposed memory review, reviewed skills from experience, Trico on a messenger (after the release) | Agents that remember and learn in the open |
 | 18 | E Code quality after the release: exception handlers, split `trigger_service`, types, split `flow_check_service` ✅ and the other large modules | Errors visible on other computers; the largest modules easier to change |
 
