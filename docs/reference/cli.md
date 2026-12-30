@@ -227,6 +227,18 @@ Above the table it lists the hardware (CPU, RAM, GPU with its VRAM and
 GTT), the OS and kernel, Ollama's version and the date. Linux with an AMD
 GPU (the amdgpu driver) only: elsewhere it stops with a message.
 
+`scripts/backend_compare.py` sends one agent turn, shaped like a VAF chat,
+to Ollama or to an OpenAI-compatible server (Gufo, llama-server): a long
+system prompt with tools and a question (about 6,500 tokens), the answer
+and a document of about 5,000 tokens, a follow-up. Per call: time to
+first token, reading (only what was not in the cache), writing, the share
+from the cache, reasoning tokens. Run one server at a time; each `run`
+appends to `backend_compare.jsonl`, `table` puts the runs side by side:
+`python3 scripts/backend_compare.py run ollama --model qwen4 --think low`,
+`python3 scripts/backend_compare.py run openai --url http://127.0.0.1:8081 --model Qwen4-35B-A3B --think low`,
+`python3 scripts/backend_compare.py table`. It measures speed only, not
+whether VAF works with the server (VAF talks to Ollama's API).
+
 Last, every model call of each prompt: the prompt's tokens as Ollama
 reported them, the prefill seconds, the tokens generated. Ollama may
 report a call's whole prompt even when it took most of it from its cache,

@@ -3861,6 +3861,16 @@ facts belong to the session, shared ones to the project.
       what `amdgpu_top` shows with the model loaded; the speeds match the
       bench reports.
 
+## 2026-12-30 (b): scripts/backend_compare.py
+
+- [ ] `run ollama --model qwen4 --think low` → three calls; the first a cold
+      start, the later ones mostly from the cache; the numbers close to
+      `vaf bench`'s for qwen4.
+- [ ] Gufo running (`run openai --url http://127.0.0.1:8081 --model
+      Qwen4-35B-A3B --think low`) → three calls; Gufo accepts the answer
+      sent back with `reasoning_content` and `reasoning_effort` (else its
+      HTTP error is shown); `table` shows both columns.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

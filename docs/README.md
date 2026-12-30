@@ -44,6 +44,9 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-30
 
+- `scripts/backend_compare.py`: the same agent turn against Ollama and an
+  OpenAI-compatible server such as Gufo, with time to first token,
+  reading, writing and the cache per call.
 - `scripts/bench_table.sh`: `vaf bench` for several models in one
   Markdown table, with the peaks of VRAM, GTT and RAM while each model runs
   (Linux, AMD GPU); RAM without the GTT it also counts, so the three add up.
