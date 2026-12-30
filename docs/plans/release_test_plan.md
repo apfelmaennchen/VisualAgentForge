@@ -201,7 +201,9 @@ makes sense, and the steps can be opened and read.
       table with title, kind and reason per page; keep two, they are in
       `knowledge/<folder>/` and found by a search a minute later. A kept URL
       that no longer loads stays in the result with its error, the others
-      are added.
+      are added. Run it again with *Also scholarly papers*: papers from
+      OpenAlex in the table (their PDF links), the two kept before named as
+      left out.
 - [ ] **Synthesize documents**: a folder with 3–4 indexed papers and a
       question → a dossier citing every paper by file name; the
       contradictions and open questions are about the content.

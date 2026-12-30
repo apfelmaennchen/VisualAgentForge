@@ -3933,6 +3933,16 @@ facts belong to the session, shared ones to the project.
 - [ ] qwen4 or a small model as `data_extractor`: does it take a cited
       paper's authors for the document's own? Note the model.
 
+## 2026-12-30 (i): Collect sources with OpenAlex; one file per URL
+
+- [ ] *Collect sources* with *Also scholarly papers* and English queries:
+      papers in the table with their PDF link, rated `paper`; a PDF that
+      does not load (publisher's block) stays out like a dead link.
+- [ ] The same run again: the URLs kept the first time are named as left
+      out and not read again.
+- [ ] Globe icon with a page in the knowledge base already: the message
+      names its file; deleted, the page is taken again.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -1477,15 +1477,26 @@ def test_synthesize_documents_writes_and_checks_the_dossier(project):
 
 
 class SourceTools(BaseStepHandler):
-    """websearch, scrape_website and knowledge_add without the network."""
+    """websearch, openalex_search, scrape_website, knowledge_list_files and
+    knowledge_add without the network; `known` the URLs already taken."""
 
     PAGES = {"https://a.org/long": "A" * 2500, "https://b.org/short": "abstract only",
-             "https://c.org/off": "C" * 3000}
+             "https://c.org/off": "C" * 3000, "https://arxiv.org/pdf/1.pdf": "P" * 4000}
 
-    def __init__(self) -> None:
+    def __init__(self, known=()) -> None:
         self.added: list[dict] = []
+        self.calls: list[str] = []
+        self.known = list(known)
 
     async def execute(self, step, step_index, context, resolved_inputs):
+        self.calls.append(step.tool)
+        if step.tool == "knowledge_list_files":
+            return {"folder": "", "files": [{"path": f"web/{i}.md", "status": "indexed", "source": url}
+                                            for i, url in enumerate(self.known)]}
+        if step.tool == "openalex_search":
+            return {"total": 2, "results": [
+                {"title": "A paper", "pdf_url": "https://arxiv.org/pdf/1.pdf", "url": "https://openalex.org/W1"},
+                {"title": "Only a page", "pdf_url": None, "url": "https://a.org/long/"}]}
         if step.tool == "websearch":
             urls = ["https://a.org/long", "https://b.org/short", "https://dead.org"]
             if resolved_inputs["query"] == "second":
@@ -1519,7 +1530,7 @@ def test_collect_sources_rates_and_adds_only_what_you_keep(project):
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
 
-    assert [c["url"] for c in run.results["candidates"]] == [
+    assert [c["url"] for c in run.results["candidates"]["candidates"]] == [
         "https://a.org/long", "https://b.org/short", "https://dead.org", "https://c.org/off"]
     assert [s["url"] for s in run.results["sources"]] == ["https://a.org/long", "https://c.org/off"]
     rows = run.results["rows"]

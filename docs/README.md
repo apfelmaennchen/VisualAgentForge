@@ -44,6 +44,16 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-30
 
+- One file per URL in the knowledge base: `knowledge_add`, the globe icon
+  and `vaf knowledge add` refuse a URL taken before (also with a trailing
+  slash, a `#…` part or after a redirect) and name its file; delete it to
+  take a newer version. The same page again used to replace its file, and a
+  second folder got a second copy that every search found twice.
+- *Collect sources* (pack *text*): *Also scholarly papers (OpenAlex)* runs
+  the same queries in OpenAlex too, open access papers read from their PDF;
+  URLs the knowledge base holds already are left out before reading and
+  named in the review. Existing projects get it with
+  `vaf examples update text`.
 - New example flow *Bibliography* (pack *text*): a list of sources for a
   knowledge folder. An agent without tools reads each document's first
   chunks for authors, year, title, where it appeared and DOI (null for what

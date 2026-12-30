@@ -15,6 +15,12 @@ inputs:
     type: text
     label: Folder in knowledge/
     default: sources
+  - name: papers
+    type: bool
+    label: Also scholarly papers (OpenAlex)
+    description: "The same queries in OpenAlex, a free catalogue of papers: open access ones only, read from their PDF. English terms find most"
+    required: false
+    default: false
 output: added
 steps:
   # 1. Tool steps, no model: search per query, then read each hit
@@ -30,18 +36,48 @@ steps:
           query: "{{ query }}"
           max_results: 8
 
+  # Optional: the same queries in OpenAlex (an empty list when off)
+  - id: paper_queries
+    type: script
+    script: if_papers
+    execution_mode: python
+    inputs:
+      queries: "{{ inputs.queries }}"
+      papers: "{{ inputs.papers }}"
+
+  - id: scholar
+    type: loop
+    over: "{{ steps.paper_queries }}"
+    item_var: query
+    steps:
+      - id: openalex
+        type: tool
+        tool: openalex_search
+        inputs:
+          query: "{{ query }}"
+          max_results: 8
+
+  # The URLs the knowledge base holds already: not read again
+  - id: known
+    type: tool
+    tool: knowledge_list_files
+    inputs:
+      folder: ""
+
   - id: candidates
     type: script
     script: merge_results
     execution_mode: python
     inputs:
       searches: "{{ steps.search }}"
+      papers: "{{ steps.scholar }}"
+      files: "{{ steps.known.files }}"
 
   # Paywalls and dead links fail here: collected, the run goes on. Four
   # at a time: only the network is waited for, no model
   - id: fetch
     type: loop
-    over: "{{ steps.candidates }}"
+    over: "{{ steps.candidates.candidates }}"
     item_var: candidate
     on_error: collect
     concurrency: 4
@@ -59,7 +95,7 @@ steps:
     script: join_and_filter
     execution_mode: python
     inputs:
-      candidates: "{{ steps.candidates }}"
+      candidates: "{{ steps.candidates.candidates }}"
       pages: "{{ steps.fetch }}"
 
   # 3. One agent call per page; a bad answer is collected, not fatal
@@ -96,6 +132,9 @@ steps:
       |---|---|---|---|
       {% for row in steps.rows %}| {{ row.title }} | {{ row.url }} | {{ row.kind }} | {{ row.reason }} |
       {% endfor %}
+      {% if steps.candidates.known %}
+      Left out, in the knowledge base already: {{ steps.candidates.known | join(', ') }}
+      {% endif %}
 
       **keep** is pre-filled with the sources rated useful (one URL per line).
       Remove every URL you do not want — the remaining ones are added to
@@ -129,7 +168,9 @@ Find, read, rate, choose, add: the model only judges, one page at a time.
 | Step | Shows |
 |---|---|
 | `search` | a loop of **tool steps**: one `websearch` per query, no model |
-| `candidates` | inline Python merges the hits and drops duplicate URLs |
+| `paper_queries`, `scholar` | with *Also scholarly papers* on: the same queries in **OpenAlex** (`openalex_search`, open access only), a tool step per query; off: an empty list, the loop runs no step |
+| `known` | a **tool step**: `knowledge_list_files` gives the URLs the knowledge base holds already |
+| `candidates` | inline Python merges the web hits and the papers (a paper by its PDF link, else its page), drops duplicate URLs and those already in the knowledge base (named in the review) |
 | `fetch` | a loop of `scrape_website` with `on_error: collect`: a paywall or a dead link is kept as an error entry, the run goes on; `concurrency: 4`, since only the network is waited for (the rating loop gains little from parallel calls: reading a page is the GPU's work, see the model benchmarks) |
 | `sources` | inline Python drops the failures and pages under 2,000 characters (abstracts, landing pages) |
 | `rated` | one agent call per page (`source_rater`, no tools, no thinking) with a JSON task; `on_error: collect` again |
@@ -146,16 +187,40 @@ access full text") articles. Then *Synthesize documents* on the folder
 writes a dossier from them.
 
 ```python
-def merge_results(searches):
-    seen = set()
-    out = []
+def if_papers(queries, papers):
+    return list(queries or []) if papers else []
+
+
+def _same(url):
+    """A URL as compared: no #fragment, no trailing slash (as knowledge_add does)."""
+    return str(url or "").split("#", 1)[0].strip().rstrip("/")
+
+
+def merge_results(searches, papers, files):
+    """Web hits and OpenAlex papers in one list, each URL once; a URL the
+    knowledge base holds already is left out (knowledge_add would refuse
+    it after the page was read and rated) and named."""
+    have = {_same(f["source"]) for f in files or [] if f.get("source")}
+    seen, out, known = set(), [], []
+
+    def take(title, url):
+        key = _same(url)
+        if not key or key in seen:
+            return
+        seen.add(key)
+        if key in have:
+            known.append(url)
+        else:
+            out.append({"title": title or url, "url": url})
+
     for s in searches or []:
         for r in (s.get("results", []) if isinstance(s, dict) else []):
-            url = r.get("url")
-            if url and url not in seen:
-                seen.add(url)
-                out.append(r)
-    return out
+            take(r.get("title"), r.get("url"))
+    for p in papers or []:
+        for r in (p.get("results", []) if isinstance(p, dict) else []):
+            # The PDF reads as the paper; the landing page is often an abstract
+            take(r.get("title"), r.get("pdf_url") or r.get("url"))
+    return {"candidates": out, "known": known}
 
 
 def join_and_filter(candidates, pages, min_chars=2000):
