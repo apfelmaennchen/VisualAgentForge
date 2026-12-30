@@ -18,7 +18,8 @@ line to a results file, and `table` puts the runs side by side:
         --model Qwen4-35B-A3B --think low --label "Gufo qwen4-35b-a3b-q4"
     python3 scripts/backend_compare.py table
 
-Ollama: the model is unloaded first, so the first call is a cold start.
+Ollama: the model is unloaded first, so the first call is a cold start;
+num_ctx and num_gpu 99 as VAF's agents send them.
 An OpenAI server keeps its model loaded; its load time is not measured.
 Every run starts with a new line in the system prompt, so no cache of an
 earlier run helps. Thinking: Ollama's `think` (on, off, low, medium,
@@ -93,7 +94,9 @@ class Ollama:
 
     def call(self, messages: list[dict]) -> tuple[dict, dict]:
         body = {"model": self.model, "messages": messages, "tools": TOOLS, "stream": False,
-                "options": {"num_ctx": self.context, "num_predict": self.max_tokens}}
+                # num_gpu 99 as VAF's agents set it: without it Ollama guesses the layers for
+                # the GPU from its VRAM, and with 512 MiB VRAM (all GTT) put part on the CPU
+                "options": {"num_ctx": self.context, "num_gpu": 99, "num_predict": self.max_tokens}}
         if self.think is not None:
             body["think"] = self.think
         started = time.monotonic()

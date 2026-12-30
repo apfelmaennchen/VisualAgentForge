@@ -49,7 +49,7 @@ system_lines() {
   # lspci (pciutils) names the GPU; without it the PCI address stands
   gpu=$(lspci -s "$pci" 2>/dev/null | sed 's/^[^:]*: *[^:]*: *//') || gpu=""
   ollama=$(ollama --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | tail -1) || ollama=""
-  echo "- Hardware: ${cpu:-unknown CPU}, ${ram} GiB RAM; GPU: ${gpu:-$pci} ($(LC_ALL=C awk -v v="$(<"$gpu_dir/mem_info_vram_total")" -v g="$(<"$gpu_dir/mem_info_gtt_total")" 'BEGIN {printf "VRAM %.0f GiB, GTT %.0f GiB", v / 2^30, g / 2^30}'))"
+  echo "- Hardware: ${cpu:-unknown CPU}, ${ram} GiB RAM; GPU: ${gpu:-$pci} ($(LC_ALL=C awk -v v="$(<"$gpu_dir/mem_info_vram_total")" -v g="$(<"$gpu_dir/mem_info_gtt_total")" 'BEGIN {printf "VRAM %.1f GiB, GTT %.1f GiB", v / 2^30, g / 2^30}'))"
   echo "- OS: $os, kernel $(uname -r)"
   echo "- Ollama ${ollama:-unknown}, $(date +%Y-%m-%d)"
   echo "- Memory: peaks while the bench runs, the idle system included; RAM without the GTT it also counts"
