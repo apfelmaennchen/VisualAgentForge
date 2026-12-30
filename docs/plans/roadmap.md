@@ -216,6 +216,21 @@ vaf knowledge reindex [--project P] [--folder F]
    - ✅ Upload and delete files, new/delete folder in the folder selector.
    - Open: moving/renaming files, chunk settings per project, detecting an index
      built with another embeddings model.
+   - **Page numbers per chunk** (idea 2026-12-30, after the release;
+     asked on Reddit for going back to a page of a long PDF): today a hit
+     names the file and its headings, not the page. The pages are there
+     while a PDF is read (`file_text.py` takes it page by page), and
+     `clean_pdf` joins them into one Markdown text before the chunker
+     sees it; running headers and footers, where printed page numbers
+     sit, are removed. The way: a marker per page when joining (e.g.
+     `<!-- page 12 -->`, kept through the cleanup), the chunker keeps a
+     chunk's pages ("12" or "12–13") beside its `header_path` and strips
+     the markers from the text; the index stores them, search hits and
+     the chunk viewer show them, an agent can open that page with
+     `analyze_pdf_file`. To decide: the PDF's page index (what a viewer
+     shows) or the printed number (front matter in roman numerals, a
+     book starting at 15); the index is simple and always there. Other
+     formats with pages (presentations: slide numbers) could follow.
 3. **Further UI elements** (collect here):
    - ✅ Start form for declared flow inputs (A/M2), ✅ HITL panel (A/M3).
    - ✅ Tasks view (run a task like a flow step), task as prompt in the
