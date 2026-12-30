@@ -9,7 +9,7 @@
 # --option applies to every model, model@key=value,key=value to that one.
 # VRAM, GTT and RAM are the peaks while the bench runs (sampled every
 # second; vaf bench unloads the model at its end). VRAM and GTT come from the amdgpu driver (/sys/class/drm/card*/device),
-# RAM from /proc/meminfo: Linux with an AMD GPU only (checked at the start).
+# RAM from /proc/meminfo, without the GTT it also counts: Linux with an AMD GPU only (checked at the start).
 # Above the table: CPU, RAM, GPU, OS, kernel, Ollama version and date.
 # Run it in the VAF project folder. VAF_CMD changes the command
 # (default: "uv run vaf"). The full bench reports stay where vaf bench saves them.
@@ -52,18 +52,20 @@ system_lines() {
   echo "- Hardware: ${cpu:-unknown CPU}, ${ram} GiB RAM; GPU: ${gpu:-$pci} ($(LC_ALL=C awk -v v="$(<"$gpu_dir/mem_info_vram_total")" -v g="$(<"$gpu_dir/mem_info_gtt_total")" 'BEGIN {printf "VRAM %.0f GiB, GTT %.0f GiB", v / 2^30, g / 2^30}'))"
   echo "- OS: $os, kernel $(uname -r)"
   echo "- Ollama ${ollama:-unknown}, $(date +%Y-%m-%d)"
-  echo "- Memory: peaks while the bench runs, the idle system included"
+  echo "- Memory: peaks while the bench runs, the idle system included; RAM without the GTT it also counts"
   echo
 }
 
-# VRAM / GTT / RAM in GiB, with a decimal point whatever the locale
+# VRAM / GTT / RAM in GiB, with a decimal point whatever the locale. GTT
+# is system RAM the GPU maps, so it counts in "used" RAM too: RAM here is
+# without it, and VRAM + GTT + RAM add up
 mem() {
   local vu vt gu gt
   vu=$(<"$gpu_dir/mem_info_vram_used"); vt=$(<"$gpu_dir/mem_info_vram_total")
   gu=$(<"$gpu_dir/mem_info_gtt_used");  gt=$(<"$gpu_dir/mem_info_gtt_total")
   LC_ALL=C awk -v vu="$vu" -v vt="$vt" -v gu="$gu" -v gt="$gt" '
     /MemTotal/ {t=$2} /MemAvailable/ {a=$2}
-    END {g=2^30; printf "%.1f|%.1f|%.1f|%.1f|%.1f\n", vu/g, vt/g, gu/g, gt/g, (t-a)/2^20}' /proc/meminfo
+    END {g=2^30; printf "%.1f|%.1f|%.1f|%.1f|%.1f\n", vu/g, vt/g, gu/g, gt/g, (t-a)/2^20 - gu/g}' /proc/meminfo
 }
 
 opt_text=""
@@ -136,7 +138,7 @@ system_lines
 LC_ALL=C awk -F'|' '
   { for (i = 1; i <= NF; i++) cell[NR, i] = $i; n = NR }
   END {
-    split("Metric|Load time (cold start)|Generation speed|Prefill speed (read, not cached)|VRAM / GTT|RAM|Context", name, "|")
+    split("Metric|Load time (cold start)|Generation speed|Prefill speed (read, not cached)|VRAM / GTT|RAM (without GTT)|Context", name, "|")
     for (r = 1; r <= 7; r++) {
       line = "| " name[r]
       for (c = 1; c <= n; c++) line = line " | " cell[c, r]

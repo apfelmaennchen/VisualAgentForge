@@ -46,7 +46,7 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 - `scripts/bench_table.sh`: `vaf bench` for several models in one
   Markdown table, with the peaks of VRAM, GTT and RAM while each model runs
-  (Linux, AMD GPU).
+  (Linux, AMD GPU); RAM without the GTT it also counts, so the three add up.
 
 ### 2026-12-29
 

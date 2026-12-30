@@ -217,7 +217,8 @@ Activity Monitor) if it matters.
 `scripts/bench_table.sh` runs `vaf bench` for several models and puts
 them side by side in one Markdown table: load time, writing and reading
 speed (only the tokens really read, not those from the cache), VRAM and
-GTT from the amdgpu driver and RAM, their peaks while the bench runs
+GTT from the amdgpu driver and RAM (without the GTT, which is system RAM
+and counts in "used" RAM too, so the three add up), their peaks while the bench runs
 (sampled every second, as the bench unloads the model at its end; other
 loaded models are unloaded first), and the context. `--option`
 applies to every model, `model@key=value,…` to one:
