@@ -1541,7 +1541,7 @@ def test_collect_sources_rates_and_adds_only_what_you_keep(project):
     assert "| Long A | https://a.org/long | article |" in request["message"]
     assert [f for f in request["form"] if f["name"] == "keep"][0]["default"] == ["https://a.org/long"]
 
-    answer_review(executor, run, flow, project, "review", {"keep": ["https://a.org/long"]})
+    answer_review(executor, run, flow, project, "review", {"keep": ["https://a.org/long"], "folder": "sources"})
     assert tools.added == [{"source": "https://a.org/long", "folder": "sources"}]
 
 

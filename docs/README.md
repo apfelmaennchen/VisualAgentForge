@@ -52,8 +52,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 - *Collect sources* (pack *text*): *Also scholarly papers (OpenAlex)* runs
   the same queries in OpenAlex too, open access papers read from their PDF;
   URLs the knowledge base holds already are left out before reading and
-  named in the review. Existing projects get it with
-  `vaf examples update text`.
+  named in the review. The folder is a field of the review too: *Restart
+  from* the review puts candidates into another folder without searching
+  and rating again (a run's inputs stay as they were). Existing projects
+  get it with `vaf examples update text`.
 - New example flow *Bibliography* (pack *text*): a list of sources for a
   knowledge folder. An agent without tools reads each document's first
   chunks for authors, year, title, where it appeared and DOI (null for what

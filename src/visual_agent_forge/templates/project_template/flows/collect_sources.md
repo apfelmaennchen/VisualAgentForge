@@ -138,11 +138,17 @@ steps:
 
       **keep** is pre-filled with the sources rated useful (one URL per line).
       Remove every URL you do not want — the remaining ones are added to
-      knowledge/**{{ inputs.folder }}**.
+      the **folder** in knowledge/ below.
     form:
       - name: keep
         type: list
         default: "{{ steps.rows | selectattr('useful') | map(attribute='url') | list }}"
+      # Here and not only as an input: restarted from this step, the same
+      # candidates can go into another folder without searching again
+      - name: folder
+        type: text
+        label: Folder in knowledge/
+        default: "{{ inputs.folder }}"
 
   - id: added
     type: loop
@@ -158,7 +164,7 @@ steps:
         approve: true
         inputs:
           source: "{{ url }}"
-          folder: "{{ inputs.folder }}"
+          folder: "{{ steps.review.folder }}"
 ---
 
 ### Collect sources
@@ -174,7 +180,7 @@ Find, read, rate, choose, add: the model only judges, one page at a time.
 | `fetch` | a loop of `scrape_website` with `on_error: collect`: a paywall or a dead link is kept as an error entry, the run goes on; `concurrency: 4`, since only the network is waited for (the rating loop gains little from parallel calls: reading a page is the GPU's work, see the model benchmarks) |
 | `sources` | inline Python drops the failures and pages under 2,000 characters (abstracts, landing pages) |
 | `rated` | one agent call per page (`source_rater`, no tools, no thinking) with a JSON task; `on_error: collect` again |
-| `rows`, `review` | a table of all candidates for you; `keep` starts with the useful ones |
+| `rows`, `review` | a table of all candidates for you; `keep` starts with the useful ones, `folder` with the input: *Restart from* `review` puts other candidates, or the same ones into another folder, without searching and rating again |
 | `added` | `knowledge_add` for every URL you kept; `approve: true`, because the review before it is your approval; `on_error: collect`: a page that fails now stays in the result with its error, the others are added |
 
 Designed with *Build a flow* (qwen3.8:27b drafted it from a request of a

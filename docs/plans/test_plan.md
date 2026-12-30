@@ -3940,6 +3940,8 @@ facts belong to the session, shared ones to the project.
       does not load (publisher's block) stays out like a dead link.
 - [ ] The same run again: the URLs kept the first time are named as left
       out and not read again.
+- [ ] A finished *Collect sources* run: *Restart from* `review`, other
+      URLs and another folder → added there, no search or rating again.
 - [ ] Globe icon with a page in the knowledge base already: the message
       names its file; deleted, the page is taken again.
 

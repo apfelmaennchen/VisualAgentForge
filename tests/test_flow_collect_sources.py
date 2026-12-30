@@ -45,3 +45,23 @@ def test_a_url_in_the_knowledge_base_is_left_out_and_named(project):  # noqa: F8
     message = run.steps["review"].request["message"]
     assert "Left out, in the knowledge base already: https://a.org/long" in message
     assert "| Long A | https://a.org/long |" not in message
+
+
+
+def test_the_folder_is_chosen_in_the_review(project):  # noqa: F811
+    """Restarted from the review, the same candidates go into another
+    folder: the input alone could not be changed on a restart."""
+    from test_template_flows import answer_review
+
+    tools = SourceTools()
+    flow = load(project, "collect_sources")
+    executor = FlowExecutorService()
+    executor.register_custom_handler(StepType.TOOL, tools)
+    executor.register_custom_handler(StepType.AGENT, Rater())
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s", inputs=start_inputs(flow, {
+        "topic": "calling", "queries": ["first"], "folder": "calling"}))
+    asyncio.run(executor.execute(run, flow, project))
+    form = {f["name"]: f for f in run.steps["review"].request["form"]}
+    assert form["folder"]["default"] == "calling"
+    answer_review(executor, run, flow, project, "review", {"keep": ["https://a.org/long"], "folder": "careers"})
+    assert tools.added == [{"source": "https://a.org/long", "folder": "careers"}]
