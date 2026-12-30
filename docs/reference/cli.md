@@ -222,7 +222,9 @@ GTT from the amdgpu driver and RAM, their peaks while the bench runs
 loaded models are unloaded first), and the context. `--option`
 applies to every model, `model@key=value,…` to one:
 `scripts/bench_table.sh --option think=low qwen4 qwen4@draft_num_predict=2`.
-Linux with an AMD GPU; elsewhere VRAM and GTT read 0.
+Above the table it lists the hardware (CPU, RAM, GPU with its VRAM and
+GTT), the OS and kernel, Ollama's version and the date. Linux with an AMD
+GPU (the amdgpu driver) only: elsewhere it stops with a message.
 
 Last, every model call of each prompt: the prompt's tokens as Ollama
 reported them, the prefill seconds, the tokens generated. Ollama may

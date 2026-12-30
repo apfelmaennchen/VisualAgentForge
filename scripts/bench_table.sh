@@ -9,7 +9,8 @@
 # --option applies to every model, model@key=value,key=value to that one.
 # VRAM, GTT and RAM are the peaks while the bench runs (sampled every
 # second; vaf bench unloads the model at its end). VRAM and GTT come from the amdgpu driver (/sys/class/drm/card*/device),
-# RAM from /proc/meminfo: Linux; without an AMD GPU VRAM and GTT read 0.
+# RAM from /proc/meminfo: Linux with an AMD GPU only (checked at the start).
+# Above the table: CPU, RAM, GPU, OS, kernel, Ollama version and date.
 # Run it in the VAF project folder. VAF_CMD changes the command
 # (default: "uv run vaf"). The full bench reports stay where vaf bench saves them.
 
@@ -30,15 +31,36 @@ while [ $# -gt 0 ]; do
 done
 [ ${#models[@]} -gt 0 ] || { echo "usage: $0 [--option key=value ...] model [model ...]" >&2; exit 1; }
 
+# The memory rows read the amdgpu driver: on anything else they would be 0
+[ "$(uname -s)" = Linux ] || { echo "bench_table.sh needs Linux (it reads /sys and /proc)." >&2; exit 1; }
+gpu_dir=""
+for d in /sys/class/drm/card*/device; do
+  [ -r "$d/mem_info_vram_used" ] && { gpu_dir=$d; break; }
+done
+[ -n "$gpu_dir" ] || { echo "No AMD GPU with the amdgpu driver found (no mem_info_vram_used under /sys/class/drm)." >&2; exit 1; }
+
+# What the numbers were measured on, printed above the table
+system_lines() {
+  local cpu os gpu pci ollama ram
+  cpu=$(awk -F': ' '/^model name/ {print $2; exit}' /proc/cpuinfo)
+  ram=$(LC_ALL=C awk '/MemTotal/ {printf "%.0f", $2 / 2^20}' /proc/meminfo)
+  os=$( . /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-Linux}")
+  pci=$(basename "$(readlink -f "$gpu_dir")")
+  # lspci (pciutils) names the GPU; without it the PCI address stands
+  gpu=$(lspci -s "$pci" 2>/dev/null | sed 's/^[^:]*: *[^:]*: *//') || gpu=""
+  ollama=$(ollama --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | tail -1) || ollama=""
+  echo "- Hardware: ${cpu:-unknown CPU}, ${ram} GiB RAM; GPU: ${gpu:-$pci} ($(LC_ALL=C awk -v v="$(<"$gpu_dir/mem_info_vram_total")" -v g="$(<"$gpu_dir/mem_info_gtt_total")" 'BEGIN {printf "VRAM %.0f GiB, GTT %.0f GiB", v / 2^30, g / 2^30}'))"
+  echo "- OS: $os, kernel $(uname -r)"
+  echo "- Ollama ${ollama:-unknown}, $(date +%Y-%m-%d)"
+  echo "- Memory: peaks while the bench runs, the idle system included"
+  echo
+}
+
 # VRAM / GTT / RAM in GiB, with a decimal point whatever the locale
 mem() {
-  local vu=0 vt=0 gu=0 gt=0 d
-  for d in /sys/class/drm/card*/device; do
-    [ -r "$d/mem_info_vram_used" ] || continue
-    vu=$(<"$d/mem_info_vram_used"); vt=$(<"$d/mem_info_vram_total")
-    gu=$(<"$d/mem_info_gtt_used");  gt=$(<"$d/mem_info_gtt_total")
-    break
-  done
+  local vu vt gu gt
+  vu=$(<"$gpu_dir/mem_info_vram_used"); vt=$(<"$gpu_dir/mem_info_vram_total")
+  gu=$(<"$gpu_dir/mem_info_gtt_used");  gt=$(<"$gpu_dir/mem_info_gtt_total")
   LC_ALL=C awk -v vu="$vu" -v vt="$vt" -v gu="$gu" -v gt="$gt" '
     /MemTotal/ {t=$2} /MemAvailable/ {a=$2}
     END {g=2^30; printf "%.1f|%.1f|%.1f|%.1f|%.1f\n", vu/g, vt/g, gu/g, gt/g, (t-a)/2^20}' /proc/meminfo
@@ -109,6 +131,7 @@ for spec in "${models[@]}"; do
     }' "$tmp/out" >> "$tmp/rows"
 done
 
+system_lines
 # Rows of the table are the columns gathered above
 LC_ALL=C awk -F'|' '
   { for (i = 1; i <= NF; i++) cell[NR, i] = $i; n = NR }
