@@ -153,9 +153,10 @@ def steps_with_results(run: FlowRunState) -> list[str]:
 
 
 def waiting_review(run: FlowRunState) -> tuple[str, str] | None:
-    """(step path, message) of the review the run waits for."""
+    """(step path, message) of the review the run waits for (not the
+    condition or loop around it, which waits too and has no message)."""
     for path, state in run.steps.items():
-        if state.status is StepRunStatus.AWAITING_INPUT:
+        if state.status is StepRunStatus.AWAITING_INPUT and state.step_type == "hitl":
             return path, str((state.request or {}).get("message") or "").strip()
     return None
 

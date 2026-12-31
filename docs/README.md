@@ -44,6 +44,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-31
 
+- A review inside a condition (*Bibliography*'s check) showed twice under
+  *Waiting for you*, once as the condition; and Trico's note on the
+  waiting run named the condition without the review's message. Both
+  list the review only.
 - A PDF behind a URL without `.pdf` (`arxiv.org/pdf/2507.15917`) was saved
   as a web page: its raw bytes as `arxiv.org.md`, chunks of PDF syntax,
   no title for *Bibliography*. It is now kept as `2507.15917.pdf` and read

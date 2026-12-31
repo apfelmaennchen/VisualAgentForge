@@ -121,6 +121,10 @@ def test_the_review_deletes_the_ticked_duplicate_and_flags_the_rest(project):  #
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
     ask = run.steps["checked.then.ask"].request
+    # The review, not the condition around it (which waits too): Trico's note names it
+    from visual_agent_forge.backend.services.flows import flow_report
+    path, message = flow_report.waiting_review(run)
+    assert path == "checked.then.ask" and message.startswith("6 files of 6 to check")
     items = {i["value"]: i["label"] for i in ask["form"][0]["items"]}
     # The arXiv number joins them; the one with the URL stays, the copy is ticked
     assert ask["form"][0]["default"] == ["papers/a_1201.4089v2.pdf"]

@@ -189,7 +189,9 @@ def build_dashboard(
         if row.status != "awaiting_input" or state is None:
             continue
         for path, step in state.steps.items():
-            if step.status == StepRunStatus.AWAITING_INPUT:
+            # The review itself: a condition or loop around it waits too
+            # and was listed as a second review
+            if step.status == StepRunStatus.AWAITING_INPUT and step.step_type == "hitl":
                 waiting.append(WaitingItem(
                     kind="review",
                     title=row.flow_id,
