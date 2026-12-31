@@ -15,7 +15,10 @@ from (`steps.plan.tasks`; a script that formats the plan for the review
 is the usual way), or a part of it, and not the review itself. A step
 that reads both (a comparison of before and after) is meant; another
 field of the step and the whole step around a shown field are not
-reported (the templates' reports and `mark_answered` read those). Whether
+reported (the templates' reports and `mark_answered` read those), nor a
+step that reads a result made from the review: a step reading it, or a
+condition or loop around such a step (Bibliography's report reads what
+the deletion after its review did). Whether
 the old version is still needed the check cannot see, so it is a warning.
 
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
@@ -89,6 +92,22 @@ def _within(read: str, sources: set[str]) -> bool:
     return any(read == source or read.startswith(source + ".") for source in sources)
 
 
+def _edited(review: FlowStep, ordered: list[tuple[FlowStep, tuple[int | str, ...]]]) -> set[str]:
+    """The review and the steps whose result is made from it: a step that
+    reads it (or one of these), and the condition or loop around such a
+    step, whose result carries the branch's or the iterations'."""
+    by_path = {path: step for step, path in ordered}
+    edited = {review.id}
+    for step, path in ordered:
+        if step.id in edited or not any(ref.split(".")[0] in edited for ref in _own_refs(step)):
+            continue
+        edited.add(step.id)
+        for end in range(len(path) - 1, 0, -1):
+            if path[end] in _NESTED and path[:end] in by_path:
+                edited.add(by_path[path[:end]].id)
+    return edited
+
+
 def problems(flow: FlowConfig) -> list[FlowProblem]:
     ordered = list(_walk(flow.steps))
     by_id = {step.id: step for step, _ in ordered}
@@ -96,11 +115,12 @@ def problems(flow: FlowConfig) -> list[FlowProblem]:
     for position, (review, _path) in enumerate(ordered):
         if review.type.value != "hitl" or not review.form:
             continue
+        edited = _edited(review, ordered)
         for field_name, shown in _shown(review).items():
             unedited = _made_from(shown, by_id)
             for later, later_path in ordered[position + 1:]:
                 refs = _own_refs(later)
-                if any(ref.split(".")[0] == review.id for ref in refs):
+                if any(ref.split(".")[0] in edited for ref in refs):
                     continue  # reads the edited version (perhaps beside the old one)
                 old = sorted(ref for ref in refs if _within(ref, unedited))
                 if not old:

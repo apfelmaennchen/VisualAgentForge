@@ -339,6 +339,18 @@ in *Knowledge* (no agent deletes files).
   where it appeared and DOI from each document's first chunks (*Chunks read
   per document*, default 3), the URL and the day come from the index; a
   field the text does not give stays empty, files not indexed are named.
+  Before the list it checks the folder, without a model: **duplicates**
+  (the same DOI, arXiv number, also v1 beside v2 or `a_2406.08223v2.pdf`
+  beside `2406.08223v2.pdf`, URL or title), documents **not identified**
+  (no title in the text, or neither authors, year nor URL), a **title that
+  does not fit the file name** (`The_Basic_Formal_Ontology_BFO.pdf` whose
+  first page is another paper's) and documents **not read**. If it finds
+  any, a review lists them with their reasons; the duplicates to drop are
+  ticked (of each group the file with a URL, then more chunks, stays), the
+  rest is yours to decide. The ticked files are deleted with their index
+  entries and URLs (tool `knowledge_delete`, which no agent has); the list
+  marks the kept ones with ⚠ and names the deleted under *Removed*. A PDF
+  and the web page of one paper under different titles are not found.
 
 Settings: [configuration](../reference/configuration.md#app-settings).
 

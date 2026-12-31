@@ -29,7 +29,7 @@ from visual_agent_forge.backend.services.knowledge.knowledge_status import (
 from visual_agent_forge.schemas.tools import ToolCategory
 
 
-def _inside(path: str) -> str:
+def inside_knowledge(path: str) -> str:
     """A path as knowledge_list_files gives it; 'knowledge/…' is taken too."""
     path = str(path or "").strip().strip("/")
     return path[len("knowledge/"):] if path.startswith("knowledge/") else path
@@ -58,12 +58,12 @@ def knowledge_move(
     )],
     _json_output: bool = False,
 ) -> str | dict[str, Any]:
-    target = _inside(folder)
+    target = inside_knowledge(folder)
     if target and not resolve_folder(_project, None)[0].joinpath(target).is_dir():
         create_folder(_project, target)  # checks the name
     moved: list[dict[str, str]] = []
     failed: list[dict[str, str]] = []
-    for path in dict.fromkeys(_inside(p) for p in paths):  # a path given twice moves once
+    for path in dict.fromkeys(inside_knowledge(p) for p in paths):  # a path given twice moves once
         try:
             moved.append({"from": path, "to": move_file(_project, path, target)})
         except Exception as exc:  # one file refused does not stop the others

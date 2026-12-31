@@ -1,6 +1,6 @@
 ---
 name: Bibliography
-description: A list of sources for a knowledge folder; an agent without tools reads the first pages of each document for authors, year and title, the URL and the day it was taken come from the index.
+description: A list of sources for a knowledge folder; an agent without tools reads the first pages of each document for authors, year and title, the URL and the day it was taken come from the index. Duplicates and documents not identified are shown for a review, where the ticked ones are deleted.
 session_history: false
 inputs:
   - name: folder
@@ -62,7 +62,50 @@ steps:
           heading: "{{ doc.first_heading or '(none)' }}"
           text: "{{ steps.head }}"
 
-  # 4. Code writes the list: the model's fields, the index's URL and date
+  # 4. Code checks the list: duplicates (DOI, arXiv number, URL, title),
+  #    documents without a title or anything identifying, a title that
+  #    does not fit the file name, documents not read
+  - id: review
+    type: script
+    script: review_rows
+    execution_mode: python
+    inputs:
+      files: "{{ steps.list.files }}"
+      docs: "{{ steps.docs }}"
+      entries: "{{ steps.entries }}"
+
+  # 5. Only with something found: you tick what is deleted (the duplicates
+  #    to drop are ticked), the tool deletes it with its index and URL
+  - id: checked
+    type: condition
+    condition: "steps.review.rows"
+    then:
+      - id: ask
+        type: hitl
+        message: |
+          {{ steps.review.rows | length }} files of {{ steps.list.files | length }} to check:
+          {{ steps.review.summary }}
+
+          Ticked files are **deleted** from the knowledge base with their
+          index entries and URLs. The duplicates to drop are ticked, one of
+          each group stays; the others are yours to decide (open a file
+          from its link in *Knowledge › Files*). Nothing ticked: nothing
+          is deleted, the list marks them with ⚠.
+        form:
+          - name: delete
+            type: checklist
+            label: Delete
+            items: "{{ steps.review.rows }}"
+            default: "{{ steps.review.ticked }}"
+      # The review is the approval
+      - id: delete
+        type: tool
+        tool: knowledge_delete
+        approve: true
+        inputs:
+          paths: "{{ steps.ask.delete }}"
+
+  # 6. Code writes the list: the model's fields, the index's URL and date
   - id: report
     type: script
     script: bibliography
@@ -73,6 +116,8 @@ steps:
       docs: "{{ steps.docs }}"
       entries: "{{ steps.entries }}"
       not_loaded: "{{ steps.list.not_loaded }}"
+      flags: "{{ steps.review.flags }}"
+      removed: "{{ steps.checked }}"
 ---
 
 ### Bibliography
@@ -84,13 +129,19 @@ A list of sources without a model deciding what to read or making up a link:
 | `list` | a **tool step**: `knowledge_list_files` lists the files with the URL each was taken from, the day, and the first heading, no model |
 | `docs` | inline Python keeps the files that are indexed |
 | `entries` | a loop per document: `knowledge_file_outline` and `knowledge_fetch_chunks` read its first chunks, the agent `data_extractor` (task `bibliographic_entry`) takes authors, year, title, where it appeared, DOI and kind from them; null for what the text does not say |
-| `report` | inline Python writes the list, sorted by the first author: the fields from the model, the URL and the day from the index (a model never writes a link). An entry without a title found in the text shows the first heading or the file name, marked; files that are not indexed, and documents that failed, are named at the end |
+| `review` | inline Python checks every file, no model: **duplicates** (the same DOI, arXiv number, also v1 beside v2 or with a prefix, URL, or title), documents **not identified** (no title found in the text, or neither authors, year nor URL), a **title that does not fit the file name** (two or more telling words in the name, none in the title or first heading), and documents **not read** (not indexed, or their entry failed). Of each duplicate group the file with a URL, then with more chunks, then with the shorter name stays |
+| `checked`, `ask`, `delete` | only when the check found something: a review with one row per file to check and its reasons, the duplicates to drop ticked; `knowledge_delete` (with `approve: true`: the review is the approval) deletes the ticked files with their index entries and URLs. Nothing ticked deletes nothing |
+| `report` | inline Python writes the list, sorted by the first author: the fields from the model, the URL and the day from the index (a model never writes a link). An entry without a title found in the text shows the first heading or the file name, marked; files that are not indexed, and documents that failed, are named at the end. Files kept after the review carry ⚠ and their reasons, deleted ones are left out and named under *Removed* |
 
 Index the folder first (*Knowledge*), then *Flows › Run* with its name.
-One model call per document. Check the entries against the documents: the
+One model call per document. Duplicates by a different title (a PDF and
+the HTML page of one paper) are not found: whether two titles mean one
+work is a model's guess, the review would tick wrong files. Check the entries against the documents: the
 file name is in each line.
 
 ```python
+import re
+
 READABLE = {"indexed", "changed"}
 
 
@@ -127,19 +178,148 @@ def _line(doc, entry):
     return " ".join(parts) + f" `{doc['path']}`"
 
 
-def bibliography(folder, files, docs, entries, not_loaded=None):
+ARXIV = re.compile(r"(?<![\d.])(\d{4}\.\d{4,5})(?:v\d+)?(?![\d])")
+# Words in file names that say nothing about the work
+PLAIN = {"paper", "final", "draft", "version", "article", "full", "text", "download", "preprint", "main", "file",
+         "manuscript", "accepted", "camera", "ready", "copy", "document", "pdf", "html", "online", "proceedings",
+         "long", "short", "findings", "supplementary", "appendix", "chapter", "book", "slides", "report"}
+
+
+def _plain(text):
+    return re.sub(r"[^a-z0-9]", "", str(text or "").lower())
+
+
+def _keys(doc, entry):
+    """What makes two files the same work: DOI, arXiv number, URL, title."""
+    keys = []
+    if entry.get("doi"):
+        keys.append("doi:" + str(entry["doi"]).lower().removeprefix("https://doi.org/").removeprefix("doi:").strip())
+    name = doc["path"].rsplit("/", 1)[-1]
+    for text in (name, doc.get("source") or ""):
+        keys += ["arxiv:" + m for m in ARXIV.findall(text)]
+    if doc.get("source"):
+        keys.append("url:" + str(doc["source"]).split("#")[0].rstrip("/").lower())
+    title = _plain(entry.get("title"))
+    if len(title) >= 12:  # "Introduction" is no work's title
+        keys.append("title:" + title)
+    return set(keys)
+
+
+def _misfit(doc, entry):
+    """A file name of telling words, none in the title or first heading."""
+    stem = doc["path"].rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    words = [w for w in re.split(r"[^a-z]+", stem.lower()) if len(w) >= 4 and w not in PLAIN]
+    if len(words) < 2:
+        return False
+    seen = _plain(f"{entry.get('title') or ''} {doc.get('first_heading') or ''}")
+    return bool(seen) and not any(w in seen for w in words)
+
+
+def _title(doc, entry):
+    return (entry.get("title") if isinstance(entry, dict) else None) or doc.get("first_heading") or \
+        doc["path"].rsplit("/", 1)[-1]
+
+
+def review_rows(files, docs, entries):
+    """One row per file to check, with its reasons; the duplicates to drop ticked."""
+    reasons, ticked = {}, []
+    read = {doc["path"]: (doc, entry) for doc, entry in zip(docs, entries)
+            if isinstance(entry, dict) and "error" not in entry}
+    for doc, entry in zip(docs, entries):
+        if doc["path"] not in read:
+            error = entry.get("error") if isinstance(entry, dict) else entry
+            reasons.setdefault(doc["path"], []).append(f"not read: {error}")
+    for f in files or []:
+        if f["path"] not in read and f not in docs:
+            reasons.setdefault(f["path"], []).append(f"not read: {f.get('status')}")
+    # Duplicates: files sharing a key are one group (also through a third)
+    group = {path: path for path in read}
+
+    def root(path):
+        while group[path] != path:
+            path = group[path]
+        return path
+    owner = {}
+    for path, (doc, entry) in read.items():
+        for key in _keys(doc, entry):
+            if key in owner:
+                group[root(path)] = root(owner[key])
+            else:
+                owner[key] = path
+    groups = {}
+    for path in read:
+        groups.setdefault(root(path), []).append(path)
+    for paths in groups.values():
+        if len(paths) < 2:
+            continue
+        # The one that stays: with a URL, more chunks, the shorter name
+        paths.sort(key=lambda p: (not read[p][0].get("source"), -(read[p][0].get("chunks") or 0), len(p), p))
+        keep = paths[0]
+        reasons.setdefault(keep, []).append("duplicates: " + ", ".join(paths[1:]) + " (this one stays)")
+        for path in paths[1:]:
+            reasons.setdefault(path, []).append(f"duplicate of {keep}")
+            ticked.append(path)
+    for path, (doc, entry) in read.items():
+        if not entry.get("title"):
+            reasons.setdefault(path, []).append("no title found in the text")
+        elif not entry.get("authors") and not entry.get("year") and not doc.get("source"):
+            reasons.setdefault(path, []).append("neither authors, year nor URL")
+        if _misfit(doc, entry):
+            reasons.setdefault(path, []).append(f"title '{entry.get('title') or doc.get('first_heading')}' "
+                                                "does not fit the file name")
+    info = {f["path"]: f for f in files or []}
+    rows = []
+    # Duplicate groups together, then the others by path
+    order = sorted(reasons, key=lambda p: (0 if any(r.startswith("dup") for r in reasons[p]) else 1,
+                                           _dup_anchor(p, reasons[p]), p))
+    for path in order:
+        f = info.get(path, {"path": path})
+        title = _title(f, read.get(path, (f, {}))[1]).replace("[", "(").replace("]", ")")
+        url = f.get("source")
+        where = (f"[{url}]({url.replace('(', '%28').replace(')', '%29')})" if url else "no URL")
+        rows.append({"value": path, "label": f"**{title}** · `{path}` · {f.get('chunks') or 0} chunks · {where}"
+                                             f"  \n⚠ {'; '.join(reasons[path])}"})
+    counts = {}
+    for path in reasons:
+        for r in reasons[path]:
+            if r.startswith("duplicates: "):
+                continue  # the file that stays is counted with its copies
+            kind = ("duplicate to drop" if r.startswith("duplicate of ") else
+                    "title does not fit the file name" if "does not fit" in r else r.split(":")[0])
+            counts[kind] = counts.get(kind, 0) + 1
+    summary = ", ".join(f"{k}: {n}" for k, n in counts.items())
+    return {"rows": rows, "ticked": ticked, "flags": reasons, "summary": summary}
+
+
+def _dup_anchor(path, reasons):
+    """Sorts a duplicate group together: the kept file's path."""
+    for r in reasons:
+        if r.startswith("duplicate of "):
+            return r.removeprefix("duplicate of ")
+    return path
+
+
+def bibliography(folder, files, docs, entries, not_loaded=None, flags=None, removed=None):
     where = f"knowledge/{folder.replace('knowledge/', '', 1).strip('/')}" if folder else "knowledge/"
+    flags = flags or {}
+    # The review's deletion (None when there was nothing to check)
+    deleted = set((removed or {}).get("deleted") or []) if isinstance(removed, dict) else set()
     lines, failed = [], []
     for doc, entry in zip(docs, entries):
+        if doc["path"] in deleted:
+            continue
         if not isinstance(entry, dict) or "error" in entry:
             reason = entry.get("error") if isinstance(entry, dict) else entry
             failed.append(f"- `{doc['path']}`: {reason}")
             continue
         first = (entry.get("authors") or [""])[0] or entry.get("title") or doc["path"]
-        lines.append((str(first).lower(), _line(doc, entry)))
+        line = _line(doc, entry)
+        if flags.get(doc["path"]):
+            line += " ⚠ " + "; ".join(flags[doc["path"]])
+        lines.append((str(first).lower(), line))
     out = [f"# Sources in {where}", ""]
     out += [f"- {line}" for _, line in sorted(lines)] or ["No readable documents."]
-    unread = [f for f in files or [] if f not in docs]
+    unread = [f for f in files or [] if f not in docs and f["path"] not in deleted]
     # Sources a flow could not load wait for their file (Knowledge › Files)
     waiting = [f"- {p['title'] + ': ' if p.get('title') else ''}{p['url']} (not loaded, waiting for its file)"
                for p in not_loaded or []]
@@ -147,5 +327,10 @@ def bibliography(folder, files, docs, entries, not_loaded=None):
         out += ["", "## Not read", ""] + [f"- `{f['path']}` ({f['status']})" for f in unread] + waiting
     if failed:
         out += ["", "## Failed", ""] + failed
+    if deleted:
+        out += ["", "## Removed", ""] + [f"- `{p}`: {'; '.join(flags.get(p) or [])}" for p in sorted(deleted)]
+    not_deleted = (removed or {}).get("failed") if isinstance(removed, dict) else None
+    if not_deleted:
+        out += ["", "## Not removed", ""] + [f"- `{f['path']}`: {f['error']}" for f in not_deleted]
     return "\n".join(out)
 ```

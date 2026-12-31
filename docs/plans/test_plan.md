@@ -4007,6 +4007,17 @@ facts belong to the session, shared ones to the project.
       `knowledge_move` per folder; afterwards each sub-folder's files are
       indexed with their URLs, and a refused name is reported.
 
+## 2026-12-31 (d): Bibliography checks the folder
+
+- [ ] *Bibliography* on the ontology folder (106 files): the review names
+      the arXiv copies (`a_2406.08223v2.pdf`, `a_2510.20345v1.pdf`) as
+      duplicates, ticked; `SJET_1411_654-686.pdf` as no title found;
+      `The_Basic_Formal_Ontology_BFO.pdf` as title not fitting. Are there
+      false duplicates (two papers of one title)? Untick one, submit: the
+      ticked are gone from *Knowledge › Files*, the unticked carry ⚠.
+- [ ] Nothing ticked: nothing deleted, all marked. A folder without
+      findings: no review, the list at once.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

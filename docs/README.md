@@ -44,6 +44,12 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-31
 
+- *Bibliography* checks the folder first: duplicates (DOI, arXiv number,
+  URL, title), documents not identified, a title that does not fit the
+  file name, documents not read. A review lists them with their reasons,
+  duplicates to drop ticked; the ticked files are deleted with their index
+  (new tool `knowledge_delete`, for flows), the list marks the rest with ⚠
+  ([knowledge](concepts/knowledge.md)).
 - *Knowledge › Files* moves files to another folder (folder icon on a
   row, or several ticked and *Move…*): they stay indexed and keep their source URLs, nothing is embedded
   again ([knowledge](concepts/knowledge.md)). Trico does the same with

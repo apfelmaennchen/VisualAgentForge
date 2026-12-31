@@ -211,7 +211,10 @@ makes sense, and the steps can be opened and read.
       contradictions and open questions are about the content.
 - [ ] **Bibliography**: the same folder → one line per paper with authors,
       year and title as on its first page, the URL and day for those added
-      from a URL; check two entries against the PDFs.
+      from a URL; check two entries against the PDFs. With a copy of one
+      PDF under another name (`a_` before it) → a review first: the copy
+      ticked as duplicate; submit → it is gone from *Knowledge › Files*,
+      the list names it under *Removed*.
 - [ ] **Weekend trip planner**: places far apart and one that does not
       exist → the unknown place is reported, not invented.
 - [ ] **Triage a message** and **Compare decision and agent**: three

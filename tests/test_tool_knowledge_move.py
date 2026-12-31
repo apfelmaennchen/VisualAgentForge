@@ -1,4 +1,4 @@
-"""knowledge_move: what the move button of Knowledge › Files does, for
+"""knowledge_move and knowledge_delete: what the move button of Knowledge › Files does, for
 Trico sorting a folder by subject; it changes the project, so a call needs
 approval. The index side (chunks, vectors, URL) is tested in
 test_knowledge_move.py."""
@@ -70,3 +70,25 @@ def test_stays_inside_the_knowledge_folder(workbench):  # noqa: F811
         refused = run_tool(knowledge_move, project, paths=["a.md"], folder=folder)
         assert refused.is_error, folder
     assert (project.knowledge_dir / "a.md").is_file() and not (project.knowledge_dir.parent / "escape").exists()
+
+
+# --- knowledge_delete: the bin of Knowledge › Files, for a flow after its review ---
+
+
+def test_delete_removes_files_with_their_urls_and_names_the_rest(workbench):  # noqa: F811
+    from visual_agent_forge.backend.forge.tools.library.knowledge_delete import knowledge_delete
+
+    project = workbench.project
+    _files(project, "ontology/a.md", "ontology/b.md")
+    sources.remember(project, "ontology/a.md", "https://a.example/paper")
+    data = run_tool(knowledge_delete, project, json_output=True,
+                    paths=["knowledge/ontology/a.md", "ontology/a.md", "ontology/gone.md", "../secret.md"]).data
+    assert data["deleted"] == ["ontology/a.md"]
+    assert [f["path"] for f in data["failed"]] == ["ontology/gone.md", "../secret.md"]
+    assert not (project.knowledge_dir / "ontology" / "a.md").exists()
+    assert (project.knowledge_dir / "ontology" / "b.md").is_file()
+    assert sources.known(project, "https://a.example/paper") is None
+    # A review with nothing ticked deletes nothing
+    assert run_tool(knowledge_delete, project, json_output=True, paths=[]).data == {"deleted": [], "failed": []}
+    refused = run_tool(knowledge_delete, project, approve=lambda *a, **k: _deny(), paths=["ontology/b.md"])
+    assert refused.is_error and (project.knowledge_dir / "ontology" / "b.md").is_file()

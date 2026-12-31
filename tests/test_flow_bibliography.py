@@ -1,12 +1,13 @@
 """The template flow *Bibliography*: the first chunks of each indexed
 document go to an agent (a stand-in here) for authors, year and title; the
 URL and the day come from the index, never from the model; files it cannot
-read and documents that fail are named."""
+read and documents that fail are named. Duplicates and documents not
+identified go to a review, where the ticked ones are deleted."""
 
 import asyncio
 from pathlib import Path
 
-from test_template_flows import load, project, start_inputs  # noqa: F401
+from test_template_flows import answer_review, load, project, start_inputs  # noqa: F401
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
 from visual_agent_forge.backend.services.flows.flow_executor_service import FlowExecutorService
@@ -22,6 +23,13 @@ ENTRIES = {
                             "doi": "https://doi.org/10.1109/TKDE.2011.253", "kind": "paper"},
     "papers/notes.md": {"authors": [], "year": None, "title": None, "published_in": None, "doi": None,
                         "kind": "other"},
+    # The arXiv copy of the paper above, uploaded by hand under another name
+    "papers/a_1201.4089v2.pdf": {"authors": ["J. Euzenat"], "year": "2012", "title": "Ontology matching",
+                                 "published_in": None, "doi": None, "kind": "paper"},
+    # Its name promises one work, its first pages are another's
+    "papers/The_Basic_Formal_Ontology_BFO.pdf": {"authors": ["A. Author"], "year": "2019",
+                                                 "title": "Urban and Regional Innovation Research",
+                                                 "published_in": None, "doi": None, "kind": "paper"},
 }
 
 
@@ -38,16 +46,16 @@ class EntryAgent(BaseStepHandler):
         return dict(ENTRIES[resolved_inputs["file"]])
 
 
-def _knowledge(project):  # noqa: F811
+def _knowledge(project, more=()):  # noqa: F811
     base = Path(project.knowledge_dir)
-    for rel in ("papers/ontology.pdf", "papers/notes.md", "papers/broken.pdf", "papers/draft.md", "other.md"):
+    for rel in ("papers/ontology.pdf", "papers/notes.md", "papers/broken.pdf", "papers/draft.md", "other.md", *more):
         (base / rel).parent.mkdir(parents=True, exist_ok=True)
         (base / rel).write_bytes(b"x")
     db = get_session_by_path(project.db_path)
     for rel, chunks in (("papers/ontology.pdf", ["Root", "Ontology Matching > Abstract", "Ontology Matching > Intro",
                                                  "Ontology Matching > Related work"]),
                         ("papers/notes.md", ["Reading notes"]), ("papers/broken.pdf", ["Root"]),
-                        ("other.md", ["Other"])):
+                        ("other.md", ["Other"]), *((rel, ["Root"]) for rel in more)):
         db.add(KnowledgeFile(file_path=rel, chunks=len(chunks)))
         db.add_all([ChunkModel(file_path=rel, chunk_index=i, header_path=h, content=f"{rel} chunk {i}")
                     for i, h in enumerate(chunks)])
@@ -67,7 +75,15 @@ def test_bibliography_lists_each_document_with_its_source(project):  # noqa: F81
     run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
                        inputs=start_inputs(flow, {"folder": "knowledge/papers", "start": 2}))
     asyncio.run(executor.execute(run, flow, project))
-    assert run.status is FlowRunStatus.COMPLETED, run.error
+    assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
+    # Nothing is a duplicate here: nothing ticked, three files to check
+    ask = run.steps["checked.then.ask"].request["form"][0]
+    assert ask["default"] == [] and [i["value"] for i in ask["items"]] == [
+        "papers/broken.pdf", "papers/draft.md", "papers/notes.md"]
+    assert "⚠ not read: the model answered no JSON" in ask["items"][0]["label"]
+    assert "⚠ not read: not_indexed" in ask["items"][1]["label"]
+    assert "⚠ no title found in the text" in ask["items"][2]["label"]
+    answer_review(executor, run, flow, project, "checked.then.ask", {"delete": []})
 
     # Only the folder's indexed files, each read from its first chunks only
     assert sorted(c["file"] for c in agent.calls) == ["papers/broken.pdf", "papers/notes.md", "papers/ontology.pdf"]
@@ -85,8 +101,65 @@ def test_bibliography_lists_each_document_with_its_source(project):  # noqa: F81
                             "https://doi.org/10.1109/TKDE.2011.253 https://arxiv.org/pdf/1201.4089v3.pdf, retrieved ")
     assert entry.endswith("`papers/ontology.pdf`")
     # Nothing found: the first heading, marked, no made-up year
-    assert "- (n.d.). *Reading notes (no title found in the text)*. `papers/notes.md`" in lines
+    assert "- (n.d.). *Reading notes (no title found in the text)*. `papers/notes.md` ⚠ no title found in the text" \
+        in lines
+    assert "⚠" not in entry and "## Removed" not in report
     assert "## Not read" in report and "- `papers/draft.md` (not_indexed)" in lines
     assert "- A paywalled paper: https://pub.example/walled.pdf (not loaded, waiting for its file)" in lines
     assert "other.pdf" not in report
     assert "## Failed" in report and "`papers/broken.pdf`" in report and "other.md" not in report
+
+
+def test_the_review_deletes_the_ticked_duplicate_and_flags_the_rest(project):  # noqa: F811
+    more = ("papers/a_1201.4089v2.pdf", "papers/The_Basic_Formal_Ontology_BFO.pdf")
+    _knowledge(project, more)
+    flow = load(project, "bibliography")
+    executor = FlowExecutorService()
+    executor.register_custom_handler(StepType.AGENT, EntryAgent())
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                       inputs=start_inputs(flow, {"folder": "papers"}))
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
+    ask = run.steps["checked.then.ask"].request
+    items = {i["value"]: i["label"] for i in ask["form"][0]["items"]}
+    # The arXiv number joins them; the one with the URL stays, the copy is ticked
+    assert ask["form"][0]["default"] == ["papers/a_1201.4089v2.pdf"]
+    assert list(items)[:2] == ["papers/a_1201.4089v2.pdf", "papers/ontology.pdf"]
+    assert "⚠ duplicate of papers/ontology.pdf" in items["papers/a_1201.4089v2.pdf"]
+    assert "duplicates: papers/a_1201.4089v2.pdf (this one stays)" in items["papers/ontology.pdf"]
+    assert "[https://arxiv.org/pdf/1201.4089v3.pdf](https://arxiv.org/pdf/1201.4089v3.pdf)" in items[
+        "papers/ontology.pdf"]
+    assert "does not fit the file name" in items["papers/The_Basic_Formal_Ontology_BFO.pdf"]
+    assert "not read: 2, duplicate to drop: 1, title does not fit the file name: 1, no title found in the text: 1" \
+        in ask["message"]
+
+    answer_review(executor, run, flow, project, "checked.then.ask", {"delete": ["papers/a_1201.4089v2.pdf"]})
+    base = Path(project.knowledge_dir)
+    assert not (base / "papers" / "a_1201.4089v2.pdf").exists() and (base / "papers" / "ontology.pdf").exists()
+    db = get_session_by_path(project.db_path)
+    assert db.query(ChunkModel).filter(ChunkModel.file_path == "papers/a_1201.4089v2.pdf").count() == 0
+    db.close()
+    report = run.results["report"]
+    assert "a_1201.4089v2.pdf` ⚠" not in report and "J. Euzenat" not in report
+    assert "## Removed\n\n- `papers/a_1201.4089v2.pdf`: duplicate of papers/ontology.pdf" in report
+    assert "`papers/The_Basic_Formal_Ontology_BFO.pdf` ⚠ title 'Urban and Regional Innovation Research' does not " \
+           "fit the file name" in report
+
+
+def test_nothing_to_check_asks_nothing(project):  # noqa: F811
+    base = Path(project.knowledge_dir) / "papers"
+    base.mkdir(parents=True)
+    (base / "ontology.pdf").write_bytes(b"x")
+    db = get_session_by_path(project.db_path)
+    db.add(KnowledgeFile(file_path="papers/ontology.pdf", chunks=1))
+    db.add(ChunkModel(file_path="papers/ontology.pdf", chunk_index=0, header_path="Root", content="text"))
+    db.commit()
+    db.close()
+    flow = load(project, "bibliography")
+    executor = FlowExecutorService()
+    executor.register_custom_handler(StepType.AGENT, EntryAgent())
+    run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                       inputs=start_inputs(flow, {"folder": "papers"}))
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+    assert "⚠" not in run.results["report"] and "Euzenat" in run.results["report"]
