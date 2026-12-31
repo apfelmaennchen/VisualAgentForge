@@ -4021,6 +4021,13 @@ facts belong to the session, shared ones to the project.
       (named in the list); import it into Zotero, or cite two keys from
       it in a Typst document: authors, titles and URLs as in the list.
 
+## 2026-12-31 (e): get_flow_run finds a text in the steps
+
+- [ ] Ask Trico for the URL of a source a *Collect sources* run found
+      (by its title): one `get_flow_run` with `find` answers from the step
+      `rows` or `added`, naming `sources` as larger; no call reads the
+      page texts.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

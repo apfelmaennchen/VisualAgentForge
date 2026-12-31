@@ -732,7 +732,7 @@ Starts a flow of this project in the background (the user approves the start). '
 
 ### `get_flow_run`
 
-The state of a flow run started with start_flow: running, waiting for the user's review, failed, or completed with its result (shortened) and the documents it made. To discuss a result, read it whole: 'start' pages through the result, 'step' reads one step's result (the report lists the step ids), e.g. the sources a dossier was written from, and 'find' reads only the parts holding a text (the section under its heading), e.g. one source's summary by its file name. 'save_as' saves the whole result (or the step's) as a file in your work folder, without reading it: to keep, read by section (read_file), change or add to the knowledge base.
+The state of a flow run started with start_flow: running, waiting for the user's review, failed, or completed with its result (shortened) and the documents it made. To discuss a result, read it whole: 'start' pages through the result, 'step' reads one step's result (the report lists the step ids), e.g. the sources a dossier was written from, and 'find' reads only the parts holding a text (the section under its heading), e.g. one source's summary by its file name; a text not in the result (or the step) is looked up in every step: the answer reads it from the smallest step holding it and names the others. 'save_as' saves the whole result (or the step's) as a file in your work folder, without reading it: to keep, read by section (read_file), change or add to the knowledge base.
 
 **Flows:** not in a tool step. A flow runs another flow with a 'flow' step (a sub-flow). · **Outside content:** the model reads the result framed as data
 

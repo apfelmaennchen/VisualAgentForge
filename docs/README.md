@@ -44,6 +44,11 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-31
 
+- `get_flow_run` with `find`: a text not in the result (or the step asked
+  for) is looked up in every step; the answer reads it from the smallest
+  step holding it and names the others. Trico looking for a source's URL
+  in a *Collect sources* run needed ten calls and read 45,000 characters
+  of page texts; now one call reads the candidates' list.
 - *Bibliography* checks the folder first: duplicates (DOI, arXiv number,
   URL, title), documents not identified, a title that does not fit the
   file name, documents not read. A review lists them with their reasons,

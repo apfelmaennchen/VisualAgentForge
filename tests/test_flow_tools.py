@@ -318,7 +318,41 @@ def test_find_reads_only_the_parts_holding_a_text(project, loop):
     found = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, step="greet", find="anna")
     assert found == "hello Anna hello Anna"
     missing = get_flow_run(_project=project, _event_loop=loop, execution_id=run_id, find="Berta")
-    assert missing == "'Berta' is not in the result. Steps with results: greet."
+    assert missing == "'Berta' is not in the result nor in any step's result. Steps with results: greet."
+
+
+def test_a_text_not_in_the_result_is_read_from_the_smallest_step_holding_it():
+    """Trico looked for a source's URL by its title in a Collect sources
+    run: ten calls answered "not in the result", one read 45,000
+    characters of page texts. Now one call reads it from the step listing
+    candidates and names the others."""
+    from visual_agent_forge.backend.forge.tools.library.flow_tools import _find_in_steps
+    from visual_agent_forge.backend.services.flows import flow_report
+    from visual_agent_forge.schemas.flow_runs import FlowRunState, StepRunState, StepRunStatus
+
+    rows = [{"url": "https://arxiv.org/pdf/2406.08223", "title": "LLMs and KGs interplay"},
+            {"url": "https://a.org/b", "title": "Other"}]
+    run = FlowRunState(
+        execution_id="r", flow_id="collect_sources", session_id="s", output="Added 30 of 32 sources.",
+        results={"rows": rows,
+                 "sources": [{"url": rows[0]["url"], "text": "Page text. " * 4000 + "LLMs and KGs interplay"}],
+                 "added": [{"error": "403 for https://arxiv.org/pdf/2406.08223"}, {"path": "ontology/b.md"}]},
+        steps={"added[0].knowledge_add": StepRunState(step_id="knowledge_add", path="added[0].knowledge_add", step_type="tool",
+                                                      status=StepRunStatus.FAILED,
+                                                      result={"error": "403 for https://arxiv.org/pdf/2406.08223"})},
+        top_level_steps=["rows", "sources", "added"])
+    found = _find_in_steps(run, "2406.08223", "the result", flow_report, 8000)
+    # The smallest of the top-level steps; a loop's inner path only repeats its hit
+    assert found.startswith("'2406.08223' is not in the result; it is in step 'added' (1 hit, ")
+    assert "also in 'rows' (1 hit, " in found and "'sources' (1 hit, " in found and "added[0]" not in found
+    assert "403 for https://arxiv.org/pdf/2406.08223" in found.split("Its parts:")[1]
+    title = _find_in_steps(run, "kgs interplay", "the result", flow_report, 8000)
+    assert "it is in step 'rows' (1 hit" in title and "https://arxiv.org/pdf/2406.08223" in title
+    # Looked for in one step: the others are searched, that one not again
+    assert "is not in step 'added'; it is in step 'rows'" in _find_in_steps(
+        run, "kgs interplay", "step 'added'", flow_report, 8000, skip="added")
+    assert _find_in_steps(run, "Traumdeutung", "the result", flow_report, 8000).startswith(
+        "'Traumdeutung' is not in the result nor in any step's result. Steps with results: rows, sources, added")
 
 
 def test_a_long_result_shows_its_end_and_its_sections():
