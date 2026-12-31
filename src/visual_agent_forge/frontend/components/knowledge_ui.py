@@ -29,6 +29,11 @@ from visual_agent_forge.frontend.components.knowledge_chunks_ui import (  # noqa
     render_source,
     source_link,
 )
+from visual_agent_forge.frontend.components.knowledge_metadata_ui import (
+    metadata_dialog,
+    metadata_lines,
+    needs_attention,
+)
 from visual_agent_forge.frontend.components.knowledge_move_ui import MOVABLE, move_dialog
 from visual_agent_forge.frontend.components.knowledge_placeholders_ui import placeholder_row
 from visual_agent_forge.schemas.knowledge import (
@@ -585,7 +590,8 @@ class KnowledgeUI:
         movable = {f.path for f in self.status.files if f.status in MOVABLE}
         self.selected &= movable  # moved or deleted meanwhile
         self._render_summary()
-        files = [f for f in self.status.files if not self.status_filter or f.status == self.status_filter]
+        files = [f for f in self.status.files if not self.status_filter or f.status == self.status_filter
+                 or (self.status_filter == "attention" and needs_attention(f))]
         self.list_box.clear()
         with self.list_box:
             # Sources not loaded first: each waits for a file to upload
@@ -617,6 +623,12 @@ class KnowledgeUI:
                 ui.button(f"{waiting} not loaded", on_click=lambda: self._toggle_filter("not_loaded")).props(
                     "dense no-caps size=sm unelevated rounded color=orange-8" + ("" if active else " outline")
                 ).tooltip("Sources a flow could not load: upload each one's file" if not active else "Show all files")
+            marked = sum(needs_attention(f) for f in self.status.files)
+            if marked:
+                active = self.status_filter == "attention"
+                ui.button(f"{marked} need attention", on_click=lambda: self._toggle_filter("attention")).props(
+                    "dense no-caps size=sm unelevated rounded color=amber-8" + ("" if active else " outline")
+                ).tooltip("Files a flow marked for a look (the pencil)" if not active else "Show all files")
             for key, (label, color) in STATUS_STYLE.items():
                 value = getattr(counts, key)
                 if not value:
@@ -658,6 +670,12 @@ class KnowledgeUI:
         if uploaded:
             await self.start_indexing(False)
 
+    async def _edit_metadata(self, info: KnowledgeFileInfo) -> None:
+        # The chunks beside the dialog: the title is read off them
+        if info.chunks:
+            await self.show_chunks(info.path)
+        await metadata_dialog(self.api_client, info, lambda: self.refresh(force=True))
+
     def _toggle_filter(self, key: str) -> None:
         self.status_filter = None if self.status_filter == key else key
         self._render_files()
@@ -678,6 +696,7 @@ class KnowledgeUI:
             ui.badge(label, color=color).classes("w-24 flex-none justify-center")
             with ui.column().classes("gap-0 flex-1 min-w-0 overflow-hidden"):
                 ui.label(short_path(info.path, self.folder)).classes("w-full text-sm text-slate-800 truncate")
+                metadata_lines(info)
                 if info.source:
                     source_link(info.source)
                 if info.error:
@@ -694,6 +713,10 @@ class KnowledgeUI:
                 "text-xs text-slate-500 w-20 flex-none text-right whitespace-nowrap"
             ).tooltip("indexed")
             if info.status not in ("missing", "outside"):
+                ui.button(icon="edit_note").props(
+                    "flat round dense size=sm " + ("color=amber-8" if needs_attention(info) else "color=grey-6")
+                ).tooltip("Title, authors, year, URL (what Bibliography takes)").on(
+                    "click.stop", lambda i=info: self._edit_metadata(i))
                 ui.button(icon="drive_file_move").props("flat round dense size=sm color=grey-6").tooltip(
                     "Move to another folder (index entries and source URL go along)"
                 ).on("click.stop", lambda i=info: move_dialog(

@@ -17,7 +17,14 @@ from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.core.database import get_db
 from visual_agent_forge.backend.core.project_loader import CurrentProject
-from visual_agent_forge.backend.services.knowledge import knowledge_service, placeholders, reranker, sources, web_import
+from visual_agent_forge.backend.services.knowledge import (
+    file_metadata,
+    knowledge_service,
+    placeholders,
+    reranker,
+    sources,
+    web_import,
+)
 from visual_agent_forge.backend.services.knowledge.knowledge_status import (
     IngestionBusy,
     KnowledgePathError,
@@ -34,11 +41,14 @@ from visual_agent_forge.schemas.knowledge import (
     AddWorkFileRequest,
     AddWorkFileResponse,
     FileChunks,
+    FileMetadata,
+    FilePathRequest,
     IndexRequest,
     IngestionState,
     KnowledgeStatus,
     MoveFileRequest,
     MoveFileResponse,
+    SaveMetadataRequest,
     SearchHit,
     SearchRequest,
 )
@@ -111,6 +121,24 @@ async def move_file_endpoint(req: MoveFileRequest, project: CurrentProject) -> M
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except IngestionBusy as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.put("/metadata", response_model=FileMetadata,
+            summary="Save a file's title, authors, year, where it appeared and URL; ends its needs-attention")
+async def save_metadata(req: SaveMetadataRequest, project: CurrentProject) -> FileMetadata:
+    try:
+        return await asyncio.to_thread(file_metadata.save, project, req)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.post("/metadata/checked", status_code=status.HTTP_204_NO_CONTENT,
+             summary="A file needing attention was looked at and is fine")
+async def metadata_checked(req: FilePathRequest, project: CurrentProject) -> None:
+    try:
+        await asyncio.to_thread(file_metadata.checked, project, req.path)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
 @router.delete("/placeholders", status_code=status.HTTP_204_NO_CONTENT,

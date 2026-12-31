@@ -1,6 +1,6 @@
 ---
 name: Bibliography
-description: A list of sources for a knowledge folder; an agent without tools reads the first pages of each document for authors, year and title, the URL and the day it was taken come from the index. Duplicates and documents not identified are shown for a review, where the ticked ones are deleted.
+description: A list of sources for a knowledge folder; an agent without tools reads the first pages of each document for authors, year and title (unless a person checked them in Knowledge › Files), the URL and the day it was taken come from the index. Duplicates and documents not identified are shown for a review, where the ticked ones are deleted; the others are marked 'needs attention' in Knowledge › Files.
 session_history: false
 inputs:
   - name: folder
@@ -38,11 +38,20 @@ steps:
     inputs:
       files: "{{ steps.list.files }}"
 
-  # 3. Per document: its first chunks (two tool steps), the data from them
+  # 3. Data a person checked in Knowledge › Files is taken as it is; the
+  #    other documents are read
+  - id: to_read
+    type: script
+    script: unchecked
+    execution_mode: python
+    inputs:
+      docs: "{{ steps.docs }}"
+
+  # 4. Per document: its first chunks (two tool steps), the data from them
   #    (an agent without tools, one document at a time)
   - id: entries
     type: loop
-    over: "{{ steps.docs }}"
+    over: "{{ steps.to_read }}"
     item_var: doc
     concurrency: 1
     on_error: collect
@@ -68,7 +77,16 @@ steps:
           heading: "{{ doc.first_heading or '(none)' }}"
           text: "{{ steps.head }}"
 
-  # 4. Code checks the list: duplicates (DOI, arXiv number, URL, title),
+  # 5. One entry per document again: the checked data or the model's
+  - id: merged
+    type: script
+    script: merged
+    execution_mode: python
+    inputs:
+      docs: "{{ steps.docs }}"
+      read: "{{ steps.entries }}"
+
+  # 6. Code checks the list: duplicates (DOI, arXiv number, URL, title),
   #    documents without a title or anything identifying, a title that
   #    does not fit the file name, documents not read
   - id: review
@@ -78,9 +96,9 @@ steps:
     inputs:
       files: "{{ steps.list.files }}"
       docs: "{{ steps.docs }}"
-      entries: "{{ steps.entries }}"
+      entries: "{{ steps.merged }}"
 
-  # 5. Only with something found: you tick what is deleted (the duplicates
+  # 7. Only with something found: you tick what is deleted (the duplicates
   #    to drop are ticked), the tool deletes it with its index and URL
   - id: checked
     type: condition
@@ -94,9 +112,11 @@ steps:
 
           Ticked files are **deleted** from the knowledge base with their
           index entries and URLs. The duplicates to drop are ticked, one of
-          each group stays; the others are yours to decide (open a file
-          from its link in *Knowledge › Files*). Nothing ticked: nothing
-          is deleted, the list marks them with ⚠.
+          each group stays; the others are yours to decide. Nothing ticked:
+          nothing is deleted. Files you keep are marked **needs attention**
+          in *Knowledge › Files*: there you see their chunks and correct
+          title, authors, year or URL with the pencil (or confirm them),
+          and the next run takes your data.
         form:
           - name: delete
             type: checklist
@@ -113,7 +133,24 @@ steps:
         inputs:
           paths: "{{ steps.ask.delete }}"
 
-  # 6. Optional: the same entries as BibTeX, written by code, saved in
+  # 8. The files kept with a reason are marked 'needs attention' in
+  #    Knowledge › Files; the ones found fine lose an earlier mark
+  - id: notes
+    type: script
+    script: attention
+    execution_mode: python
+    inputs:
+      docs: "{{ steps.docs }}"
+      flags: "{{ steps.review.flags }}"
+      removed: "{{ steps.checked }}"
+  - id: mark
+    type: tool
+    tool: knowledge_mark
+    inputs:
+      notes: "{{ steps.notes.notes }}"
+      checked: "{{ steps.notes.checked }}"
+
+  # 9. Optional: the same entries as BibTeX, written by code, saved in
   #    the run's work folder
   - id: bib
     type: condition
@@ -125,7 +162,7 @@ steps:
         execution_mode: python
         inputs:
           docs: "{{ steps.docs }}"
-          entries: "{{ steps.entries }}"
+          entries: "{{ steps.merged }}"
           flags: "{{ steps.review.flags }}"
           removed: "{{ steps.checked }}"
       - id: bib_file
@@ -135,7 +172,7 @@ steps:
           name: "bibliography-{{ (inputs.folder | replace('knowledge/', '', 1) | trim('/') | replace('/', '-')) or 'knowledge' }}.bib"
           text: "{{ steps.bib_text }}"
 
-  # 7. Code writes the list: the model's fields, the index's URL and date
+  # 10. Code writes the list: the model's fields, the index's URL and date
   - id: report
     type: script
     script: bibliography
@@ -144,7 +181,7 @@ steps:
       folder: "{{ inputs.folder }}"
       files: "{{ steps.list.files }}"
       docs: "{{ steps.docs }}"
-      entries: "{{ steps.entries }}"
+      entries: "{{ steps.merged }}"
       not_loaded: "{{ steps.list.not_loaded }}"
       flags: "{{ steps.review.flags }}"
       removed: "{{ steps.checked }}"
@@ -159,9 +196,12 @@ A list of sources without a model deciding what to read or making up a link:
 |---|---|
 | `list` | a **tool step**: `knowledge_list_files` lists the files with the URL each was taken from, the day, and the first heading, no model |
 | `docs` | inline Python keeps the files that are indexed |
+| `to_read` | inline Python leaves out the documents whose data a person saved in *Knowledge › Files* (the pencil): those are taken as they are, no model reads them |
 | `entries` | a loop per document: `knowledge_file_outline` and `knowledge_fetch_chunks` read its first chunks, the agent `data_extractor` (task `bibliographic_entry`) takes authors, year, title, where it appeared, DOI and kind from them; null for what the text does not say |
-| `review` | inline Python checks every file, no model: **duplicates** (the same DOI, arXiv number, also v1 beside v2 or with a prefix, URL, or title), documents **not identified** (no title found in the text, or neither authors, year nor URL), a **title that does not fit the file name** (two or more telling words in the name, none in the title or first heading), and documents **not read** (not indexed, or their entry failed). Of each duplicate group the file with a URL, then with more chunks, then with the shorter name stays |
+| `merged` | inline Python puts the checked data and the model's entries back in the order of the documents |
+| `review` | inline Python checks every file, no model (a file with checked data only for duplicates): **duplicates** (the same DOI, arXiv number, also v1 beside v2 or with a prefix, URL, or title), documents **not identified** (no title found in the text, or neither authors, year nor URL), a **title that does not fit the file name** (two or more telling words in the name, none in the title or first heading), and documents **not read** (not indexed, or their entry failed). Of each duplicate group the file with a URL, then with more chunks, then with the shorter name stays |
 | `checked`, `ask`, `delete` | only when the check found something: a review with one row per file to check and its reasons, the duplicates to drop ticked; `knowledge_delete` (with `approve: true`: the review is the approval) deletes the ticked files with their index entries and URLs. Nothing ticked deletes nothing |
+| `notes`, `mark` | `knowledge_mark` marks every file kept with a reason **needs attention** in *Knowledge › Files*, with the reason; a file read without one loses an earlier mark. No approval: a note, nothing else changes |
 | `bib`, `bib_text`, `bib_file` | with *Also as BibTeX*: inline Python writes the same entries as BibTeX (`@article` for a paper with a journal, `@book`, `@incollection`, `@techreport`, `@online` for web pages and articles with their URL and day, else `@misc`; keys like `euzenat2012ontology`; deleted files left out, kept ones with ⚠ carry their reasons in `note`), `write_text_file` saves it as `bibliography-<folder>.bib` in the run's work folder; the list names it |
 | `report` | inline Python writes the list, sorted by the first author: the fields from the model, the URL and the day from the index (a model never writes a link). An entry without a title found in the text shows the first heading or the file name, marked; files that are not indexed, and documents that failed, are named at the end. Files kept after the review carry ⚠ and their reasons, deleted ones are left out and named under *Removed* |
 
@@ -180,6 +220,33 @@ READABLE = {"indexed", "changed"}
 def readable(files):
     """The files the index holds chunks of; a changed file is read as indexed."""
     return [f for f in files or [] if f.get("status") in READABLE and f.get("chunks")]
+
+
+def unchecked(docs):
+    """The documents to read: no data a person saved for them."""
+    return [d for d in docs or [] if not d.get("checked")]
+
+
+def merged(docs, read):
+    """One entry per document: the checked data (marked checked), else the
+    model's entry for it, in the order of docs."""
+    out, models = [], iter(read or [])
+    for doc in docs or []:
+        if doc.get("checked"):
+            entry = dict(doc["checked"])
+            entry["kind"] = entry.get("kind") or "other"
+            entry["checked"] = True
+            out.append(entry)
+        else:
+            out.append(next(models, {"error": "no entry"}))
+    return out
+
+
+def attention(docs, flags, removed=None):
+    """The files kept with a reason, to mark; the others read, to unmark."""
+    deleted = set((removed or {}).get("deleted") or []) if isinstance(removed, dict) else set()
+    notes = {path: "; ".join(reasons) for path, reasons in _after_review(flags, deleted).items()}
+    return {"notes": notes, "checked": [d["path"] for d in docs or [] if d["path"] not in notes]}
 
 
 def _authors(names):
@@ -292,6 +359,8 @@ def review_rows(files, docs, entries):
             reasons.setdefault(path, []).append(f"duplicate of {keep}")
             ticked.append(path)
     for path, (doc, entry) in read.items():
+        if entry.get("checked"):
+            continue  # a person saved this data: only a duplicate is still worth a look
         if not entry.get("title"):
             reasons.setdefault(path, []).append("no title found in the text")
         elif not entry.get("authors") and not entry.get("year") and not doc.get("source"):

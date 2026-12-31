@@ -82,6 +82,7 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
     from visual_agent_forge.backend.forge.tools.library.knowledge_add import knowledge_add
     from visual_agent_forge.backend.forge.tools.library.knowledge_move import knowledge_move
     from visual_agent_forge.backend.forge.tools.library.knowledge_delete import knowledge_delete
+    from visual_agent_forge.backend.forge.tools.library.knowledge_mark import knowledge_mark
     from visual_agent_forge.backend.forge.tools.library.knowledge_file_outline import (
         knowledge_file_outline,
     )
@@ -199,6 +200,7 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         knowledge_add,
         knowledge_move,
         knowledge_delete,
+        knowledge_mark,
         load_skill_profile,
         load_skill_resource,
         memory_store_fact,

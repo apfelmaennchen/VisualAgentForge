@@ -15,11 +15,14 @@ from visual_agent_forge.schemas.knowledge import (
     AddWorkFileRequest,
     AddWorkFileResponse,
     FileChunks,
+    FileMetadata,
+    FilePathRequest,
     IndexRequest,
     IngestionState,
     KnowledgeStatus,
     MoveFileRequest,
     MoveFileResponse,
+    SaveMetadataRequest,
     SearchHit,
     SearchRequest,
 )
@@ -66,6 +69,14 @@ class KnowledgeClient:
         """Moves a knowledge file into another folder, index entries along."""
         return await self._call("POST", "/move", MoveFileResponse.model_validate, timeout=30.0,
                                 json=MoveFileRequest(path=path, folder=folder))
+
+    async def save_metadata(self, req: SaveMetadataRequest) -> Result[FileMetadata]:
+        """A file's title, authors, year, … and URL; ends its needs-attention."""
+        return await self._call("PUT", "/metadata", FileMetadata.model_validate, json=req)
+
+    async def metadata_checked(self, path: str) -> Result[None]:
+        """A file needing attention was looked at and is fine."""
+        return await self._call("POST", "/metadata/checked", lambda _: None, json=FilePathRequest(path=path))
 
     async def remove_placeholder(self, url: str) -> Result[None]:
         return await self._call("DELETE", "/placeholders", lambda _: None, params={"url": url})

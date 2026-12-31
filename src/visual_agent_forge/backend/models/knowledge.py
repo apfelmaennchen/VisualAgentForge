@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, Float, Integer, Index, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Float, Index, Integer, String, Text
 
 from visual_agent_forge.backend.models import Base
 
@@ -88,5 +88,29 @@ class KnowledgeIndex(Base):
     dim = Column(Integer, nullable=False)
     vector_format = Column(String, nullable=False)
     created_at = Column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
+    )
+
+
+class KnowledgeMetadata(Base):
+    """What a knowledge file is, as a person checked it: title, authors,
+    year, where it appeared (Knowledge › Files, the pencil). Bibliography
+    takes these instead of a model's reading of the first chunks, and marks
+    a file it found something odd about ('attention') for that person,
+    without them leaving its review. Moves with the file, gone with it."""
+
+    __tablename__ = "knowledge_metadata"
+
+    file_path = Column(String, primary_key=True)  # relative to the knowledge folder
+    # Set once a person saved the fields: Bibliography reads them as they are
+    edited = Column(Boolean, nullable=False, default=False)
+    title = Column(Text, nullable=True)
+    authors = Column(Text, nullable=True)  # JSON list of names
+    year = Column(String, nullable=True)
+    published_in = Column(Text, nullable=True)
+    kind = Column(String, nullable=True)
+    doi = Column(String, nullable=True)
+    attention = Column(Text, nullable=True)  # why a flow wants a look; None: nothing
+    updated_at = Column(
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
     )

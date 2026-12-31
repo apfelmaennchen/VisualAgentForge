@@ -30,7 +30,7 @@ from visual_agent_forge.backend.services.knowledge.ingestor import (
     points_outside,
 )
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.backend.services.knowledge import placeholders, sources
+from visual_agent_forge.backend.services.knowledge import file_metadata, placeholders, sources
 from visual_agent_forge.backend.services.knowledge.knowledge_service import get_chunks_for_file, normalize_sub_path
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.knowledge import (
@@ -134,6 +134,7 @@ def all_file_statuses(project: ProjectContext) -> list[KnowledgeFileInfo]:
     try:
         records = {r.file_path: r for r in db.query(KnowledgeFile).all()}
         urls = sources.of(db)
+        checked = file_metadata.of(db)
         chunk_counts = dict(
             db.query(ChunkModel.file_path, func.count(ChunkModel.id)).group_by(ChunkModel.file_path).all()
         )
@@ -176,6 +177,7 @@ def all_file_statuses(project: ProjectContext) -> list[KnowledgeFileInfo]:
                 chunks=chunks,
                 error=record.error if record else None,
                 source=urls.get(rel),
+                metadata=checked.get(rel),
             )
     for rel in set(records) | set(chunk_counts):
         if rel in infos:
@@ -410,7 +412,7 @@ def move_file(project: ProjectContext, path: str, folder: str) -> str:
     try:
         conn = db.connection()
         moved = {"old": relative, "new": new}
-        for table in ("chunks", "chunks_tri", "knowledge_files", "knowledge_sources"):
+        for table in ("chunks", "chunks_tri", "knowledge_files", "knowledge_sources", "knowledge_metadata"):
             conn.execute(text(f"UPDATE {table} SET file_path = :new WHERE file_path = :old"), moved)
         # The vector table exists once the first file was embedded. By
         # chunk_id: sqlite-vec 0.1.9 refuses an UPDATE that selects rows by

@@ -50,11 +50,15 @@ def _details(db: Session) -> tuple[dict[str, Any], dict[str, str | None], dict[s
         "about each: the URL it was taken from and when, its language, its number of chunks, its first "
         "heading (often the title) and its status (indexed, not yet indexed, failed …). For an overview "
         "of the sources, a reference list or to pick files to read; to find passages use knowledge_search. "
-        "Also the sources that could not be loaded, waiting for a file the person uploads."
+        "Also the sources that could not be loaded, waiting for a file the person uploads, and the "
+        "bibliographic data a person checked (title, authors, year …), which is more reliable than a reading."
     ),
-    data_note="{folder, files: [{path, status, source, retrieved_at, language, chunks, first_heading}], "
+    data_note="{folder, files: [{path, status, source, retrieved_at, language, chunks, first_heading, "
+              "checked: {title, authors, year, published_in, doi, kind}, attention}], "
               "not_loaded: [{url, folder, title, error}]}: path relative to knowledge/; source and "
               "retrieved_at null for a file taken from no URL; first_heading null when the text has none; "
+              "checked: the data a person saved in Knowledge › Files (its fields null or [] when left "
+              "empty), null when nobody did; attention: why a flow marked the file for a look, else null; "
               "not_loaded: placeholders of sources that could not be loaded (no file yet), title null when "
               "none was given; both for the folder and its sub-folders",
     read_only=True,
@@ -79,6 +83,9 @@ def knowledge_list_files(
             "language": languages.get(f.path),
             "chunks": f.chunks,
             "first_heading": headings.get(f.path),
+            "checked": (f.metadata.model_dump(include={"title", "authors", "year", "published_in", "doi", "kind"})
+                        if f.metadata and f.metadata.edited else None),
+            "attention": f.metadata.attention if f.metadata else None,
         }
         for f in infos
     ]
@@ -95,6 +102,12 @@ def knowledge_list_files(
         line = f"- {f['path']} ({', '.join(facts)})"
         if f["first_heading"]:
             line += f": {f['first_heading']}"
+        if f["checked"]:
+            c = f["checked"]
+            who = "; ".join(c["authors"]) if c["authors"] else "no authors"
+            line += f"\n  Checked: {c['title'] or '(no title)'} ({who}, {c['year'] or 'n.d.'})"
+        if f["attention"]:
+            line += f"\n  Needs attention: {f['attention']}"
         if f["source"]:
             line += f"\n  Source: {f['source']}" + (f", retrieved {f['retrieved_at']}" if f["retrieved_at"] else "")
         lines.append(line)

@@ -27,6 +27,42 @@ SUPPORTED_SUFFIXES = (
 FileStatus = Literal["indexed", "queued", "changed", "not_indexed", "failed", "unsupported", "outside", "missing"]
 
 
+# What a document is, as Bibliography's model and the metadata dialog name it
+DOCUMENT_KINDS = ("paper", "book", "chapter", "report", "article", "web page", "other")
+
+
+class FileMetadata(BaseModel):
+    """A knowledge file's bibliographic data as a person checked it, and a
+    flow's note asking for a look."""
+
+    title: str | None = None
+    authors: list[str] = Field(default_factory=list)
+    year: str | None = None
+    published_in: str | None = Field(default=None, description="Journal, book, conference, publisher or website")
+    doi: str | None = Field(default=None, description="10.…, without https://doi.org/")
+    kind: str | None = Field(default=None, description="One of " + ", ".join(DOCUMENT_KINDS))
+    edited: bool = Field(default=False, description="Saved by a person: Bibliography takes it as it is")
+    attention: str | None = Field(default=None, description="Why a flow asks for a look (Bibliography's check)")
+
+
+class SaveMetadataRequest(BaseModel):
+    """The fields of the metadata dialog; empty ones are saved empty. Saving
+    ends the file's 'needs attention'."""
+
+    path: str = Field(..., description="Relative to knowledge/, e.g. 'ontology/primer.pdf'")
+    title: str | None = None
+    authors: list[str] = Field(default_factory=list)
+    year: str | None = None
+    published_in: str | None = None
+    doi: str | None = None
+    kind: str | None = None
+    url: str | None = Field(default=None, description="Where the file came from; empty: none")
+
+
+class FilePathRequest(BaseModel):
+    path: str = Field(..., description="Relative to knowledge/, e.g. 'ontology/primer.pdf'")
+
+
 class KnowledgeFileInfo(BaseModel):
     path: str = Field(..., description="Relative to the knowledge folder, e.g. 'contracts/a.pdf'")
     status: FileStatus
@@ -36,6 +72,7 @@ class KnowledgeFileInfo(BaseModel):
     chunks: int = 0
     error: str | None = None
     source: str | None = Field(default=None, description="The URL the file was taken from, if it came from one")
+    metadata: FileMetadata | None = Field(default=None, description="Checked data or a flow's note, if any")
 
 
 class KnowledgeCounts(BaseModel):

@@ -211,3 +211,54 @@ def test_bibtex_is_written_and_typst_cites_from_it(project, tmp_path):  # noqa: 
     (tmp_path / "main.typ").write_text('@euzenat2012ontology\n#bibliography("refs.bib")\n', encoding="utf-8")
     pdf = typst.compile(str(tmp_path / "main.typ"), root=str(tmp_path))
     assert pdf.startswith(b"%PDF")
+
+
+def test_kept_files_are_marked_and_checked_data_is_taken_as_it_is(project):  # noqa: F811
+    """The review marks what is kept 'needs attention' in Knowledge › Files;
+    the data a person saves there is taken without reading the document."""
+    from visual_agent_forge.backend.services.knowledge import file_metadata, knowledge_status
+    from visual_agent_forge.schemas.knowledge import SaveMetadataRequest
+
+    _knowledge(project)
+    flow = load(project, "bibliography")
+
+    def run_once(name):
+        executor, agent = FlowExecutorService(), EntryAgent()
+        executor.register_custom_handler(StepType.AGENT, agent)
+        run = FlowRunState(execution_id=name, flow_id=flow.id, session_id=name,
+                           inputs=start_inputs(flow, {"folder": "papers"}))
+        asyncio.run(executor.execute(run, flow, project))
+        if run.status is FlowRunStatus.AWAITING_INPUT:
+            answer_review(executor, run, flow, project, "checked.then.ask", {"delete": []})
+        assert run.status is FlowRunStatus.COMPLETED, run.error
+        return run, agent
+
+    run, _ = run_once("r1")
+    marks = {f.path: f.metadata.attention for f in knowledge_status.all_file_statuses(project) if f.metadata}
+    assert marks == {"papers/broken.pdf": "not read: the model answered no JSON",
+                     "papers/draft.md": "not read: not_indexed", "papers/notes.md": "no title found in the text"}
+
+    # The person reads notes.md's chunks and saves its data: the mark ends
+    saved = file_metadata.save(project, SaveMetadataRequest(
+        path="papers/notes.md", title="Reading notes on ontology matching", authors=["Ann Lee", " "],
+        year="2024", kind="other", url="https://notes.example/matching"))
+    assert saved.edited and saved.attention is None and saved.authors == ["Ann Lee"]
+    assert sources.known(project, "https://notes.example/matching") == "papers/notes.md"
+
+    run, agent = run_once("r2")
+    assert "papers/notes.md" not in [c["file"] for c in agent.calls]  # not read again
+    assert ("- Ann Lee (2024). *Reading notes on ontology matching*. https://notes.example/matching, retrieved "
+            in run.results["report"])
+    assert "no title found" not in run.results["report"]
+    marks = {f.path: f.metadata.attention for f in knowledge_status.all_file_statuses(project) if f.metadata}
+    assert marks["papers/notes.md"] is None and marks["papers/broken.pdf"]
+
+    # Moved, the data goes along; deleted, it goes
+    knowledge_status.move_file(project, "papers/notes.md", "")
+    db = get_session_by_path(project.db_path)
+    assert set(file_metadata.of(db)) == {"papers/broken.pdf", "papers/draft.md", "notes.md"}
+    db.close()
+    knowledge_status.delete_file(project, "notes.md")
+    db = get_session_by_path(project.db_path)
+    assert "notes.md" not in file_metadata.of(db)
+    db.close()

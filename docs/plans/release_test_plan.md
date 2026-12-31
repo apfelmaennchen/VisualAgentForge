@@ -215,7 +215,9 @@ makes sense, and the steps can be opened and read.
       from a URL; check two entries against the PDFs. With a copy of one
       PDF under another name (`a_` before it) → a review first: the copy
       ticked as duplicate; submit → it is gone from *Knowledge › Files*,
-      the list names it under *Removed*.
+      the list names it under *Removed*; the kept files with a reason show
+      "needs attention" in *Knowledge › Files*. Fix one with the pencil
+      (title from its chunks), run again → its entry has your title, no ⚠.
 - [ ] **Weekend trip planner**: places far apart and one that does not
       exist → the unknown place is reported, not invented.
 - [ ] **Triage a message** and **Compare decision and agent**: three

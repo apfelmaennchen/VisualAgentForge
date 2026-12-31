@@ -44,6 +44,13 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-31
 
+- **Metadata of knowledge files**: the pencil of a file row in
+  *Knowledge › Files* opens title, authors, year, kind, where it appeared,
+  DOI and URL, beside the file's chunks. *Bibliography* takes saved data as
+  it is (no model reads the file again) and marks the files it kept with a
+  reason **needs attention** there (new tool `knowledge_mark`), instead of
+  you fixing them inside its review ([knowledge](concepts/knowledge.md)).
+  The chunk cards of the Knowledge view moved into a module of their own.
 - The upload dialog of *Knowledge › Files* has an optional *Source URL*
   for a file you downloaded by hand: kept as its source like a download's
   ([knowledge](concepts/knowledge.md)). The URL goes with the next file;

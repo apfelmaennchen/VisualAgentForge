@@ -4057,6 +4057,22 @@ facts belong to the session, shared ones to the project.
       it; the same file name again: replaced, URL kept.
 - [ ] A placeholder's *Upload file* still ends the placeholder.
 
+## 2026-12-31 (i): Metadata and "needs attention"
+
+- [ ] *Bibliography* on a real folder, nothing ticked: the kept files show
+      "⚠ needs attention: …" in *Knowledge › Files*, "N need attention"
+      above the list filters them.
+- [ ] The pencil of one (SJET): the chunks open on the right, the dialog
+      on the left; copy the title from a chunk, add authors, year; save:
+      "✎ title · …", the mark gone.
+- [ ] *Fine as it is* on a "does not fit the file name" file: mark gone,
+      nothing else changed.
+- [ ] *Bibliography* again: the saved file's entry has your data, it is
+      not read (one model call less in the run), no new mark for it.
+- [ ] Move the file, delete another: the data moves along / is gone.
+- [ ] Trico: "which files in knowledge/ontology need attention?" →
+      `knowledge_list_files` names them with the reasons.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

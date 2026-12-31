@@ -92,3 +92,31 @@ def test_delete_removes_files_with_their_urls_and_names_the_rest(workbench):  # 
     assert run_tool(knowledge_delete, project, json_output=True, paths=[]).data == {"deleted": [], "failed": []}
     refused = run_tool(knowledge_delete, project, approve=lambda *a, **k: _deny(), paths=["ontology/b.md"])
     assert refused.is_error and (project.knowledge_dir / "ontology" / "b.md").is_file()
+
+
+# --- knowledge_mark: a flow's note for Knowledge › Files ---
+
+
+def test_mark_notes_files_unmarks_the_checked_and_stays_inside(workbench):  # noqa: F811
+    from visual_agent_forge.backend.core.database import get_session_by_path
+    from visual_agent_forge.backend.forge.tools.library.knowledge_mark import knowledge_mark
+    from visual_agent_forge.backend.services.knowledge import file_metadata
+
+    project = workbench.project
+    _files(project, "a.md", "b.md")
+    (project.knowledge_dir.parent / "secret.md").write_text("x", encoding="utf-8")
+
+    def marks():
+        db = get_session_by_path(project.db_path)
+        try:
+            return {p: m.attention for p, m in file_metadata.of(db).items()}
+        finally:
+            db.close()
+    data = run_tool(knowledge_mark, project, json_output=True,
+                    notes={"knowledge/a.md": "no title found in the text", "b.md": "",
+                           "../secret.md": "x", "/etc/hosts": "x"}).data
+    assert data == {"marked": ["a.md", "b.md"], "not_found": ["../secret.md", "etc/hosts"]}
+    assert marks() == {"a.md": "no title found in the text", "b.md": "check this file"}
+    # Read again and found fine: the mark ends, the other stays
+    assert run_tool(knowledge_mark, project, json_output=True, notes={}, checked=["b.md"]).data["marked"] == []
+    assert marks() == {"a.md": "no title found in the text", "b.md": None}

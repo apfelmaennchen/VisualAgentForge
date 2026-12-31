@@ -71,7 +71,8 @@ knowledge/
   name it, a placeholder for it ends. A URL that has another file already
   is refused (the same file name again replaces it, a newer version). The
   field is empty again after each file. In the chat: give Trico the file
-  with its URL.
+  with its URL. Later, the pencil of the file row changes the URL (and
+  the file's title, authors, year; see *Bibliography* below).
 - **Sources that could not be loaded** (a publisher's PDF that only a
   browser gets, a 403, a page without text): *Collect sources* leaves a
   placeholder for each in its folder (`knowledge_add` with
@@ -369,8 +370,20 @@ in *Knowledge* (no agent deletes files).
   ticked (of each group the file with a URL, then more chunks, stays), the
   rest is yours to decide. The ticked files are deleted with their index
   entries and URLs (tool `knowledge_delete`, which no agent has); the list
-  marks the kept ones with ⚠ and names the deleted under *Removed*. A PDF
-  and the web page of one paper under different titles are not found.
+  marks the kept ones with ⚠ and names the deleted under *Removed*. The
+  kept ones are also marked **needs attention** in *Knowledge › Files*
+  (tool `knowledge_mark`): there the file's chunks are on the right, the
+  pencil opens its metadata. A PDF and the web page of one paper under
+  different titles are not found.
+  **Metadata a person checked** is taken as it is: the pencil (✎) of a
+  file row in *Knowledge › Files* opens title, authors, year, kind,
+  where it appeared, DOI and URL beside the file's chunks (the title is
+  usually in the first ones). Saved, the row shows "✎ title · authors ·
+  year", the mark ends, and the next *Bibliography* takes these fields
+  without a model reading the file and checks it only for duplicates.
+  *Fine as it is* ends a mark without saving anything; "N need attention"
+  above the list shows only the marked files. `knowledge_list_files`
+  gives the saved data to agents as `checked`, the mark as `attention`.
   With *Also as BibTeX* it also saves the entries as
   `bibliography-<folder>.bib` in the run's work folder (written by code:
   `@article`, `@book`, `@online` with URL and day, ...; keys like
