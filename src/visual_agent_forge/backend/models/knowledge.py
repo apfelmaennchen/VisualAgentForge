@@ -58,6 +58,24 @@ class KnowledgeSource(Base):
     )
 
 
+class KnowledgePlaceholder(Base):
+    """A source that could not be loaded (a paywall, a 403, a page without
+    text), kept where its file belongs until the person uploads it: the URL
+    stays with the file then. Made by knowledge_add with
+    placeholder_if_failed (Collect sources), ended by the file's upload or
+    any later load of the URL."""
+
+    __tablename__ = "knowledge_placeholders"
+
+    url = Column(Text, primary_key=True)
+    folder = Column(String, nullable=False, default="")  # relative to the knowledge folder
+    title = Column(Text, nullable=True)
+    error = Column(Text, nullable=True)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
+    )
+
+
 class KnowledgeIndex(Base):
     """The one record of how the index's vectors were made (see
     services/knowledge/vector_index.py): vectors of another model, size or

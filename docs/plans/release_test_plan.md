@@ -201,8 +201,9 @@ makes sense, and the steps can be opened and read.
       with one row to tick per page (title, kind, reason; the useful ones
       ticked); keep two, they are in
       `knowledge/<folder>/` and found by a search a minute later. A kept URL
-      that no longer loads stays in the result with its error, the others
-      are added. Run it again with *Also scholarly papers*: papers from
+      that does not load is named in the result and waits as a placeholder
+      in *Knowledge › Files*; *Upload file* there with the file downloaded
+      by hand keeps its URL. Run it again with *Also scholarly papers*: papers from
       OpenAlex among the rows (their PDF links), the two kept before named as
       left out.
 - [ ] **Synthesize documents**: a folder with 3–4 indexed papers and a

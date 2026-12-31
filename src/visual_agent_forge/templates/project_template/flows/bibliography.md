@@ -72,6 +72,7 @@ steps:
       files: "{{ steps.list.files }}"
       docs: "{{ steps.docs }}"
       entries: "{{ steps.entries }}"
+      not_loaded: "{{ steps.list.not_loaded }}"
 ---
 
 ### Bibliography
@@ -126,7 +127,7 @@ def _line(doc, entry):
     return " ".join(parts) + f" `{doc['path']}`"
 
 
-def bibliography(folder, files, docs, entries):
+def bibliography(folder, files, docs, entries, not_loaded=None):
     where = f"knowledge/{folder.replace('knowledge/', '', 1).strip('/')}" if folder else "knowledge/"
     lines, failed = [], []
     for doc, entry in zip(docs, entries):
@@ -139,8 +140,11 @@ def bibliography(folder, files, docs, entries):
     out = [f"# Sources in {where}", ""]
     out += [f"- {line}" for _, line in sorted(lines)] or ["No readable documents."]
     unread = [f for f in files or [] if f not in docs]
-    if unread:
-        out += ["", "## Not read", ""] + [f"- `{f['path']}` ({f['status']})" for f in unread]
+    # Sources a flow could not load wait for their file (Knowledge › Files)
+    waiting = [f"- {p['title'] + ': ' if p.get('title') else ''}{p['url']} (not loaded, waiting for its file)"
+               for p in not_loaded or []]
+    if unread or waiting:
+        out += ["", "## Not read", ""] + [f"- `{f['path']}` ({f['status']})" for f in unread] + waiting
     if failed:
         out += ["", "## Failed", ""] + failed
     return "\n".join(out)

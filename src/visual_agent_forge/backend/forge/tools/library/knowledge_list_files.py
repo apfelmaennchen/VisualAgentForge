@@ -22,6 +22,7 @@ from visual_agent_forge.backend.forge.tools.library.knowledge_search import with
 from visual_agent_forge.backend.forge.tools.tool_decorator import ollama_tool
 from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile, KnowledgeSource
 from visual_agent_forge.backend.schemas.project import ProjectContext
+from visual_agent_forge.backend.services.knowledge import placeholders
 from visual_agent_forge.backend.services.knowledge.knowledge_status import all_file_statuses, resolve_folder
 from visual_agent_forge.schemas.tools import ToolCategory
 
@@ -48,11 +49,14 @@ def _details(db: Session) -> tuple[dict[str, Any], dict[str, str | None], dict[s
         "Lists the files of the project's knowledge base, or of one folder in it, with what is known "
         "about each: the URL it was taken from and when, its language, its number of chunks, its first "
         "heading (often the title) and its status (indexed, not yet indexed, failed …). For an overview "
-        "of the sources, a reference list or to pick files to read; to find passages use knowledge_search."
+        "of the sources, a reference list or to pick files to read; to find passages use knowledge_search. "
+        "Also the sources that could not be loaded, waiting for a file the person uploads."
     ),
-    data_note="{folder, files: [{path, status, source, retrieved_at, language, chunks, first_heading}]}: "
-              "path relative to knowledge/; source and retrieved_at null for a file taken from no URL; "
-              "first_heading null when the text has none; all files of the folder and its sub-folders",
+    data_note="{folder, files: [{path, status, source, retrieved_at, language, chunks, first_heading}], "
+              "not_loaded: [{url, folder, title, error}]}: path relative to knowledge/; source and "
+              "retrieved_at null for a file taken from no URL; first_heading null when the text has none; "
+              "not_loaded: placeholders of sources that could not be loaded (no file yet), title null when "
+              "none was given; both for the folder and its sub-folders",
     read_only=True,
     # Headings are the documents' own words
     external_content=True,
@@ -78,9 +82,11 @@ def knowledge_list_files(
         }
         for f in infos
     ]
+    not_loaded = [{"url": p.url, "folder": p.folder, "title": p.title, "error": p.error}
+                  for p in placeholders.listed(_project, relative)]
     if _json_output:
-        return {"folder": relative, "files": files}
-    if not files:
+        return {"folder": relative, "files": files, "not_loaded": not_loaded}
+    if not files and not not_loaded:
         where = f"the folder '{relative}'" if relative else "the knowledge base"
         return f"No files in {where}."
     lines = [f"{len(files)} files in {f'knowledge/{relative}' if relative else 'knowledge/'}:"]
@@ -92,4 +98,10 @@ def knowledge_list_files(
         if f["source"]:
             line += f"\n  Source: {f['source']}" + (f", retrieved {f['retrieved_at']}" if f["retrieved_at"] else "")
         lines.append(line)
+    if not_loaded:
+        lines.append(f"\n{len(not_loaded)} sources not loaded, waiting for a file uploaded by hand in "
+                     "Knowledge › Files:")
+        for p in not_loaded:
+            name = f"{p['title']}: " if p["title"] else ""
+            lines.append(f"- {name}{p['url']} (in knowledge/{p['folder']}; {p['error'] or 'no error kept'})")
     return "\n".join(lines)

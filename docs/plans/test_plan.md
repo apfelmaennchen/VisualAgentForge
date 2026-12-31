@@ -3973,6 +3973,24 @@ facts belong to the session, shared ones to the project.
 - [ ] Flow editor: a review field of type `checklist` shows *Items* and
       *Default*; the check reports a wrong step in *Items*.
 
+## 2026-12-31 (b): Placeholders for sources not loaded
+
+- [ ] *Collect sources* on a topic with publisher PDFs (or keep a URL you
+      know answers 403): the result says "N could not be loaded" with
+      URL and error; *Knowledge › Files* shows each in the folder, orange
+      "not loaded", the folder selector "· N not loaded".
+- [ ] Open one URL, download the PDF in the browser, *Upload file*: the
+      file is in the folder, indexed, its row shows the URL; the
+      placeholder is gone.
+- [ ] Trash icon on another: gone; *Bibliography* on the folder names the
+      remaining one under "Not read".
+- [ ] Chat: give Trico a downloaded PDF and its URL ("this is the paper
+      the flow could not load"): `knowledge_add` with `url`, the
+      placeholder ends.
+- [ ] *Collect sources* again on the same topic: the waiting URL is left
+      out and named in the review.
+- [ ] Delete the folder: its placeholders go with it.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

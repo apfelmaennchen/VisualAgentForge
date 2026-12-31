@@ -21,7 +21,7 @@ from urllib.parse import urldefrag
 from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.core.database import get_session_by_path
-from visual_agent_forge.backend.models.knowledge import KnowledgeSource
+from visual_agent_forge.backend.models.knowledge import KnowledgePlaceholder, KnowledgeSource
 from visual_agent_forge.backend.schemas.project import ProjectContext
 
 
@@ -32,6 +32,12 @@ def remember(project: ProjectContext, path: str, url: str) -> None:
         record = db.get(KnowledgeSource, path) or KnowledgeSource(file_path=path)
         record.url, record.retrieved_at = url, datetime.now(timezone.utc)
         db.add(record)
+        # The URL has its file now: a placeholder waiting for it ends
+        # (loaded on a later try, or its file uploaded by hand)
+        wanted = same_url(url)
+        for waiting in db.query(KnowledgePlaceholder).all():
+            if same_url(waiting.url) == wanted:
+                db.delete(waiting)
         db.commit()
     finally:
         db.close()

@@ -11,7 +11,7 @@ from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
 from visual_agent_forge.backend.services.flows.flow_executor_service import FlowExecutorService
 from visual_agent_forge.backend.services.flows.step_handlers import BaseStepHandler
-from visual_agent_forge.backend.services.knowledge import sources
+from visual_agent_forge.backend.services.knowledge import placeholders, sources
 from visual_agent_forge.schemas.flow_runs import FlowRunState, FlowRunStatus
 from visual_agent_forge.schemas.flows import StepType
 
@@ -54,6 +54,9 @@ def _knowledge(project):  # noqa: F811
     db.commit()
     db.close()
     sources.remember(project, "papers/ontology.pdf", "https://arxiv.org/pdf/1201.4089v3.pdf")
+    # Sources a flow could not load, one in the folder and one elsewhere
+    placeholders.note(project, "https://pub.example/walled.pdf", "papers", "A paywalled paper", "403")
+    placeholders.note(project, "https://pub.example/other.pdf", "elsewhere", None, "403")
 
 
 def test_bibliography_lists_each_document_with_its_source(project):  # noqa: F811
@@ -84,4 +87,6 @@ def test_bibliography_lists_each_document_with_its_source(project):  # noqa: F81
     # Nothing found: the first heading, marked, no made-up year
     assert "- (n.d.). *Reading notes (no title found in the text)*. `papers/notes.md`" in lines
     assert "## Not read" in report and "- `papers/draft.md` (not_indexed)" in lines
+    assert "- A paywalled paper: https://pub.example/walled.pdf (not loaded, waiting for its file)" in lines
+    assert "other.pdf" not in report
     assert "## Failed" in report and "`papers/broken.pdf`" in report and "other.md" not in report

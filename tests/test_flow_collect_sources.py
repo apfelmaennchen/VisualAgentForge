@@ -68,4 +68,31 @@ def test_the_folder_is_chosen_in_the_review(project):  # noqa: F811
     form = {f["name"]: f for f in run.steps["review"].request["form"]}
     assert form["folder"]["default"] == "calling"
     answer_review(executor, run, flow, project, "review", {"keep": ["https://a.org/long"], "folder": "careers"})
-    assert tools.added == [{"source": "https://a.org/long", "folder": "careers"}]
+    assert [(a["source"], a["folder"]) for a in tools.added] == [("https://a.org/long", "careers")]
+
+
+def test_a_url_waiting_for_its_file_is_left_out_and_named(project):  # noqa: F811
+    run = _run(project, SourceTools(waiting=["https://c.org/off"]))
+    assert "https://c.org/off" not in [c["url"] for c in run.results["candidates"]["candidates"]]
+    assert ("Left out, waiting for a file you upload (Knowledge › Files): https://c.org/off"
+            in run.steps["review"].request["message"])
+
+
+def test_a_source_not_loaded_is_named_as_waiting_in_the_result(project):  # noqa: F811
+    """A kept source that fails to load leaves a placeholder (the tool's
+    job); the result says so instead of red boxes inside the run."""
+    from test_template_flows import answer_review
+
+    tools = SourceTools(fail=["https://c.org/off"])
+    run = _run(project, tools)
+    flow = load(project, "collect_sources")
+    executor = FlowExecutorService()
+    executor.register_custom_handler(StepType.TOOL, tools)
+    executor.register_custom_handler(StepType.AGENT, Rater())
+    answer_review(executor, run, flow, project, "review",
+                  {"keep": ["https://a.org/long", "https://c.org/off"], "folder": "sources"})
+    assert all(a["placeholder_if_failed"] is True for a in tools.added)
+    summary = run.results["summary"]
+    assert summary.startswith("Added 1 of 2 sources to knowledge/sources.")
+    assert "1 could not be loaded. Each waits as a placeholder in Knowledge › Files" in summary
+    assert summary.endswith("- https://c.org/off: 403 Forbidden")

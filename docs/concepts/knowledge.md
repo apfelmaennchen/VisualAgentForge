@@ -38,6 +38,20 @@ knowledge/
   (add them again from their URL to get it). `knowledge_list_files` lists
   the files of a folder with their URL and the day each was taken, for a
   list of sources.
+- **Sources that could not be loaded** (a publisher's PDF that only a
+  browser gets, a 403, a page without text): *Collect sources* leaves a
+  placeholder for each in its folder (`knowledge_add` with
+  `placeholder_if_failed`). *Knowledge › Files* lists them above the
+  files, orange "not loaded", with title, URL and error, and counts them
+  in the folder selector ("2 not loaded"). Open the URL, download the file
+  in your browser, and drop it into *Upload file*: it goes into that
+  folder, is indexed and keeps the URL as its source, and the placeholder
+  ends. The trash icon removes a placeholder you do not want. In the
+  chat, give Trico the file with its URL (`knowledge_add` with `url`); a
+  later load of the URL ends the placeholder too. `knowledge_list_files`
+  lists them under `not_loaded`, *Bibliography* under "Not read", and a
+  later *Collect sources* leaves their URLs out and names them in the
+  review.
 - A file added while an index update runs (a flow adding its sources one
   by one) is indexed right after that run: a run reads the folder's file
   list when it starts, so its folder gets one more run of its own. You do

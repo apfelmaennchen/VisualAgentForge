@@ -29,10 +29,11 @@ from visual_agent_forge.backend.services.knowledge.ingestor import (
     points_outside,
 )
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.backend.services.knowledge import sources
+from visual_agent_forge.backend.services.knowledge import placeholders, sources
 from visual_agent_forge.backend.services.knowledge.knowledge_service import get_chunks_for_file, normalize_sub_path
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.knowledge import (
+    KnowledgePlaceholderInfo,
     SUPPORTED_SUFFIXES,
     ChunkView,
     FileChunks,
@@ -103,13 +104,16 @@ def count_files(files: list[KnowledgeFileInfo]) -> KnowledgeCounts:
     return counts
 
 
-def folder_infos(folders: list[str], files: list[KnowledgeFileInfo]) -> list[FolderInfo]:
+def folder_infos(folders: list[str], files: list[KnowledgeFileInfo],
+                 waiting: list[KnowledgePlaceholderInfo] | None = None) -> list[FolderInfo]:
     infos = []
     for folder in ["", *folders]:
         prefix = f"{folder}/" if folder else ""
         inside = [f for f in files if f.path.startswith(prefix)]
         infos.append(FolderInfo(path=folder, files=len(inside),
-                                pending=sum(1 for f in inside if f.status in PENDING)))
+                                pending=sum(1 for f in inside if f.status in PENDING),
+                                not_loaded=sum(1 for p in waiting or []
+                                               if not folder or f"{p.folder}/".startswith(prefix))))
     return infos
 
 
@@ -194,11 +198,13 @@ def knowledge_status(project: ProjectContext, folder: str = "") -> KnowledgeStat
     everything = all_file_statuses(project)
     files = [f for f in everything if f.path.startswith(prefix)]
     folders = list_folders(project)
+    waiting = placeholders.listed(project)
     return KnowledgeStatus(
         folder=relative,
         folders=folders,
-        folder_infos=folder_infos(folders, everything),
+        folder_infos=folder_infos(folders, everything, waiting),
         files=files,
+        placeholders=[p for p in waiting if not relative or f"{p.folder}/".startswith(prefix)],
         counts=count_files(files),
         ingestion=ingestion_tracker.get(project.id),
         embeddings_model=settings.DEFAULT_EMBEDDINGS_MODEL,
@@ -350,6 +356,7 @@ def delete_folder(project: ProjectContext, path: str) -> int:
         forgotten = [p for p in known if p.startswith(prefix)]
         for rel in forgotten:
             forget_file(db, rel)
+        placeholders.remove_in_folder(db, relative)
         db.commit()
     finally:
         db.close()

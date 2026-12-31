@@ -23,6 +23,7 @@ from nicegui import ui
 
 from visual_agent_forge.frontend.components.dashboard import ago, plural, size
 from visual_agent_forge.frontend.components.definition_files import add_button, delete_button
+from visual_agent_forge.frontend.components.knowledge_placeholders_ui import placeholder_row
 from visual_agent_forge.schemas.knowledge import (
     SUPPORTED_SUFFIXES,
     WEB_FOLDER,
@@ -69,7 +70,8 @@ def approx_tokens(text: str) -> int:
 
 def folder_label(info: FolderInfo) -> str:
     label = f"{breadcrumb(info.path)} · {plural(info.files, 'file')}"
-    return label + (f" · {info.pending} to index" if info.pending else "")
+    label += f" · {info.pending} to index" if info.pending else ""
+    return label + (f" · {info.not_loaded} not loaded" if info.not_loaded else "")
 
 
 def folder_options(infos: list[FolderInfo]) -> dict[str, str]:
@@ -567,6 +569,12 @@ class KnowledgeUI:
             ui.label(f"{plural(counts.files, 'file')} · {plural(counts.chunks, 'chunk')}").classes(
                 "text-xs text-slate-600 mr-2"
             )
+            waiting = len(self.status.placeholders)
+            if waiting:
+                active = self.status_filter == "not_loaded"
+                ui.button(f"{waiting} not loaded", on_click=lambda: self._toggle_filter("not_loaded")).props(
+                    "dense no-caps size=sm unelevated rounded color=orange-8" + ("" if active else " outline")
+                ).tooltip("Sources a flow could not load: upload each one's file" if not active else "Show all files")
             for key, (label, color) in STATUS_STYLE.items():
                 value = getattr(counts, key)
                 if not value:
@@ -580,13 +588,22 @@ class KnowledgeUI:
         files = [f for f in self.status.files if not self.status_filter or f.status == self.status_filter]
         self.list_box.clear()
         with self.list_box:
-            if not self.status.files:
+            # Sources not loaded first: each waits for a file to upload
+            if self.status_filter in (None, "not_loaded"):
+                for waiting in self.status.placeholders:
+                    placeholder_row(self.api_client, waiting, self.folder, self._after_placeholder)
+            if not self.status.files and not self.status.placeholders:
                 ui.label(
                     "No files here yet. Add documents (PDF, Word, PowerPoint, Excel, text, …) with the upload button, "
                     "or copy them into this folder and update the index (🔍)."
                 ).classes("text-xs text-slate-500 p-2")
             for info in files:
                 self._file_row(info)
+
+    async def _after_placeholder(self, uploaded: bool) -> None:
+        await self.refresh(force=True)
+        if uploaded:
+            await self.start_indexing(False)
 
     def _toggle_filter(self, key: str) -> None:
         self.status_filter = None if self.status_filter == key else key

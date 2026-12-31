@@ -44,6 +44,14 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-31
 
+- A source *Collect sources* could not load (paywall, 403, no text) waits
+  as a placeholder in its folder: *Knowledge › Files* lists it with URL
+  and error, *Upload file* takes the file you downloaded by hand and keeps
+  the URL as its source. The flow's result names them instead of red
+  boxes inside the run. `knowledge_add` has `placeholder_if_failed`,
+  `title` and `url` (a work file's source); `knowledge_list_files` lists
+  them under `not_loaded`, *Bibliography* under "Not read"
+  ([knowledge](concepts/knowledge.md)).
 - Reviews can have a `checklist` field: one row per item with a tick box
   and its label (a title as a link, a reason), *All*, *None* and a count.
   *Collect sources* reviews its candidates this way: the sources rated

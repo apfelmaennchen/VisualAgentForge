@@ -400,9 +400,9 @@ Lists the folders of the project's knowledge base. Use it before searching to pa
 
 ### `knowledge_list_files`
 
-Lists the files of the project's knowledge base, or of one folder in it, with what is known about each: the URL it was taken from and when, its language, its number of chunks, its first heading (often the title) and its status (indexed, not yet indexed, failed …). For an overview of the sources, a reference list or to pick files to read; to find passages use knowledge_search.
+Lists the files of the project's knowledge base, or of one folder in it, with what is known about each: the URL it was taken from and when, its language, its number of chunks, its first heading (often the title) and its status (indexed, not yet indexed, failed …). For an overview of the sources, a reference list or to pick files to read; to find passages use knowledge_search. Also the sources that could not be loaded, waiting for a file the person uploads.
 
-**Data in flows:** {folder, files: [{path, status, source, retrieved_at, language, chunks, first_heading}]}: path relative to knowledge/; source and retrieved_at null for a file taken from no URL; first_heading null when the text has none; all files of the folder and its sub-folders · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
+**Data in flows:** {folder, files: [{path, status, source, retrieved_at, language, chunks, first_heading}], not_loaded: [{url, folder, title, error}]}: path relative to knowledge/; source and retrieved_at null for a file taken from no URL; first_heading null when the text has none; not_loaded: placeholders of sources that could not be loaded (no file yet), title null when none was given; both for the folder and its sub-folders · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -457,7 +457,7 @@ Reads a section or a reading window of a knowledge file: from first_chunk to las
 
 ### `knowledge_add`
 
-Takes a source into the project's knowledge base, so later searches find it: a web page (kept as Markdown with its headings; Wikipedia with tables and infobox), a file behind a URL (PDF, DOCX, EPUB, ...) or a file of the work folder (e.g. one attached in the chat). Indexing runs in the background, search finds it a minute later. A page of the same title or a file of the same name is replaced; a URL taken before is refused (the answer names its file).
+Takes a source into the project's knowledge base, so later searches find it: a web page (kept as Markdown with its headings; Wikipedia with tables and infobox), a file behind a URL (PDF, DOCX, EPUB, ...) or a file of the work folder (e.g. one attached in the chat). Indexing runs in the background, search finds it a minute later. A page of the same title or a file of the same name is replaced; a URL taken before is refused (the answer names its file). A URL that cannot be loaded (paywall, 403, no text) can leave a placeholder in its folder, where the person uploads the file by hand; a work file given with its url fills that placeholder.
 
 **Approval:** always · **Data in flows:** {path (in knowledge/), title (of a web page, else null), replaced, indexing}
 
@@ -465,6 +465,9 @@ Takes a source into the project's knowledge base, so later searches find it: a w
 |---|---|---|---|---|
 | `source` | text | yes |  | An http(s) URL, or the name or path of a file in the work folder |
 | `folder` | text |  |  | Folder in knowledge/, e.g. 'contracts/2026'; default: 'web' for a web page, the top level for a file |
+| `url` | text |  |  | With a work file: the URL it was taken from (e.g. downloaded by hand after a placeholder); kept as its source and ends that placeholder |
+| `placeholder_if_failed` | true/false |  | `False` | With a URL that cannot be loaded: leave a placeholder in the folder (shown in Knowledge › Files with the URL and the error, where the person uploads the file) and still fail |
+| `title` | text |  |  | The title a placeholder shows (with placeholder_if_failed) |
 
 ## Web
 

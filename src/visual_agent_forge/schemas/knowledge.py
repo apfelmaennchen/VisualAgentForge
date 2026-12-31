@@ -68,6 +68,25 @@ class IngestionState(BaseModel):
     finished_at: datetime | None = None
 
 
+class KnowledgePlaceholderInfo(BaseModel):
+    """A source that could not be loaded, waiting in its folder for the file
+    the person downloads by hand (services/knowledge/placeholders.py)."""
+
+    url: str
+    folder: str = Field(default="", description="Relative to the knowledge folder, '' for the top")
+    title: str | None = None
+    error: str | None = Field(default=None, description="Why it could not be loaded, e.g. '403 Forbidden'")
+    created_at: datetime | None = None
+
+
+class FillPlaceholderRequest(BaseModel):
+    """The file uploaded for a placeholder: it gets the placeholder's URL
+    as its source, the placeholder ends."""
+
+    url: str
+    path: str = Field(..., description="Relative to knowledge/, e.g. 'ontology/primer.pdf'")
+
+
 class FolderInfo(BaseModel):
     """A folder of knowledge/ ('' is the folder itself) with the files in it
     and its sub-folders."""
@@ -75,6 +94,7 @@ class FolderInfo(BaseModel):
     path: str
     files: int = 0
     pending: int = Field(default=0, description="Files an index update would change (new, changed, failed, deleted)")
+    not_loaded: int = Field(default=0, description="Placeholders of sources not loaded, waiting for their file")
 
 
 class KnowledgeStatus(BaseModel):
@@ -82,6 +102,9 @@ class KnowledgeStatus(BaseModel):
     folders: list[str] = Field(default_factory=list, description="All sub-folders, e.g. 'contracts/2026'")
     folder_infos: list[FolderInfo] = Field(default_factory=list, description="knowledge/ and every sub-folder")
     files: list[KnowledgeFileInfo] = Field(default_factory=list)
+    placeholders: list[KnowledgePlaceholderInfo] = Field(
+        default_factory=list, description="Sources not loaded in this folder and below, waiting for their file"
+    )
     counts: KnowledgeCounts = Field(default_factory=KnowledgeCounts)
     ingestion: IngestionState | None = None
     embeddings_model: str = ""

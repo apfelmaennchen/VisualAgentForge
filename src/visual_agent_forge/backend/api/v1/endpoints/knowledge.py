@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from visual_agent_forge.backend.core.database import get_db
 from visual_agent_forge.backend.core.project_loader import CurrentProject
-from visual_agent_forge.backend.services.knowledge import knowledge_service, reranker, sources, web_import
+from visual_agent_forge.backend.services.knowledge import knowledge_service, placeholders, reranker, sources, web_import
 from visual_agent_forge.backend.services.knowledge.knowledge_status import (
     IngestionBusy,
     KnowledgePathError,
@@ -33,6 +33,7 @@ from visual_agent_forge.schemas.knowledge import (
     AddWorkFileRequest,
     AddWorkFileResponse,
     FileChunks,
+    FillPlaceholderRequest,
     IndexRequest,
     IngestionState,
     KnowledgeStatus,
@@ -97,6 +98,22 @@ async def add_web_page(req: AddWebPageRequest, project: CurrentProject) -> AddWe
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"Could not load the page: {exc}") from exc
     return AddWebPageResponse(path=result.saved[0], title=page.title, source=page.url, wikipedia=page.wikipedia,
                               characters=len(page.markdown), replaced=bool(result.replaced), indexing=indexing)
+
+
+@router.post("/placeholders/fill", status_code=status.HTTP_204_NO_CONTENT,
+             summary="The uploaded file of a source not loaded: it gets the URL, the placeholder ends")
+async def fill_placeholder(req: FillPlaceholderRequest, project: CurrentProject) -> None:
+    try:
+        await asyncio.to_thread(placeholders.fill, project, req.url, req.path)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.delete("/placeholders", status_code=status.HTTP_204_NO_CONTENT,
+               summary="Remove the placeholder of a source not loaded")
+async def remove_placeholder(project: CurrentProject, url: str = Query(...)) -> None:
+    if not await asyncio.to_thread(placeholders.remove, project, url):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail=f"No placeholder for {url}.")
 
 
 @router.get("/index", response_model=IngestionState | None, summary="State of the (last) indexing run")

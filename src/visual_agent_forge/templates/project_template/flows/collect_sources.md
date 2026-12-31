@@ -21,7 +21,7 @@ inputs:
     description: "Also searches OpenAlex, a free catalogue of papers, open access ones only, read from their PDF. An agent turns the topic and the queries above into short English terms for it (shown in the review)"
     required: false
     default: false
-output: added
+output: summary
 steps:
   # 1. Tool steps, no model: search per query, then read each hit
   - id: search
@@ -84,6 +84,7 @@ steps:
       searches: "{{ steps.search }}"
       papers: "{{ steps.scholar }}"
       files: "{{ steps.known.files }}"
+      waiting: "{{ steps.known.not_loaded }}"
 
   # Paywalls and dead links fail here: collected, the run goes on. Four
   # at a time: only the network is waited for, no model
@@ -145,6 +146,9 @@ steps:
       {% if steps.candidates.known %}
       Left out, in the knowledge base already: {{ steps.candidates.known | join(', ') }}
       {% endif %}
+      {% if steps.candidates.waiting %}
+      Left out, waiting for a file you upload (Knowledge › Files): {{ steps.candidates.waiting | join(', ') }}
+      {% endif %}
 
       The sources rated useful are ticked. Untick every one you do not want,
       tick others you do; the ticked ones are added to the **folder** in
@@ -166,8 +170,9 @@ steps:
     type: loop
     over: "{{ steps.review.keep }}"
     item_var: url
-    # A page that fails to load now is named in the result with its error;
-    # by default one failure ended the run and the pages after it were lost
+    # A page that fails to load now (often a PDF a publisher gives only to
+    # browsers) leaves a placeholder in the folder, where you upload the
+    # file you downloaded by hand; by default one failure ended the run
     on_error: collect
     steps:
       - id: knowledge_add
@@ -177,6 +182,17 @@ steps:
         inputs:
           source: "{{ url }}"
           folder: "{{ steps.review.folder }}"
+          placeholder_if_failed: true
+          title: "{{ (steps.rows | selectattr('url', 'equalto', url) | map(attribute='title') | first) or '' }}"
+
+  - id: summary
+    type: script
+    script: added_summary
+    execution_mode: python
+    inputs:
+      kept: "{{ steps.review.keep }}"
+      added: "{{ steps.added }}"
+      folder: "{{ steps.review.folder }}"
 ---
 
 ### Collect sources
@@ -187,13 +203,14 @@ Find, read, rate, choose, add: the model only judges, one page at a time.
 |---|---|
 | `search` | a loop of **tool steps**: one `websearch` per query, no model |
 | `derive`, `paper_queries`, `scholar` | with *Also scholarly papers* on: a condition runs one agent call (`data_extractor`, task `paper_queries`) that turns the topic and the web queries into 2–4 short English terms as they stand in titles and abstracts (web queries carry words like "open access full text" that OpenAlex does not find), named in the review; then **OpenAlex** (`openalex_search`, open access only), a tool step per query. Off: no model call, an empty list, the loop runs no step |
-| `known` | a **tool step**: `knowledge_list_files` gives the URLs the knowledge base holds already |
+| `known` | a **tool step**: `knowledge_list_files` gives the URLs the knowledge base holds already, and those waiting for a file |
 | `candidates` | inline Python merges the web hits and the papers (a paper by its PDF link, else its page), drops duplicate URLs and those already in the knowledge base (named in the review) |
 | `fetch` | a loop of `scrape_website` with `on_error: collect`: a paywall or a dead link is kept as an error entry, the run goes on; `concurrency: 4`, since only the network is waited for (the rating loop gains little from parallel calls: reading a page is the GPU's work, see the model benchmarks) |
 | `sources` | inline Python drops the failures and pages under 2,000 characters (abstracts, landing pages) |
 | `rated` | one agent call per page (`source_rater`, no tools, no thinking) with a JSON task; `on_error: collect` again |
 | `rows`, `review` | a table of all candidates for you; `keep` starts with the useful ones, `folder` with the input: *Restart from* `review` puts other candidates, or the same ones into another folder, without searching and rating again |
-| `added` | `knowledge_add` for every URL you kept; `approve: true`, because the review before it is your approval; `on_error: collect`: a page that fails now stays in the result with its error, the others are added |
+| `added` | `knowledge_add` for every URL you kept; `approve: true`, because the review before it is your approval; `on_error: collect`: a page that fails now leaves a placeholder in the folder (`placeholder_if_failed`), the others are added |
+| `summary` | inline Python: how many were added, and the ones not loaded with their error; they wait in *Knowledge › Files*, where you upload the file you downloaded by hand |
 
 Designed with *Build a flow* (qwen3.8:27b drafted it from a request of a
 few lines), extended by hand: `think: false` on the rater (with thinking,
@@ -216,12 +233,14 @@ def _same(url):
     return str(url or "").split("#", 1)[0].strip().rstrip("/")
 
 
-def merge_results(searches, papers, files):
+def merge_results(searches, papers, files, waiting=None):
     """Web hits and OpenAlex papers in one list, each URL once; a URL the
     knowledge base holds already is left out (knowledge_add would refuse
-    it after the page was read and rated) and named."""
+    it after the page was read and rated) and named, and so is one that
+    could not be loaded before and waits for its file (a placeholder)."""
     have = {_same(f["source"]) for f in files or [] if f.get("source")}
-    seen, out, known = set(), [], []
+    placeheld = {_same(p["url"]) for p in waiting or [] if p.get("url")}
+    seen, out, known, held = set(), [], [], []
 
     def take(title, url):
         key = _same(url)
@@ -230,6 +249,8 @@ def merge_results(searches, papers, files):
         seen.add(key)
         if key in have:
             known.append(url)
+        elif key in placeheld:
+            held.append(url)
         else:
             out.append({"title": title or url, "url": url})
 
@@ -240,7 +261,23 @@ def merge_results(searches, papers, files):
         for r in (p.get("results", []) if isinstance(p, dict) else []):
             # The PDF reads as the paper; the landing page is often an abstract
             take(r.get("title"), r.get("pdf_url") or r.get("url"))
-    return {"candidates": out, "known": known}
+    return {"candidates": out, "known": known, "waiting": held}
+
+
+def added_summary(kept, added, folder):
+    """What came of the sources you kept: how many were added, and those
+    that could not be loaded, which now wait as placeholders (an error
+    entry of the loop)."""
+    failed = [(url, r["error"]) for url, r in zip(kept or [], added or [])
+              if isinstance(r, dict) and "error" in r]
+    where = f"knowledge/{folder}" if folder else "knowledge/"
+    lines = [f"Added {len(kept or []) - len(failed)} of {len(kept or [])} sources to {where}."]
+    if failed:
+        lines += ["", f"{len(failed)} could not be loaded. Each waits as a placeholder in Knowledge › Files "
+                  f"({where}): download the file in your browser and upload it there with *Upload file*; "
+                  "it keeps the URL as its source.", ""]
+        lines += [f"- {url}: {error.split(' · A placeholder waits')[0]}" for url, error in failed]
+    return "\n".join(lines)
 
 
 def join_and_filter(candidates, pages, min_chars=2000):

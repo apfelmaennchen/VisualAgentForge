@@ -1479,21 +1479,24 @@ def test_synthesize_documents_writes_and_checks_the_dossier(project):
 
 class SourceTools(BaseStepHandler):
     """websearch, openalex_search, scrape_website, knowledge_list_files and
-    knowledge_add without the network; `known` the URLs already taken."""
+    knowledge_add without the network; `known` the URLs already taken,
+    `waiting` those with a placeholder, `fail` those knowledge_add cannot load."""
 
     PAGES = {"https://a.org/long": "A" * 2500, "https://b.org/short": "abstract only",
              "https://c.org/off": "C" * 3000, "https://arxiv.org/pdf/1.pdf": "P" * 4000}
 
-    def __init__(self, known=()) -> None:
+    def __init__(self, known=(), waiting=(), fail=()) -> None:
         self.added: list[dict] = []
         self.calls: list[str] = []
-        self.known = list(known)
+        self.known, self.waiting, self.fail = list(known), list(waiting), set(fail)
 
     async def execute(self, step, step_index, context, resolved_inputs):
         self.calls.append(step.tool)
         if step.tool == "knowledge_list_files":
             return {"folder": "", "files": [{"path": f"web/{i}.md", "status": "indexed", "source": url}
-                                            for i, url in enumerate(self.known)]}
+                                            for i, url in enumerate(self.known)],
+                    "not_loaded": [{"url": url, "folder": "sources", "title": None, "error": "403"}
+                                   for url in self.waiting]}
         if step.tool == "openalex_search":
             return {"total": 2, "results": [
                 {"title": "A paper", "pdf_url": "https://arxiv.org/pdf/1.pdf", "url": "https://openalex.org/W1"},
@@ -1508,6 +1511,8 @@ class SourceTools(BaseStepHandler):
                 raise RuntimeError("404")
             return self.PAGES[resolved_inputs["url"]]
         self.added.append(resolved_inputs)  # knowledge_add
+        if resolved_inputs["source"] in self.fail:
+            raise RuntimeError("403 Forbidden · A placeholder waits in knowledge/sources: …")
         return {"path": f"sources/{len(self.added)}.md", "title": None, "replaced": False, "indexing": True}
 
 
@@ -1549,7 +1554,9 @@ def test_collect_sources_rates_and_adds_only_what_you_keep(project):
     assert [item["value"] for item in keep["items"]] == ["https://a.org/long", "https://c.org/off"]
 
     answer_review(executor, run, flow, project, "review", {"keep": ["https://a.org/long"], "folder": "sources"})
-    assert tools.added == [{"source": "https://a.org/long", "folder": "sources"}]
+    assert tools.added == [{"source": "https://a.org/long", "folder": "sources", "placeholder_if_failed": True,
+                            "title": "Long A"}]
+    assert run.results["summary"] == "Added 1 of 1 sources to knowledge/sources."
 
 
 def test_synthesize_documents_passes_the_part_size_on(project):
