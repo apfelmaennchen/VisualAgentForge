@@ -157,6 +157,8 @@ steps:
       - name: keep
         type: checklist
         label: Sources
+        # None ticked: nothing is added (every candidate was off the topic)
+        required: false
         items: "{{ steps.rows }}"
         default: "{{ steps.rows | selectattr('useful') | map(attribute='url') | list }}"
       # Here and not only as an input: restarted from this step, the same

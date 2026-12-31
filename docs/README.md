@@ -44,6 +44,9 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-31
 
+- *Bibliography*'s review could not be sent with nothing ticked ("Delete
+  is required"), nor *Collect sources*' with no source kept: both
+  checklists are optional now.
 - A review inside a condition (*Bibliography*'s check) showed twice under
   *Waiting for you*, once as the condition; and Trico's note on the
   waiting run named the condition without the review's message. Both

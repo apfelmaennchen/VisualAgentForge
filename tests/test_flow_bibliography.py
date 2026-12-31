@@ -83,6 +83,10 @@ def test_bibliography_lists_each_document_with_its_source(project):  # noqa: F81
     assert "⚠ not read: the model answered no JSON" in ask["items"][0]["label"]
     assert "⚠ not read: not_indexed" in ask["items"][1]["label"]
     assert "⚠ no title found in the text" in ask["items"][2]["label"]
+    # Nothing ticked passes the form's check (it was required: "Delete is required")
+    from visual_agent_forge.schemas.forms import FormField, validate_form_values
+    form = [FormField.model_validate(f) for f in run.steps["checked.then.ask"].request["form"]]
+    assert validate_form_values(form, {"delete": []}) == {"delete": []}
     answer_review(executor, run, flow, project, "checked.then.ask", {"delete": []})
 
     # Only the folder's indexed files, each read from its first chunks only

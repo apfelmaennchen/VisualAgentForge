@@ -101,6 +101,8 @@ steps:
           - name: delete
             type: checklist
             label: Delete
+            # Nothing ticked is the usual answer: nothing is deleted
+            required: false
             items: "{{ steps.review.rows }}"
             default: "{{ steps.review.ticked }}"
       # The review is the approval

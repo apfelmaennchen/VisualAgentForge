@@ -67,6 +67,10 @@ def test_the_folder_is_chosen_in_the_review(project):  # noqa: F811
     asyncio.run(executor.execute(run, flow, project))
     form = {f["name"]: f for f in run.steps["review"].request["form"]}
     assert form["folder"]["default"] == "calling"
+    # Keeping none passes the form's check: every candidate may be off the topic
+    from visual_agent_forge.schemas.forms import FormField, validate_form_values
+    form = [FormField.model_validate(f) for f in run.steps["review"].request["form"]]
+    assert validate_form_values(form, {"keep": [], "folder": "careers"})["keep"] == []
     answer_review(executor, run, flow, project, "review", {"keep": ["https://a.org/long"], "folder": "careers"})
     assert [(a["source"], a["folder"]) for a in tools.added] == [("https://a.org/long", "careers")]
 
