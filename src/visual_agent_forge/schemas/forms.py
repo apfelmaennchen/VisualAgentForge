@@ -32,6 +32,11 @@ class FormFieldType(str, Enum):
     # A file the person uploads or picks from the workbench; the run gets it
     # in its work folder and the value is its name there (flow_files.py)
     FILE = "file"
+    # Items to tick, one row each with its label (Markdown: a title as a
+    # link, a reason); value: the ticked items' values. A review over a list
+    # of candidates: a table above and a list of URLs below to match it
+    # against meant searching the list for each row
+    CHECKLIST = "checklist"
 
 
 class FormField(BaseModel):
@@ -53,6 +58,12 @@ class FormField(BaseModel):
         default=True, description="Must be filled in ('bool' fields are never empty)"
     )
     description: str | None = Field(default=None, description="Help text shown with the field")
+    items: Any = Field(
+        default=None,
+        description="'checklist' fields only: the items to tick, a list of texts or of {value, label} "
+        "(label in Markdown), or a template giving one, e.g. \"{{ steps.rows }}\"; 'default' is the "
+        "list of values ticked at first",
+    )
 
     @field_validator("options", mode="before")
     @classmethod
@@ -68,7 +79,32 @@ class FormField(BaseModel):
     def validate_choice(self) -> FormField:
         if self.type in (FormFieldType.CHOICE, FormFieldType.BUTTONS) and not self.options:
             raise ValueError(f"{self.type.value.capitalize()} field '{self.name}' requires 'options'.")
+        if self.type is FormFieldType.CHECKLIST and self.items in (None, "", []):
+            raise ValueError(f"Checklist field '{self.name}' requires 'items'.")
         return self
+
+
+def checklist_ticked(value: Any) -> list[str]:
+    """The values a checklist's default ticks: a list, or one per line."""
+    return [] if _empty(value) else _to_list(value)
+
+
+def checklist_items(items: Any) -> list[tuple[str, str]]:
+    """(value, label) of a checklist's items: a text is both, a mapping
+    gives `value` and `label` (the value when it has none). Anything else
+    (a template not rendered yet) gives no items."""
+    if not isinstance(items, (list, tuple)):
+        return []
+    out = []
+    for item in items:
+        if isinstance(item, dict):
+            value = str(item.get("value", "")).strip()
+            label = str(item.get("label") or value)
+        else:
+            value = label = str(item).strip()
+        if value:
+            out.append((value, label))
+    return out
 
 
 # --- Form values (HITL answers and declared flow inputs) ---
@@ -151,7 +187,7 @@ def validate_form_values(
             # An empty text is "" as an empty list is []: a step's
             # "{{ inputs.x }}" and a condition's `inputs.x | trim` see empty
             # text, not None (which became "None", a query OpenAlex was sent)
-            result[field.name] = ([] if field.type is FormFieldType.LIST
+            result[field.name] = ([] if field.type in (FormFieldType.LIST, FormFieldType.CHECKLIST)
                                   else "" if field.type in (FormFieldType.TEXT, FormFieldType.TEXTAREA)
                                   else None)
             continue
@@ -170,6 +206,15 @@ def validate_form_values(
             if not items and field.required:
                 raise ValueError(f"'{label}' needs at least one item.")
             result[field.name] = items
+        elif field.type is FormFieldType.CHECKLIST:
+            ticked = _to_list(value)
+            allowed = [v for v, _ in checklist_items(field.items)]
+            # Only what the form offered: a value from elsewhere (an API
+            # call, a typo) would run steps on an item nobody saw
+            strange = [v for v in ticked if allowed and v not in allowed]
+            if strange:
+                raise ValueError(f"'{label}' has values that are not among its items: {', '.join(strange)}.")
+            result[field.name] = ticked
         elif isinstance(value, (list, tuple)):
             # A list for a text field: one item per line, as a person types it
             # (str() would give "['a', 'b']", which a template reads back as a list)

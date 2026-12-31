@@ -395,7 +395,13 @@ def _review_answer(step: FlowStep, context: FlowExecutionContext, resolved_input
             # to the textarea as JSON, not one Python repr per line
             # (inkling-2-mini's parse script failed on that, 2026-11-27)
             default = form_default_text(field.type.value, default)
-        fields.append(field.model_copy(update={"default": default}))
+        items = field.items
+        if items is not None:
+            try:
+                items = resolver.resolve_value(items, jinja, f"form.{field.name}.items")
+            except Exception:
+                pass
+        fields.append(field.model_copy(update={"default": default, "items": items}))
     values = {field.name: _form_sample(field) for field in fields}
     try:
         return validate_form_values(fields, values, use_defaults=True)
@@ -408,7 +414,7 @@ def _form_sample(field: Any) -> Any:
         return field.default
     if field.options:
         return field.options[0]
-    return {"bool": False, "number": 0, "list": []}.get(field.type, f"(answer to '{field.name}')")
+    return {"bool": False, "number": 0, "list": [], "checklist": []}.get(field.type, f"(answer to '{field.name}')")
 
 
 def _decision_sample(question: Any) -> dict[str, Any]:

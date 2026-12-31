@@ -138,12 +138,7 @@ steps:
   - id: review
     type: hitl
     message: |
-      Candidate sources (topic: **{{ inputs.topic }}**):
-
-      | Title | URL | Kind | Reason |
-      |---|---|---|---|
-      {% for row in steps.rows %}| {{ row.title }} | {{ row.url }} | {{ row.kind }} | {{ row.reason }} |
-      {% endfor %}
+      Candidate sources (topic: **{{ inputs.topic }}**)
       {% if steps.paper_queries %}
       OpenAlex searched: {{ steps.paper_queries | join(' · ') }}
       {% endif %}
@@ -151,12 +146,14 @@ steps:
       Left out, in the knowledge base already: {{ steps.candidates.known | join(', ') }}
       {% endif %}
 
-      **keep** is pre-filled with the sources rated useful (one URL per line).
-      Remove every URL you do not want — the remaining ones are added to
-      the **folder** in knowledge/ below.
+      The sources rated useful are ticked. Untick every one you do not want,
+      tick others you do; the ticked ones are added to the **folder** in
+      knowledge/ below.
     form:
       - name: keep
-        type: list
+        type: checklist
+        label: Sources
+        items: "{{ steps.rows }}"
         default: "{{ steps.rows | selectattr('useful') | map(attribute='url') | list }}"
       # Here and not only as an input: restarted from this step, the same
       # candidates can go into another folder without searching again
@@ -260,17 +257,30 @@ def join_and_filter(candidates, pages, min_chars=2000):
 
 def review_rows(sources, rated):
     """One row per page; a page whose rating failed (an error entry) is
-    shown, not rated useful."""
+    shown, not rated useful. value and label are the review's checklist
+    row: the URL it adds, and title (a link), site, kind and reason."""
+    from urllib.parse import urlparse
+
     rows = []
     for i, src in enumerate(sources or []):
         r = rated[i] if i < len(rated or []) and isinstance(rated[i], dict) else {}
         failed = "error" in r
-        rows.append({
-            "url": src.get("url", ""),
-            "title": (None if failed else r.get("title")) or src.get("title") or src.get("url", ""),
+        url = src.get("url", "")
+        row = {
+            "url": url,
+            "title": (None if failed else r.get("title")) or src.get("title") or url,
             "kind": "?" if failed else r.get("kind", "other"),
             "reason": f"(not rated: {r['error']})" if failed else r.get("reason", ""),
             "useful": False if failed else bool(r.get("useful", False)),
-        })
+        }
+        # Brackets in a title would end the Markdown link early
+        title = str(row["title"]).replace("[", "(").replace("]", ")")
+        rated_as = "rated useful" if row["useful"] else "not rated useful"
+        row["value"] = url
+        # A bracket in the URL could end the link early too
+        link = url.replace("(", "%28").replace(")", "%29")
+        row["label"] = (f"**[{title}]({link})** · {urlparse(url).netloc} · "
+                        f"{row['kind']} · {rated_as}  \n{row['reason']}")
+        rows.append(row)
     return rows
 ```

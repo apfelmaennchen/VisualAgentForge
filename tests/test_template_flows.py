@@ -1538,11 +1538,15 @@ def test_collect_sources_rates_and_adds_only_what_you_keep(project):
     assert [s["url"] for s in run.results["sources"]] == ["https://a.org/long", "https://c.org/off"]
     rows = run.results["rows"]
     assert rows[0] == {"url": "https://a.org/long", "title": "Long A", "kind": "article",
-                       "reason": "On the topic.", "useful": True}
+                       "reason": "On the topic.", "useful": True, "value": "https://a.org/long",
+                       "label": "**[Long A](https://a.org/long)** · a.org · article · rated useful  \n"
+                                "On the topic."}
     assert rows[1]["useful"] is False and rows[1]["reason"].startswith("(not rated:")
     request = run.steps["review"].request
-    assert "| Long A | https://a.org/long | article |" in request["message"]
-    assert [f for f in request["form"] if f["name"] == "keep"][0]["default"] == ["https://a.org/long"]
+    keep = [f for f in request["form"] if f["name"] == "keep"][0]
+    # One row to tick per source, the useful ones ticked
+    assert keep["type"] == "checklist" and keep["default"] == ["https://a.org/long"]
+    assert [item["value"] for item in keep["items"]] == ["https://a.org/long", "https://c.org/off"]
 
     answer_review(executor, run, flow, project, "review", {"keep": ["https://a.org/long"], "folder": "sources"})
     assert tools.added == [{"source": "https://a.org/long", "folder": "sources"}]

@@ -988,6 +988,26 @@ option is the highlighted one). One `buttons` field per form; not for flow
 inputs, whose form has its own Start button. `options: [yes, no]` are the words
 (YAML would read them as true and false), numbers too.
 
+Choosing from a list (sources to keep, mails to answer) is a `checklist`
+field: one row per item, each with a tick box and its label, *All* and
+*None* above, and a count of the ticked ones. `items` is the list,
+usually from a step before: texts, or records with `value` (what the
+answer holds when it is ticked) and `label` (shown, in Markdown: a title
+as a link, a reason). `default` lists the values ticked at first. The
+answer is the list of ticked values; a value that is not among the items
+is refused, so an API call or a typo cannot run steps on an item nobody
+saw. *Collect sources* reviews its candidates this way (since
+2026-12-30; before, a table above and a list of URLs below that had to
+be matched against it).
+
+```yaml
+form:
+  - name: keep
+    type: checklist
+    items: "{{ steps.rows }}"      # [{value: url, label: "**[Title](url)** · reason"}, ...]
+    default: "{{ steps.rows | selectattr('useful') | map(attribute='url') | list }}"
+```
+
 The check warns about a review answer that changes nothing: a form field
 no later step reads (the list you edit is not the one the next loop
 takes), and buttons no `condition` reads (*cancel* runs the same steps as

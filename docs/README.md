@@ -42,6 +42,16 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-31
+
+- Reviews can have a `checklist` field: one row per item with a tick box
+  and its label (a title as a link, a reason), *All*, *None* and a count.
+  *Collect sources* reviews its candidates this way: the sources rated
+  useful are ticked, a click on a title opens the page in a new tab.
+  Before, a table above and a list of URLs below had to be matched by
+  hand. Values that are not among the items are refused
+  ([flows](concepts/flows.md#review-steps-hitl)).
+
 ### 2026-12-30
 
 - *Summarize a document* (pack *text*) on a book: when the part summaries

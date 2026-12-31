@@ -200,6 +200,11 @@ class FlowEditorForms:
                     "blur", lambda e, p=field_path: self._set_options(p, e.sender.value)
                 )
             elif kind != "bool":
+                if kind == "checklist":
+                    items = self._text_field(field_path + ["items"], "Items", classes="flex-1 min-w-[160px]")
+                    items.tooltip(FIELD_HINTS["checklist_items"])
+                    if path is not None:
+                        self._reference_picker(items, path)
                 default = self._text_field(field_path + ["default"], "Default", classes="flex-1 min-w-[160px]")
                 if flow_input:
                     default.tooltip(FIELD_HINTS["input_default"])

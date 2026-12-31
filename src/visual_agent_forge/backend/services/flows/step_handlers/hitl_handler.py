@@ -53,8 +53,10 @@ class HitlStepHandler(BaseStepHandler):
 
         form = [
             {
-                **field.model_dump(mode="json", exclude={"default"}),
+                **field.model_dump(mode="json", exclude={"default", "items"}),
                 "default": resolver.resolve_value(field.default, jinja, f"form.{field.name}"),
+                # A checklist's items from the run's data, like its default
+                "items": resolver.resolve_value(field.items, jinja, f"form.{field.name}.items"),
             }
             for field in step.form or []
         ]

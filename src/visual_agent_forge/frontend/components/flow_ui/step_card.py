@@ -22,6 +22,7 @@ from nicegui import ui
 
 from visual_agent_forge.frontend.components.flow_ui import step_telemetry
 from visual_agent_forge.frontend.components.open_links import render_open_links
+from visual_agent_forge.frontend.components.flow_ui.checklist_field import ChecklistField
 from visual_agent_forge.frontend.components.flow_ui.file_field import FileField, FileSource
 from visual_agent_forge.frontend.components.flow_ui.readable import readable
 from visual_agent_forge.frontend.components.event_bus import bus
@@ -380,11 +381,14 @@ class FormFields:
     def _field(self, spec: dict[str, Any], default: Any) -> None:
         name, kind = spec["name"], spec.get("type", "text")
         label = spec.get("label") or name
-        if spec.get("required", True) and kind != "bool":
+        if spec.get("required", True) and kind not in ("bool", "checklist"):
             label += " *"
         default = form_default_text(kind, default)
 
-        if kind == "bool":
+        element: Any
+        if kind == "checklist":
+            element = ChecklistField(label, spec.get("items"), default)
+        elif kind == "bool":
             element = ui.checkbox(label, value=bool(default))
         elif kind == "choice":
             options = list(spec.get("options") or [])
@@ -404,7 +408,7 @@ class FormFields:
                 element.props('placeholder="One item per line"')
         else:
             element = ui.input(label, value=default or "").props("dense outlined")
-        if not isinstance(element, FileField):
+        if not isinstance(element, (FileField, ChecklistField)):
             element.classes("w-full" if kind not in ("bool", "choice") else "")
         if spec.get("description"):
             ui.label(spec["description"]).classes("text-[11px] text-slate-500 -mt-1")

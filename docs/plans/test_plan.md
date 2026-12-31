@@ -3959,6 +3959,20 @@ facts belong to the session, shared ones to the project.
 - [ ] *Synthesize documents* over a folder with a book in it: the book is
       among the sources, not under "Sources not used".
 
+## 2026-12-31: Checklist in reviews
+
+- [ ] *Collect sources* (`vaf examples update text` first): the review
+      shows one row per candidate with a tick box, title as a link, site,
+      kind, rating and reason; the useful ones are ticked, the count says
+      how many. Untick three, submit: only the ticked ones are added.
+- [ ] A click on a title opens the page in a new tab; the review keeps
+      its ticks.
+- [ ] *All* and *None*, then submit with nothing ticked: "'keep' is
+      required", the review stays.
+- [ ] Restart from the review step: the same rows, ticked as rated.
+- [ ] Flow editor: a review field of type `checklist` shows *Items* and
+      *Default*; the check reports a wrong step in *Items*.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.
