@@ -374,7 +374,7 @@ in *Knowledge* (no agent deletes files).
   kept ones are also marked **needs attention** in *Knowledge › Files*
   (tool `knowledge_metadata`): there the file's chunks are on the right,
   the pencil opens its metadata. What the model read from every file is
-  kept too: the row shows "read: title · authors · year", the dialog
+  kept too: the row shows "auto: title · authors · year", the dialog
   starts from it, the next run reads the file again and updates it. A PDF and the web page of one paper under
   different titles are not found.
   **Metadata a person checked** is taken as it is: the pencil (✎) of a

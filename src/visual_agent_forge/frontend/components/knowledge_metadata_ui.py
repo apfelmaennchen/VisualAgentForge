@@ -39,8 +39,8 @@ def metadata_lines(info: KnowledgeFileInfo) -> None:
         if meta.edited:
             ui.label(f"✎ {line}").classes("w-full text-xs text-slate-600 truncate").tooltip(f"Checked: {line}")
         else:
-            ui.label(f"read: {line}").classes("w-full text-xs text-slate-400 truncate").tooltip(
-                f"As Bibliography read it, not checked: {line}")
+            ui.label(f"auto: {line}").classes("w-full text-xs text-slate-400 truncate").tooltip(
+                f"Found by Bibliography, not checked: {line}")
 
 
 async def metadata_dialog(api_client: Any, info: KnowledgeFileInfo,
