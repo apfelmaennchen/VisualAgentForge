@@ -457,9 +457,9 @@ Reads a section or a reading window of a knowledge file: from first_chunk to las
 
 ### `knowledge_add`
 
-Takes a source into the project's knowledge base, so later searches find it: a web page (kept as Markdown with its headings; Wikipedia with tables and infobox), a file behind a URL (PDF, DOCX, EPUB, ...) or a file of the work folder (e.g. one attached in the chat). Indexing runs in the background, search finds it a minute later. A page of the same title or a file of the same name is replaced; a URL taken before is refused (the answer names its file). A URL that cannot be loaded (paywall, 403, no text) can leave a placeholder in its folder, where the person uploads the file by hand; a work file given with its url fills that placeholder.
+Takes a source into the project's knowledge base, so later searches find it: a web page (kept as Markdown with its headings; Wikipedia with tables and infobox), a file behind a URL (PDF, DOCX, EPUB, ...) or a file of the work folder (e.g. one attached in the chat). Indexing runs in the background, search finds it a minute later. A page of the same title or a file of the same name from another source stays, the new one gets a free name; a URL taken before is refused (the answer names its file). A URL that cannot be loaded (paywall, 403, no text) can leave a placeholder in its folder, where the person uploads the file by hand; a work file given with its url fills that placeholder.
 
-**Approval:** always · **Data in flows:** {path (in knowledge/), title (of a web page, else null), replaced, indexing}
+**Approval:** always · **Data in flows:** {path (in knowledge/), title (of a web page, else null), replaced, beside (a file of that name from another source that stays, else null), indexing}
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|

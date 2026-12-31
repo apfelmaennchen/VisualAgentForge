@@ -40,6 +40,8 @@ class UploadResponse(BaseModel):
     project_id: str
     session_id: str | None = None
     replaced: bool = Field(default=False, description="A file of that name existed and was replaced")
+    beside: str | None = Field(default=None, description="Knowledge: a file of that name from another source; "
+                                                         "it stays, the upload got a free name")
 
 
 class FolderRequest(BaseModel):

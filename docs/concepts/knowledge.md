@@ -33,11 +33,19 @@ knowledge/
   its URL in the index. The file list and the chunk view show it as a
   link, every search hit names it (`Source:`, in a flow the field
   `source`), so a dossier can link its sources. A page saved as Markdown
-  also names it in its first lines. The URL goes when the file is deleted
-  or replaced by an upload; files added before 2026-12-30 have none
+  also names it in its first lines. The URL goes when the file is
+  deleted; files added before 2026-12-30 have none
   (add them again from their URL to get it). `knowledge_list_files` lists
   the files of a folder with their URL and the day each was taken, for a
   list of sources.
+- **Files of the same name from different sources** both stay: many
+  publishers call their PDFs `article.pdf` or `fulltext.pdf`, and a page
+  title like "Introduction" is common. A file from another URL (or one
+  over a file that came from a URL) gets the URL's host in its name,
+  `article (arxiv.org).pdf`, then `article (arxiv.org) 2.pdf`; the
+  answer and the upload dialog name the file that stays. Replaced is only
+  a file of the same source, or your own file without a URL by an upload
+  of the same name (a new version).
 - **Moving files** to another folder: the folder icon on a file's row in
   *Knowledge › Files*, then the folder; for several, tick them (or
   *Select all*) and *Move…* above the list. Each file's chunks, vectors
@@ -85,7 +93,7 @@ like everything else (large binaries may belong into `.gitignore`).
    index icon (magnifier) updates the index of the folder. ↻ right of the
    selector only reloads the view.
 2. **Upload** (upload icon in the folder selector) adds files to the selected folder (a file with the same name
-   is replaced) and updates the index afterwards. You can also copy files
+   is replaced, unless it came from a URL: then both stay) and updates the index afterwards. You can also copy files
    into the project's `knowledge/` folder directly. Indexed are **PDF
    (.pdf), texts (.docx, .odt), presentations (.pptx, .odp), spreadsheets
    (.xlsx, .xls, .ods, .csv), web pages (.html, .htm), e-books (.epub),

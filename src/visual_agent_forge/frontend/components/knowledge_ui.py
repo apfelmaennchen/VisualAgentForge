@@ -335,7 +335,8 @@ class KnowledgeUI:
             ui.label(f"Upload to {breadcrumb(self.folder)}").classes("text-sm font-bold")
             ui.label(
                 f"Indexed are {', '.join(SUPPORTED_SUFFIXES)}; other files are kept but not searched. "
-                "A file with the same name is replaced."
+                "A file of the same name is replaced, unless it came from a URL: then both stay and "
+                "this one gets a free name."
             ).classes("text-xs text-slate-500")
 
             async def handle(e: Any) -> None:
@@ -348,6 +349,8 @@ class KnowledgeUI:
                 path = result["relative_path"].split("/", 1)[-1]  # below knowledge/
                 saved.append(path)
                 note = " (replaced)" if result.get("replaced") else ""
+                if result.get("beside"):
+                    note = f" ({result['beside'].split('/', 1)[-1]}, from a URL, stays)"
                 with done_box:
                     ui.label(f"✔ {path}{note}").classes("text-xs text-slate-700")
 

@@ -203,7 +203,8 @@ def file_name(title: str) -> str:
 def add(project: ProjectContext, url: str, folder: str = WEB_FOLDER,
         index: bool = True) -> tuple[WebPage, UploadResult, bool]:
     """Loads the page, saves it into `folder` of knowledge/ (a page of the
-    same title is replaced) and starts an index update of that folder in
+    same title from another URL stays, this one gets a free name) and
+    starts an index update of that folder in
     the background. (page, saved, whether indexing started; False: a run
     is going on, the folder is indexed right after it.)"""
     sources.refuse_known(project, url)
@@ -212,7 +213,7 @@ def add(project: ProjectContext, url: str, folder: str = WEB_FOLDER,
         sources.refuse_known(project, page.url)  # redirected to a page taken before
     if folder and not resolve_folder(project, None)[0].joinpath(folder.strip("/")).is_dir():
         create_folder(project, folder)  # web/ the first time; checks the name
-    result = save_uploads(project, folder, [(file_name(page.title), document(page).encode("utf-8"))])
+    result = save_uploads(project, folder, [(file_name(page.title), document(page).encode("utf-8"))], url=page.url)
     sources.remember(project, result.saved[0], page.url)
     logger.info(f"Knowledge: web page {page.url} saved as {result.saved[0]} ({project.slug}).")
     if not index:

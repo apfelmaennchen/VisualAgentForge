@@ -4028,6 +4028,16 @@ facts belong to the session, shared ones to the project.
       `rows` or `added`, naming `sources` as larger; no call reads the
       page texts.
 
+## 2026-12-31 (f): Same file name, another source
+
+- [ ] *Collect sources* keeping two PDFs both served as `article.pdf`
+      (or `fulltext.pdf`): both in the folder, the second as
+      `article (host).pdf`, each with its URL; the summary counts both.
+- [ ] A placeholder's *Upload file* with a name that exists: the upload
+      gets the host in its name, the note names the file that stays.
+- [ ] *Upload* of your own `notes.md` over your `notes.md`: replaced, as
+      before.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -24,7 +24,7 @@ def test_a_web_page_goes_into_web(workbench, indexing, monkeypatch):  # noqa: F8
     data = run_tool(tool.knowledge_add, workbench.project, json_output=True, source="https://bread.example/rye",
                     folder="baking").data
     assert data == {"path": "baking/Sourdough basics.md", "title": "Sourdough basics", "replaced": False,
-                    "indexing": True}
+                    "beside": None, "indexing": True}
 
 
 def test_a_work_file_and_a_file_behind_a_url(workbench, indexing, monkeypatch):  # noqa: F811
@@ -90,8 +90,11 @@ def test_the_url_stays_with_the_file(workbench, indexing, monkeypatch):  # noqa:
     assert listed["ontology/1201.4089v3.pdf"] == "https://arxiv.org/pdf/1201.4089v3.pdf"
     assert knowledge_status.file_chunks(project, "web/Sourdough basics.md").source == "https://bread.example/sourdough"
 
-    knowledge_status.save_uploads(project, "web", [("Sourdough basics.md", b"# My own notes\n")])
+    # An upload of that name does not take the page's place (nor its URL)
+    own = knowledge_status.save_uploads(project, "web", [("Sourdough basics.md", b"# My own notes\n")])
+    assert own.saved == ["web/Sourdough basics 2.md"] and own.beside == ["web/Sourdough basics.md"]
     knowledge_status.delete_file(project, "ontology/1201.4089v3.pdf")
+    knowledge_status.delete_file(project, "web/Sourdough basics.md")
     assert urls() == {}
 
 
@@ -127,3 +130,45 @@ def test_a_url_taken_before_is_refused(workbench, indexing, monkeypatch):  # noq
 
     knowledge_status.delete_file(project, "web/Sourdough basics.md")
     assert not run_tool(tool.knowledge_add, project, source="https://bread.example/sourdough").is_error
+
+
+def test_a_file_of_the_same_name_from_another_source_stays(workbench, indexing, monkeypatch):  # noqa: F811
+    """Publishers call many PDFs 'article.pdf': the second replaced the
+    first with its index and URL, unseen in a flow. Now both stay."""
+    from visual_agent_forge.backend.services.knowledge import knowledge_status, sources
+
+    project = workbench.project
+
+    def download(project_, session_id, url, _json_output):
+        body = f"PDF from {url}".encode()
+        (workbench.root / "s1" / "child").mkdir(parents=True, exist_ok=True)
+        (workbench.root / "s1" / "child" / "article.pdf").write_bytes(body)
+        return {"files": ["article.pdf"]}
+    monkeypatch.setattr(tool, "download_file", download)
+    first = run_tool(tool.knowledge_add, project, json_output=True, source="https://www.journal-a.org/1/article.pdf",
+                     folder="papers").data
+    second = run_tool(tool.knowledge_add, project, json_output=True, source="https://arxiv.org/pdf/x/article.pdf",
+                      folder="papers").data
+    third = run_tool(tool.knowledge_add, project, json_output=True, source="https://arxiv.org/pdf/y/article.pdf",
+                     folder="papers").data
+    assert first["path"] == "papers/article.pdf" and first["beside"] is None
+    assert second == {**second, "path": "papers/article (arxiv.org).pdf", "beside": "papers/article.pdf",
+                      "replaced": False}
+    assert third["path"] == "papers/article (arxiv.org) 2.pdf"
+    base = project.knowledge_dir / "papers"
+    assert (base / "article.pdf").read_bytes() == b"PDF from https://www.journal-a.org/1/article.pdf"
+    assert sources.known(project, "https://www.journal-a.org/1/article.pdf") == "papers/article.pdf"
+    assert sources.known(project, "https://arxiv.org/pdf/x/article.pdf") == "papers/article (arxiv.org).pdf"
+    text = run_tool(tool.knowledge_add, project, source="https://other.org/article.pdf", folder="papers")
+    assert "(knowledge/papers/article.pdf, of that name from another source, stays)" in str(text)
+
+    # Uploads in Knowledge › Files: over a file without a URL a new version
+    # replaces it; over one with a URL both stay; a placeholder's file
+    # (source_url) beside another source's file stays apart as well
+    (base / "notes.md").write_text("old", encoding="utf-8")
+    assert knowledge_status.save_uploads(project, "papers", [("notes.md", b"new")]).replaced == ["papers/notes.md"]
+    plain = knowledge_status.save_uploads(project, "papers", [("article.pdf", b"mine")])
+    assert plain.saved == ["papers/article 2.pdf"] and plain.beside == ["papers/article.pdf"]
+    same = knowledge_status.save_uploads(project, "papers", [("article.pdf", b"again")],
+                                         url="https://www.journal-a.org/1/article.pdf#page=2")
+    assert same.saved == same.replaced == ["papers/article.pdf"]  # the same source: a new version of it

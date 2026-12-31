@@ -178,6 +178,8 @@ class SearchHit(BaseModel):
 class UploadResult(BaseModel):
     saved: list[str] = Field(default_factory=list, description="Paths relative to knowledge/")
     replaced: list[str] = Field(default_factory=list, description="Of those, files that existed before")
+    beside: list[str] = Field(default_factory=list, description="Files of the same name from another source: "
+                                                                "they stay, the new one got a free name")
 
 
 class AddWorkFileRequest(BaseModel):

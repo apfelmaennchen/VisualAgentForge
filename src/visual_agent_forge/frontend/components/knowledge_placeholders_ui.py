@@ -55,13 +55,15 @@ async def upload_dialog(api_client: Any, info: KnowledgePlaceholderInfo,
         ui.label(info.title or info.url).classes("text-sm text-slate-700")
         ui.link(info.url, info.url, new_tab=True).classes("text-xs text-sky-700 break-all")
         ui.label(f"Into knowledge/{info.folder}; it keeps this URL as its source. Indexed are "
-                 f"{', '.join(SUPPORTED_SUFFIXES)}. A file with the same name is replaced.").classes(
+                 f"{', '.join(SUPPORTED_SUFFIXES)}. A file of the same name from another source stays; this one then "
+                 "gets a free name.").classes(
             "text-xs text-slate-500")
 
         async def handle(e: Any) -> None:
             content = await e.file.read()
             result, err = await api_client.files.upload_file(
-                "knowledge", e.file.name, content, sub_path=info.folder or None, timeout=120.0)
+                "knowledge", e.file.name, content, sub_path=info.folder or None, timeout=120.0,
+                source_url=info.url)
             if err or result is None:
                 ui.notify(f"{e.file.name}: {err}", color="negative")
                 return
@@ -70,6 +72,8 @@ async def upload_dialog(api_client: Any, info: KnowledgePlaceholderInfo,
             if err:
                 ui.notify(f"{path} is saved, but kept no source: {err}", color="warning")
             saved.append(path)
+            if result.get("beside"):
+                saved.append(result["beside"])
             dialog.submit(True)
 
         ui.upload(auto_upload=True, on_upload=handle, max_files=1,
@@ -79,7 +83,8 @@ async def upload_dialog(api_client: Any, info: KnowledgePlaceholderInfo,
     await dialog
     dialog.delete()
     if saved:
-        ui.notify(f"Saved as knowledge/{saved[0]}, with its source; indexing starts.", color="positive")
+        beside = f" ({saved[1]}, of that name from another source, stays)" if len(saved) > 1 else ""
+        ui.notify(f"Saved as knowledge/{saved[0]}{beside}, with its source; indexing starts.", color="positive")
         await done(True)
 
 

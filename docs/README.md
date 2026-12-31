@@ -44,6 +44,11 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-31
 
+- A file of the same name from another source no longer replaces one in
+  the knowledge base (`article.pdf` from two publishers, two pages titled
+  "Introduction"): the new one gets the URL's host in its name,
+  `article (arxiv.org).pdf`. Before, *Collect sources* could lose a source
+  unseen, with its index and URL ([knowledge](concepts/knowledge.md)).
 - `get_flow_run` with `find`: a text not in the result (or the step asked
   for) is looked up in every step; the answer reads it from the smallest
   step holding it and names the others. Trico looking for a source's URL

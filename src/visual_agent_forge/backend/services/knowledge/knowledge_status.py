@@ -16,12 +16,13 @@ import shutil
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
 from sqlalchemy import func, text
 
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.core.logger import logger
-from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
+from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile, KnowledgeSource
 from visual_agent_forge.backend.services.knowledge.ingestor import (
     KnowledgeIngestor,
     current_chunking,
@@ -260,14 +261,48 @@ def _not_while_indexing(project: ProjectContext) -> None:
         raise IngestionBusy("Wait until the indexing run has finished.")
 
 
-def save_uploads(project: ProjectContext, folder: str, files: list[tuple[str, bytes]]) -> UploadResult:
-    """Saves uploaded files into `folder`; an existing file is replaced (the
-    next index update sees it as changed)."""
+def _free_name(project: ProjectContext, target: Path, relative: str, name: str, url: str | None) -> str:
+    """The name to save under. A file of that name from another source
+    stays: publishers call many PDFs 'article.pdf', and the second one
+    replaced the first with its index and URL, unseen in a flow. Replaced
+    is only a file of the same source, or one without a URL by one without
+    (a new version of your own file); else 'article (arxiv.org).pdf'."""
+    if not (target / name).exists():
+        return name
+    rel = f"{relative}/{name}" if relative else name
+    db = get_session_by_path(project.db_path)
+    try:
+        record = db.get(KnowledgeSource, rel)
+    finally:
+        db.close()
+    stored = record.url if record else None
+    if (stored is None and url is None) or (stored and url and sources.same_url(stored) == sources.same_url(url)):
+        return name
+    stem, suffix = (name.rsplit(".", 1)[0], "." + name.rsplit(".", 1)[1]) if "." in name.strip(".") else (name, "")
+    host = urlparse(url).netloc.lower().removeprefix("www.") if url else ""
+    base = f"{stem} ({host})" if host else stem
+    for n in range(1 if host else 2, 1000):
+        candidate = f"{base}{'' if n == 1 else f' {n}'}{suffix}"
+        if not (target / candidate).exists():
+            return candidate
+    raise KnowledgePathError(f"No free name for '{name}' in knowledge/{relative}.")
+
+
+def save_uploads(project: ProjectContext, folder: str, files: list[tuple[str, bytes]],
+                 url: str | None = None) -> UploadResult:
+    """Saves uploaded files into `folder` (`url`: where they came from). A
+    file of the same name is replaced only by one of the same source (see
+    _free_name); else the new one gets a free name and both stay, the old
+    one named in `beside`. The next index update sees a replaced file as
+    changed."""
     Path(project.knowledge_dir).mkdir(parents=True, exist_ok=True)
     target, relative = resolve_folder(project, folder)
     result = UploadResult()
     for name, content in files:
-        clean = _check_name(name)
+        wanted = _check_name(name)
+        clean = _free_name(project, target, relative, wanted, url)
+        if clean != wanted:
+            result.beside.append(f"{relative}/{wanted}" if relative else wanted)
         path = target / clean
         rel = f"{relative}/{clean}" if relative else clean
         if path.exists():
@@ -290,7 +325,8 @@ def save_uploads(project: ProjectContext, folder: str, files: list[tuple[str, by
     return result
 
 
-def add_work_file(project: ProjectContext, path: str, folder: str = "") -> tuple[UploadResult, bool]:
+def add_work_file(project: ProjectContext, path: str, folder: str = "",
+                  url: str | None = None) -> tuple[UploadResult, bool]:
     """Copies a file of the work folder into `folder` of knowledge/ and
     starts an index update of that folder in the background: the chat that
     attached the file reads it directly meanwhile; later chats and flows
@@ -303,7 +339,7 @@ def add_work_file(project: ProjectContext, path: str, folder: str = "") -> tuple
     if source.suffix.lower() not in SUPPORTED_SUFFIXES:
         raise KnowledgePathError(
             f"'{source.name}' would not be searchable: the knowledge base indexes {', '.join(SUPPORTED_SUFFIXES)}.")
-    result = save_uploads(project, folder, [(source.name, source.read_bytes())])
+    result = save_uploads(project, folder, [(source.name, source.read_bytes())], url=url)
     return result, ingestion_tracker.start_or_queue(project, folder)
 
 

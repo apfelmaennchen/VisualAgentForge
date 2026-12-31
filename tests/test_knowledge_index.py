@@ -321,6 +321,14 @@ def test_upload_delete_and_folders(app, project):
     assert res.json()["replaced"] and (base / "contracts" / "b.txt").read_text() == "Replaced."
     res, _ = call(app, "POST", "/api/v1/files/knowledge", files={"file": ("Offer #3.md", b"Hash in the name.")})
     assert res.status_code == 200 and (base / "Offer #3.md").is_file()
+    # A placeholder's file (source_url) beside a file of that name from no
+    # URL: both stay, the upload gets the URL's host in its name
+    res, _ = call(app, "POST", "/api/v1/files/knowledge", data={"sub_path": "contracts", "source_url":
+                  "https://www.pub.example/x/new.md"}, files={"file": ("new.md", b"Theirs.", "text/markdown")})
+    assert (res.json()["relative_path"], res.json()["replaced"], res.json()["beside"]) == (
+        "knowledge/contracts/new (pub.example).md", False, "knowledge/contracts/new.md")
+    assert (base / "contracts" / "new.md").read_text() == "Fresh."
+    (base / "contracts" / "new (pub.example).md").unlink()
     assert call(app, "DELETE", "/api/v1/files/knowledge/Offer%20%233.md")[0].status_code == 204
 
     ingest(project)

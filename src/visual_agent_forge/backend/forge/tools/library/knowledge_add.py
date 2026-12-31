@@ -6,8 +6,10 @@ knowledge/ and starts an index update in the background: what the globe
 icon and the book icon of the UI do, for an agent (Trico: "take this page
 into Knowledge") or a flow (collect sources, file them).
 
-It changes the project, so a call needs a person's approval; a page of the
-same title or a file of the same name is replaced, as in the UI.
+It changes the project, so a call needs a person's approval. A page of the
+same title or a file of the same name from another source stays, the new
+one gets a free name ('article (arxiv.org).pdf'); publishers call many
+PDFs 'article.pdf', and a flow replaced one source by the next unseen.
 
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
@@ -46,12 +48,13 @@ _FILE_SUFFIXES = tuple(s for s in SUPPORTED_SUFFIXES if s not in (".html", ".htm
         "Markdown with its headings; Wikipedia with tables and infobox), a file behind a URL (PDF, DOCX, "
         "EPUB, ...) or a file of the work folder (e.g. one attached in the chat). Indexing runs in the "
         "background, search finds it a minute later. A page of the same title or a file of the same name "
-        "is replaced; a URL taken before is refused (the answer names its file). A URL that cannot be loaded "
+        "from another source stays, the new one gets a free name; a URL taken before is refused (the answer names its file). A URL that cannot be loaded "
         "(paywall, 403, no text) can leave a placeholder in its folder, where the person uploads the file "
         "by hand; a work file given with its url fills that placeholder."
     ),
     requires_approval=True,
-    data_note="{path (in knowledge/), title (of a web page, else null), replaced, indexing}",
+    data_note="{path (in knowledge/), title (of a web page, else null), replaced, beside (a file of that name "
+              "from another source that stays, else null), indexing}",
 )
 def knowledge_add(
     _project: ProjectContext,
@@ -92,7 +95,7 @@ def knowledge_add(
             if is_file:
                 # A document behind the URL: into the work folder first, as download_file does
                 loaded = download_file(_project, _session_id, url=source, _json_output=True)
-                result, indexing = _add_file(_project, _session_id, loaded["files"][0], folder)
+                result, indexing = _add_file(_project, _session_id, loaded["files"][0], folder, source)
                 # The file alone does not say where it came from (a page names it in its text)
                 sources.remember(_project, result.saved[0], source)
             else:
@@ -114,24 +117,27 @@ def knowledge_add(
             if not url.lower().startswith(("http://", "https://")):
                 raise ValueError(f"url must be an http(s) URL, not '{url}'.")
             sources.refuse_known(_project, url)
-        result, indexing = _add_file(_project, _session_id, source, folder)
+        result, indexing = _add_file(_project, _session_id, source, folder, url)
         if url:
             sources.remember(_project, result.saved[0], url)
 
     path, replaced = result.saved[0], bool(result.replaced)
+    beside = result.beside[0] if result.beside else None
     if _json_output:
-        return {"path": path, "title": page_title, "replaced": replaced, "indexing": indexing}
+        return {"path": path, "title": page_title, "replaced": replaced, "beside": beside, "indexing": indexing}
     named = f"'{page_title}' " if page_title else ""
     return (f"Saved {named}as knowledge/{path}" + (" (it replaced the file of that name)" if replaced else "")
+            + (f" (knowledge/{beside}, of that name from another source, stays)" if beside else "")
             + (". Indexing runs in the background: the search finds it in about a minute." if indexing else
                ". An index update is running; this file is indexed right after it."))
 
 
-def _add_file(project: ProjectContext, session_id: str, name: str, folder: str | None) -> tuple[Any, bool]:
+def _add_file(project: ProjectContext, session_id: str, name: str, folder: str | None,
+              url: str | None = None) -> tuple[Any, bool]:
     """A work file (the session's, or one of its parents') into knowledge/."""
     path = resolve_read_path(project, session_id, name, check_size=False)
     relative = path.relative_to(workbench_root(project).resolve()).as_posix()
     folder = (folder or "").strip("/")
     if folder and not resolve_folder(project, None)[0].joinpath(folder).is_dir():
         create_folder(project, folder)  # as the web import does; checks the name
-    return add_work_file(project, relative, folder)
+    return add_work_file(project, relative, folder, url)
