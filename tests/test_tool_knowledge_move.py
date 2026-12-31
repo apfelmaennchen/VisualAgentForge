@@ -54,3 +54,19 @@ def _deny():
     from visual_agent_forge.backend.services.approval_service import ApprovalDecision
 
     return ApprovalDecision(approved=False, status="denied")
+
+
+def test_stays_inside_the_knowledge_folder(workbench):  # noqa: F811
+    project = workbench.project
+    _files(project, "a.md")
+    outside = project.knowledge_dir.parent / "secret.md"
+    outside.write_text("x", encoding="utf-8")
+    data = run_tool(knowledge_move, project, json_output=True, folder="sorted",
+                    paths=["../secret.md", str(outside), "/etc/hosts"]).data
+    assert data["moved"] == [] and len(data["failed"]) == 3
+    assert all("not a file in the knowledge folder" in f["error"] for f in data["failed"])
+    assert outside.is_file()
+    for folder in ("../escape", "a/../../escape"):
+        refused = run_tool(knowledge_move, project, paths=["a.md"], folder=folder)
+        assert refused.is_error, folder
+    assert (project.knowledge_dir / "a.md").is_file() and not (project.knowledge_dir.parent / "escape").exists()

@@ -219,6 +219,7 @@ FILE_TOOLS = {
     "add_tabular_column": "test_tool_tabular",
     "append_tabular_rows": "test_tool_tabular",
     "knowledge_search": "test_tool_knowledge_memory_skills",  # sub_path: DB filter
+    "knowledge_move": "test_tool_knowledge_move",
     "move_file": "test_tool_filing",
     "list_files": "test_tool_filing",
 }
