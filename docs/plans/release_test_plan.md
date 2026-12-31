@@ -203,7 +203,8 @@ makes sense, and the steps can be opened and read.
       `knowledge/<folder>/` and found by a search a minute later. A kept URL
       that does not load is named in the result and waits as a placeholder
       in *Knowledge › Files*; *Upload file* there with the file downloaded
-      by hand keeps its URL. Run it again with *Also scholarly papers*: papers from
+      by hand keeps its URL (so does the folder's upload dialog with
+      *Source URL* filled in). Run it again with *Also scholarly papers*: papers from
       OpenAlex among the rows (their PDF links), the two kept before named as
       left out.
 - [ ] **Synthesize documents**: a folder with 3–4 indexed papers and a

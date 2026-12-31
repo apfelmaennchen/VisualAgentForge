@@ -44,6 +44,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-31
 
+- The upload dialog of *Knowledge › Files* has an optional *Source URL*
+  for a file you downloaded by hand: kept as its source like a download's
+  ([knowledge](concepts/knowledge.md)). The URL goes with the next file;
+  one that has another file already is refused.
 - *Bibliography*'s review could not be sent with nothing ticked ("Delete
   is required"), nor *Collect sources*' with no source kept: both
   checklists are optional now.

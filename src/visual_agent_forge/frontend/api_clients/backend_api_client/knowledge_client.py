@@ -15,7 +15,6 @@ from visual_agent_forge.schemas.knowledge import (
     AddWorkFileRequest,
     AddWorkFileResponse,
     FileChunks,
-    FillPlaceholderRequest,
     IndexRequest,
     IngestionState,
     KnowledgeStatus,
@@ -67,11 +66,6 @@ class KnowledgeClient:
         """Moves a knowledge file into another folder, index entries along."""
         return await self._call("POST", "/move", MoveFileResponse.model_validate, timeout=30.0,
                                 json=MoveFileRequest(path=path, folder=folder))
-
-    async def fill_placeholder(self, url: str, path: str) -> Result[None]:
-        """The uploaded file `path` is the one `url` could not give."""
-        return await self._call("POST", "/placeholders/fill", lambda _: None,
-                                json=FillPlaceholderRequest(url=url, path=path))
 
     async def remove_placeholder(self, url: str) -> Result[None]:
         return await self._call("DELETE", "/placeholders", lambda _: None, params={"url": url})

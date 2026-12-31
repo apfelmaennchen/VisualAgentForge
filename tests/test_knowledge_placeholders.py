@@ -46,13 +46,9 @@ def test_a_url_not_loaded_leaves_a_placeholder_only_when_asked(workbench, indexi
 def test_the_uploaded_file_keeps_the_url(workbench, indexing, blocked):  # noqa: F811
     project = workbench.project
     run_tool(tool.knowledge_add, project, source=URL, folder="ontology", placeholder_if_failed=True)
-    (project.knowledge_dir / "ontology" / "paper.pdf").write_bytes(b"%PDF-1.4 x")
-    with pytest.raises(ValueError, match="not a file"):
-        placeholders.fill(project, URL, "ontology/other.pdf")
-    placeholders.fill(project, URL + "#page=2", "ontology/paper.pdf")  # either spelling
+    # The placeholder's upload dialog sends its URL with the file (either spelling)
+    knowledge_status.upload_from(project, "ontology", "paper.pdf", b"%PDF-1.4 x", URL + "#page=2")
     assert placeholders.listed(project) == [] and sources.known(project, URL) == "ontology/paper.pdf"
-    with pytest.raises(ValueError, match="No placeholder"):
-        placeholders.fill(project, URL, "ontology/paper.pdf")
 
 
 def test_a_work_file_with_its_url_fills_the_placeholder(workbench, indexing, blocked):  # noqa: F811

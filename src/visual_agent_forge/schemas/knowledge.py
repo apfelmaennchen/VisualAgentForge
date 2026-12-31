@@ -79,14 +79,6 @@ class KnowledgePlaceholderInfo(BaseModel):
     created_at: datetime | None = None
 
 
-class FillPlaceholderRequest(BaseModel):
-    """The file uploaded for a placeholder: it gets the placeholder's URL
-    as its source, the placeholder ends."""
-
-    url: str
-    path: str = Field(..., description="Relative to knowledge/, e.g. 'ontology/primer.pdf'")
-
-
 class MoveFileRequest(BaseModel):
     """A file of knowledge/ into another folder, its index entries and
     source URL along (nothing is indexed again)."""

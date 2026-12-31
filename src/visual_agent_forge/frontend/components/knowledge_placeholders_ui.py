@@ -67,11 +67,7 @@ async def upload_dialog(api_client: Any, info: KnowledgePlaceholderInfo,
             if err or result is None:
                 ui.notify(f"{e.file.name}: {err}", color="negative")
                 return
-            path = result["relative_path"].split("/", 1)[-1]  # below knowledge/
-            _, err = await api_client.knowledge.fill_placeholder(info.url, path)
-            if err:
-                ui.notify(f"{path} is saved, but kept no source: {err}", color="warning")
-            saved.append(path)
+            saved.append(result["relative_path"].split("/", 1)[-1])  # below knowledge/
             if result.get("beside"):
                 saved.append(result["beside"])
             dialog.submit(True)

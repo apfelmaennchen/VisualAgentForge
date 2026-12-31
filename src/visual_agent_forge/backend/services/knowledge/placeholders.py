@@ -15,7 +15,6 @@ Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 from __future__ import annotations
 
 from datetime import timezone
-from pathlib import Path
 
 from sqlalchemy.orm import Session
 
@@ -51,17 +50,6 @@ def listed(project: ProjectContext, folder: str = "") -> list[KnowledgePlacehold
     return [KnowledgePlaceholderInfo(url=r.url, folder=r.folder, title=r.title, error=r.error,
                                      created_at=r.created_at.replace(tzinfo=r.created_at.tzinfo or timezone.utc))
             for r in rows if not folder or r.folder == folder or r.folder.startswith(f"{folder}/")]
-
-
-def fill(project: ProjectContext, url: str, path: str) -> None:
-    """The file `path` (relative to knowledge/) is the one `url` could not
-    give: it gets the URL as its source, the placeholder ends."""
-    path = path.strip("/")
-    if not path or ".." in Path(path).parts or not (Path(project.knowledge_dir) / path).is_file():
-        raise ValueError(f"'{path}' is not a file in the knowledge folder.")
-    if not _find(project, url):
-        raise ValueError(f"No placeholder for {url}.")
-    sources.remember(project, path, url)  # ends the placeholder too
 
 
 def remove(project: ProjectContext, url: str) -> bool:

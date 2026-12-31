@@ -325,6 +325,27 @@ def save_uploads(project: ProjectContext, folder: str, files: list[tuple[str, by
     return result
 
 
+def upload_from(project: ProjectContext, folder: str, name: str, content: bytes, url: str) -> UploadResult:
+    """An upload with the URL it came from (downloaded by hand: a login, a
+    captcha; or a placeholder's file): saved like any upload, the URL kept
+    as its source, a placeholder for it ends. Raises KnowledgePathError for
+    a URL that is no web address or has a file already."""
+    url = url.strip()
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise KnowledgePathError(f"'{url}' is not a web address (http:// or https://).")
+    _, relative = resolve_folder(project, folder)
+    wanted = _check_name(name)
+    have = sources.known(project, url)
+    # The same file again (a newer version of that source) replaces it
+    if have and have != (f"{relative}/{wanted}" if relative else wanted):
+        raise KnowledgePathError(f"{url} is in the knowledge base already, as knowledge/{have}. "
+                                 "To take it again, delete that file first.")
+    result = save_uploads(project, folder, [(name, content)], url=url)
+    sources.remember(project, result.saved[0], url)
+    return result
+
+
 def add_work_file(project: ProjectContext, path: str, folder: str = "",
                   url: str | None = None) -> tuple[UploadResult, bool]:
     """Copies a file of the work folder into `folder` of knowledge/ and

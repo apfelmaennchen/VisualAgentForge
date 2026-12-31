@@ -339,16 +339,22 @@ async def upload_file(
 ):
     """Upload a new file using multipart form-data; one of that name is
     replaced. Knowledge files: any type (only some are indexed), in the
-    folder `sub_path`; nothing is indexed yet. With `source_url` (the
-    file of a placeholder) or over a file that has a URL, a file of that
-    name from another source stays and the upload gets a free name."""
+    folder `sub_path`; nothing is indexed yet. `source_url`: where the
+    file came from, kept as its source (a placeholder for it ends; a URL
+    that has another file already is refused). With it, or over a file
+    that has a URL, a file of that name from another source stays and the
+    upload gets a free name."""
     filename = Path(file.filename or "").name
     if file_type == FileType.KNOWLEDGE:
         content = await file.read()
         await file.close()
         try:
-            result = await asyncio.to_thread(
-                knowledge_status.save_uploads, project, sub_path or "", [(filename, content)], source_url)
+            if source_url and source_url.strip():
+                result = await asyncio.to_thread(
+                    knowledge_status.upload_from, project, sub_path or "", filename, content, source_url)
+            else:
+                result = await asyncio.to_thread(
+                    knowledge_status.save_uploads, project, sub_path or "", [(filename, content)])
         except (KnowledgePathError, IngestionBusy) as exc:
             raise _knowledge_error(exc) from exc
         return UploadResponse(

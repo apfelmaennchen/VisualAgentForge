@@ -34,7 +34,6 @@ from visual_agent_forge.schemas.knowledge import (
     AddWorkFileRequest,
     AddWorkFileResponse,
     FileChunks,
-    FillPlaceholderRequest,
     IndexRequest,
     IngestionState,
     KnowledgeStatus,
@@ -112,15 +111,6 @@ async def move_file_endpoint(req: MoveFileRequest, project: CurrentProject) -> M
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
     except IngestionBusy as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc
-
-
-@router.post("/placeholders/fill", status_code=status.HTTP_204_NO_CONTENT,
-             summary="The uploaded file of a source not loaded: it gets the URL, the placeholder ends")
-async def fill_placeholder(req: FillPlaceholderRequest, project: CurrentProject) -> None:
-    try:
-        await asyncio.to_thread(placeholders.fill, project, req.url, req.path)
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
 @router.delete("/placeholders", status_code=status.HTTP_204_NO_CONTENT,

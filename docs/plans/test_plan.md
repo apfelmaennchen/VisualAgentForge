@@ -4047,6 +4047,16 @@ facts belong to the session, shared ones to the project.
 - [ ] *Knowledge › Search* for `endobj` in an older project: files saved
       the old way show up; delete, add the URL again.
 
+## 2026-12-31 (h): Source URL in the upload dialog
+
+- [ ] *Upload* with *Source URL* filled in and a PDF downloaded by hand:
+      the file row shows the URL; a search hit and *Bibliography* name it.
+- [ ] Two files in one go after filling the URL: only the first gets it,
+      the field is empty again.
+- [ ] The same URL with another file: refused, naming the file that has
+      it; the same file name again: replaced, URL kept.
+- [ ] A placeholder's *Upload file* still ends the placeholder.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

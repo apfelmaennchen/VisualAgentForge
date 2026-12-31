@@ -64,6 +64,14 @@ knowledge/
   change the plan, then approve one move per sub-folder. *Synthesize
   documents* then writes one dossier per sub-folder, each from fewer
   overviews.
+- **A file you downloaded yourself** (behind a login or a captcha): the
+  upload dialog of *Knowledge › Files* has an optional field *Source URL*.
+  Filled in, the URL goes with the next file you upload and is kept as its
+  source, as for a download: search hits, dossiers and *Bibliography*
+  name it, a placeholder for it ends. A URL that has another file already
+  is refused (the same file name again replaces it, a newer version). The
+  field is empty again after each file. In the chat: give Trico the file
+  with its URL.
 - **Sources that could not be loaded** (a publisher's PDF that only a
   browser gets, a 403, a page without text): *Collect sources* leaves a
   placeholder for each in its folder (`knowledge_add` with

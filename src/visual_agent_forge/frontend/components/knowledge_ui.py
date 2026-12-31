@@ -338,21 +338,32 @@ class KnowledgeUI:
                 "A file of the same name is replaced, unless it came from a URL: then both stay and "
                 "this one gets a free name."
             ).classes("text-xs text-slate-500")
+            # Optional, but a source is worth keeping: the search hits, a
+            # dossier's references and the bibliography name it
+            source = ui.input("Source URL (optional)", placeholder="https://… where the file came from").props(
+                "dense outlined clearable").classes("w-full")
+            ui.label("Goes with the next file you upload, then the field is empty again.").classes(
+                "text-xs text-slate-500 -mt-2")
 
             async def handle(e: Any) -> None:
                 content = await e.file.read()
+                url = (source.value or "").strip() or None
                 result, err = await self.api_client.files.upload_file(
-                    "knowledge", e.file.name, content, sub_path=self.folder or None, timeout=120.0)
+                    "knowledge", e.file.name, content, sub_path=self.folder or None, timeout=120.0,
+                    source_url=url)
                 if err or result is None:
-                    ui.notify(f"{e.file.name}: {err}", color="negative")
+                    ui.notify(f"{e.file.name}: {err}", color="negative", multi_line=True)
                     return
                 path = result["relative_path"].split("/", 1)[-1]  # below knowledge/
                 saved.append(path)
                 note = " (replaced)" if result.get("replaced") else ""
                 if result.get("beside"):
-                    note = f" ({result['beside'].split('/', 1)[-1]}, from a URL, stays)"
+                    note = f" ({result['beside'].split('/', 1)[-1]}, from another source, stays)"
+                if url:
+                    note += f" · source {url}"
+                    source.value = ""
                 with done_box:
-                    ui.label(f"✔ {path}{note}").classes("text-xs text-slate-700")
+                    ui.label(f"✔ {path}{note}").classes("text-xs text-slate-700 break-all")
 
             ui.upload(multiple=True, auto_upload=True, on_upload=handle,
                       label="Drop files here or click +").props("flat bordered").classes("w-full")
