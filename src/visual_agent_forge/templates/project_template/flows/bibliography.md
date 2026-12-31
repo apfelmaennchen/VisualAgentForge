@@ -15,6 +15,12 @@ inputs:
     description: How much of each document's start the agent reads, about 260 tokens a chunk; title, authors and year are usually in the first two or three
     required: false
     default: 3
+  - name: bibtex
+    type: bool
+    label: Also as BibTeX
+    description: Also a .bib file in the run's work folder, for Typst (#bibliography), LaTeX, Pandoc or Zotero
+    required: false
+    default: false
 output: report
 steps:
   # 1. A tool step, no model: the files with their URL, date and first heading
@@ -105,7 +111,29 @@ steps:
         inputs:
           paths: "{{ steps.ask.delete }}"
 
-  # 6. Code writes the list: the model's fields, the index's URL and date
+  # 6. Optional: the same entries as BibTeX, written by code, saved in
+  #    the run's work folder
+  - id: bib
+    type: condition
+    condition: "inputs.bibtex"
+    then:
+      - id: bib_text
+        type: script
+        script: bibtex
+        execution_mode: python
+        inputs:
+          docs: "{{ steps.docs }}"
+          entries: "{{ steps.entries }}"
+          flags: "{{ steps.review.flags }}"
+          removed: "{{ steps.checked }}"
+      - id: bib_file
+        type: tool
+        tool: write_text_file
+        inputs:
+          name: "bibliography-{{ (inputs.folder | replace('knowledge/', '', 1) | trim('/') | replace('/', '-')) or 'knowledge' }}.bib"
+          text: "{{ steps.bib_text }}"
+
+  # 7. Code writes the list: the model's fields, the index's URL and date
   - id: report
     type: script
     script: bibliography
@@ -118,6 +146,7 @@ steps:
       not_loaded: "{{ steps.list.not_loaded }}"
       flags: "{{ steps.review.flags }}"
       removed: "{{ steps.checked }}"
+      bib: "{{ steps.bib }}"
 ---
 
 ### Bibliography
@@ -131,6 +160,7 @@ A list of sources without a model deciding what to read or making up a link:
 | `entries` | a loop per document: `knowledge_file_outline` and `knowledge_fetch_chunks` read its first chunks, the agent `data_extractor` (task `bibliographic_entry`) takes authors, year, title, where it appeared, DOI and kind from them; null for what the text does not say |
 | `review` | inline Python checks every file, no model: **duplicates** (the same DOI, arXiv number, also v1 beside v2 or with a prefix, URL, or title), documents **not identified** (no title found in the text, or neither authors, year nor URL), a **title that does not fit the file name** (two or more telling words in the name, none in the title or first heading), and documents **not read** (not indexed, or their entry failed). Of each duplicate group the file with a URL, then with more chunks, then with the shorter name stays |
 | `checked`, `ask`, `delete` | only when the check found something: a review with one row per file to check and its reasons, the duplicates to drop ticked; `knowledge_delete` (with `approve: true`: the review is the approval) deletes the ticked files with their index entries and URLs. Nothing ticked deletes nothing |
+| `bib`, `bib_text`, `bib_file` | with *Also as BibTeX*: inline Python writes the same entries as BibTeX (`@article` for a paper with a journal, `@book`, `@incollection`, `@techreport`, `@online` for web pages and articles with their URL and day, else `@misc`; keys like `euzenat2012ontology`; deleted files left out, kept ones with ⚠ carry their reasons in `note`), `write_text_file` saves it as `bibliography-<folder>.bib` in the run's work folder; the list names it |
 | `report` | inline Python writes the list, sorted by the first author: the fields from the model, the URL and the day from the index (a model never writes a link). An entry without a title found in the text shows the first heading or the file name, marked; files that are not indexed, and documents that failed, are named at the end. Files kept after the review carry ⚠ and their reasons, deleted ones are left out and named under *Removed* |
 
 Index the folder first (*Knowledge*), then *Flows › Run* with its name.
@@ -299,11 +329,102 @@ def _dup_anchor(path, reasons):
     return path
 
 
-def bibliography(folder, files, docs, entries, not_loaded=None, flags=None, removed=None):
+TYPES = {"book": "book", "chapter": "incollection", "report": "techreport", "web page": "online",
+         "article": "online"}
+# Characters BibTeX reads as commands; a title with & or % broke the file
+TEX = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#", "_": r"\_",
+       "{": r"\{", "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}"}
+SMALL = {"a", "an", "the", "on", "of", "in", "for", "and", "to", "from", "with", "towards", "toward", "about"}
+
+
+def _tex(text):
+    return "".join(TEX.get(c, c) for c in str(text))
+
+
+def _ascii(text):
+    import unicodedata
+    return re.sub(r"[^a-z0-9]", "", unicodedata.normalize("NFKD", str(text)).encode("ascii", "ignore")
+                  .decode().lower())
+
+
+def _key(entry, doc, taken):
+    """euzenat2012ontology: first author's last name, year, first word of
+    the title; a key taken already gets a, b, ..."""
+    authors = entry.get("authors") or []
+    last = _ascii(str(authors[0]).split(",")[0] if "," in str(authors[0]) else str(authors[0]).split()[-1]) \
+        if authors and str(authors[0]).split() else ""
+    words = [_ascii(w) for w in str(entry.get("title") or "").split()]
+    word = next((w for w in words if w and w not in SMALL), "")
+    key = (last + _ascii(entry.get("year") or "") + word) or _ascii(doc["path"].rsplit("/", 1)[-1])[:30] or "source"
+    if key[0].isdigit():
+        key = "s" + key
+    final, n = key, 0
+    while final in taken:
+        final, n = key + "abcdefghijklmnopqrstuvwxyz"[n % 26] * (n // 26 + 1), n + 1
+    taken.add(final)
+    return final
+
+
+def _after_review(flags, deleted):
+    """The reasons that still hold: a kept file's copies that were deleted
+    are no duplicates any more."""
+    current = {}
+    for path, reasons in (flags or {}).items():
+        kept = []
+        for r in reasons:
+            if r.startswith("duplicates: "):
+                left = [p for p in r.removeprefix("duplicates: ").removesuffix(" (this one stays)").split(", ")
+                        if p not in deleted]
+                if not left:
+                    continue
+                r = "duplicates: " + ", ".join(left) + " (this one stays)"
+            kept.append(r)
+        if kept:
+            current[path] = kept
+    return current
+
+
+def bibtex(docs, entries, flags=None, removed=None):
+    """The entries of the list as BibTeX: fields from the model, URL and
+    day from the index, the reasons of a file kept after the review in note."""
+    deleted = set((removed or {}).get("deleted") or []) if isinstance(removed, dict) else set()
+    flags = _after_review(flags, deleted)
+    out, taken = [], set()
+    for doc, entry in zip(docs, entries):
+        if doc["path"] in deleted or not isinstance(entry, dict) or "error" in entry:
+            continue
+        kind = entry.get("kind") or "other"
+        kind_type = "article" if kind == "paper" and entry.get("published_in") else TYPES.get(kind, "misc")
+        fields = []
+        if entry.get("authors"):
+            fields.append(("author", " and ".join(_tex(a) for a in entry["authors"])))
+        fields.append(("title", "{" + _tex(entry.get("title") or doc.get("first_heading")
+                                           or doc["path"].rsplit("/", 1)[-1]) + "}"))
+        if entry.get("year"):
+            fields.append(("year", _tex(entry["year"])))
+        if entry.get("published_in"):
+            where = {"article": "journal", "incollection": "booktitle", "book": "publisher",
+                     "techreport": "institution"}.get(kind_type, "howpublished")
+            fields.append((where, _tex(entry["published_in"])))
+        if entry.get("doi"):
+            fields.append(("doi", str(entry["doi"]).removeprefix("https://doi.org/").removeprefix("doi:").strip()))
+        if doc.get("source"):
+            fields.append(("url", doc["source"]))
+            if doc.get("retrieved_at"):
+                fields.append(("urldate", str(doc["retrieved_at"])[:10]))
+        notes = [f"file: {doc['path']}"] + [f"check: {r}" for r in flags.get(doc["path"]) or []]
+        fields.append(("note", _tex("; ".join(notes))))
+        body = ",\n".join(f"  {name} = {{{value}}}" for name, value in fields)
+        key = _key(entry, doc, taken)
+        out.append((key, f"@{kind_type}{{{key},\n{body}\n}}"))
+    return "\n\n".join(text for _, text in sorted(out)) + "\n"
+
+
+def bibliography(folder, files, docs, entries, not_loaded=None, flags=None, removed=None, bib=None):
     where = f"knowledge/{folder.replace('knowledge/', '', 1).strip('/')}" if folder else "knowledge/"
-    flags = flags or {}
     # The review's deletion (None when there was nothing to check)
     deleted = set((removed or {}).get("deleted") or []) if isinstance(removed, dict) else set()
+    shown, flags = _after_review(flags, deleted), flags or {}
     lines, failed = [], []
     for doc, entry in zip(docs, entries):
         if doc["path"] in deleted:
@@ -314,10 +435,12 @@ def bibliography(folder, files, docs, entries, not_loaded=None, flags=None, remo
             continue
         first = (entry.get("authors") or [""])[0] or entry.get("title") or doc["path"]
         line = _line(doc, entry)
-        if flags.get(doc["path"]):
-            line += " ⚠ " + "; ".join(flags[doc["path"]])
+        if shown.get(doc["path"]):
+            line += " ⚠ " + "; ".join(shown[doc["path"]])
         lines.append((str(first).lower(), line))
     out = [f"# Sources in {where}", ""]
+    if isinstance(bib, dict) and bib.get("path"):
+        out += [f"As BibTeX: `{bib['path']}`", ""]
     out += [f"- {line}" for _, line in sorted(lines)] or ["No readable documents."]
     unread = [f for f in files or [] if f not in docs and f["path"] not in deleted]
     # Sources a flow could not load wait for their file (Knowledge › Files)

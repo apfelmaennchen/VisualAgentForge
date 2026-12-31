@@ -351,6 +351,12 @@ in *Knowledge* (no agent deletes files).
   entries and URLs (tool `knowledge_delete`, which no agent has); the list
   marks the kept ones with ⚠ and names the deleted under *Removed*. A PDF
   and the web page of one paper under different titles are not found.
+  With *Also as BibTeX* it also saves the entries as
+  `bibliography-<folder>.bib` in the run's work folder (written by code:
+  `@article`, `@book`, `@online` with URL and day, ...; keys like
+  `euzenat2012ontology`; a kept file's reasons in `note`). Typst reads it
+  directly (`#bibliography("bibliography-ontology.bib")`, cite with
+  `@euzenat2012ontology`), as do LaTeX, Pandoc and Zotero.
 
 Settings: [configuration](../reference/configuration.md#app-settings).
 

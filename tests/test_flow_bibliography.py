@@ -141,6 +141,8 @@ def test_the_review_deletes_the_ticked_duplicate_and_flags_the_rest(project):  #
     db.close()
     report = run.results["report"]
     assert "a_1201.4089v2.pdf` ⚠" not in report and "J. Euzenat" not in report
+    # Its copy deleted, the kept paper is no duplicate any more
+    assert next(line for line in report.splitlines() if "Euzenat & Pavel" in line).endswith("`papers/ontology.pdf`")
     assert "## Removed\n\n- `papers/a_1201.4089v2.pdf`: duplicate of papers/ontology.pdf" in report
     assert "`papers/The_Basic_Formal_Ontology_BFO.pdf` ⚠ title 'Urban and Regional Innovation Research' does not " \
            "fit the file name" in report
@@ -163,3 +165,41 @@ def test_nothing_to_check_asks_nothing(project):  # noqa: F811
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.COMPLETED, run.error
     assert "⚠" not in run.results["report"] and "Euzenat" in run.results["report"]
+
+
+def test_bibtex_is_written_and_typst_cites_from_it(project, tmp_path):  # noqa: F811
+    import typst
+
+    more = ("papers/a_1201.4089v2.pdf", "papers/The_Basic_Formal_Ontology_BFO.pdf")
+    _knowledge(project, more)
+    ENTRIES["papers/The_Basic_Formal_Ontology_BFO.pdf"]["title"] = "Urban & Regional {Innovation} 100% Research_2"
+    try:
+        flow = load(project, "bibliography")
+        executor = FlowExecutorService()
+        executor.register_custom_handler(StepType.AGENT, EntryAgent())
+        run = FlowRunState(execution_id="r", flow_id=flow.id, session_id="s",
+                           inputs=start_inputs(flow, {"folder": "knowledge/papers", "bibtex": True}))
+        asyncio.run(executor.execute(run, flow, project))
+        answer_review(executor, run, flow, project, "checked.then.ask", {"delete": ["papers/a_1201.4089v2.pdf"]})
+    finally:
+        ENTRIES["papers/The_Basic_Formal_Ontology_BFO.pdf"]["title"] = "Urban and Regional Innovation Research"
+    saved = run.results["bib"]["path"]
+    assert saved.endswith("/bibliography-papers.bib") and f"As BibTeX: `{saved}`" in run.results["report"]
+    bib = (Path(project.path) / saved).read_text(encoding="utf-8")
+    assert bib.startswith("@misc{author2019urban,")
+    assert bib.split("\n\n")[1].startswith(
+        "@article{euzenat2012ontology,\n  author = {Jérôme Euzenat and Pavel Shvaiko},\n  title = {{Ontology Matching: State of the Art and Future Challenges}},\n  year = {2012},\n"
+                          "  journal = {IEEE Transactions on Knowledge and Data Engineering},\n"
+                          "  doi = {10.1109/TKDE.2011.253},\n  url = {https://arxiv.org/pdf/1201.4089v3.pdf},\n"
+                          "  urldate = {")
+    assert "a\\_1201" not in bib and "a_1201" not in bib  # deleted, and no longer a duplicate of the kept one
+    assert r"title = {{Urban \& Regional \{Innovation\} 100\% Research\_2}}" in bib
+    assert "check: title 'Urban" in bib  # kept after the review: the reason goes along
+    assert "@misc{readingnotes" not in bib and "@misc{notesmd," in bib  # nothing identifying: the file name
+    assert bib.count("@") == 3 and "broken" not in bib.replace("file: papers/broken", "")
+
+    # Typst reads it (its own BibTeX parser) and cites from it
+    (tmp_path / "refs.bib").write_text(bib, encoding="utf-8")
+    (tmp_path / "main.typ").write_text('@euzenat2012ontology\n#bibliography("refs.bib")\n', encoding="utf-8")
+    pdf = typst.compile(str(tmp_path / "main.typ"), root=str(tmp_path))
+    assert pdf.startswith(b"%PDF")

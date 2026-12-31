@@ -4017,6 +4017,9 @@ facts belong to the session, shared ones to the project.
       ticked are gone from *Knowledge › Files*, the unticked carry ⚠.
 - [ ] Nothing ticked: nothing deleted, all marked. A folder without
       findings: no review, the list at once.
+- [ ] *Also as BibTeX* on: `bibliography-ontology.bib` beside the run
+      (named in the list); import it into Zotero, or cite two keys from
+      it in a Typst document: authors, titles and URLs as in the list.
 
 ## Worth writing down while testing
 
