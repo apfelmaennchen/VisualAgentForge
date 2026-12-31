@@ -23,6 +23,7 @@ from nicegui import ui
 
 from visual_agent_forge.frontend.components.dashboard import ago, plural, size
 from visual_agent_forge.frontend.components.definition_files import add_button, delete_button
+from visual_agent_forge.frontend.components.knowledge_move_ui import move_dialog
 from visual_agent_forge.frontend.components.knowledge_placeholders_ui import placeholder_row
 from visual_agent_forge.schemas.knowledge import (
     SUPPORTED_SUFFIXES,
@@ -634,6 +635,11 @@ class KnowledgeUI:
             ui.label(ago(info.indexed_at) if info.indexed_at else "").classes(
                 "text-xs text-slate-500 w-20 flex-none text-right whitespace-nowrap"
             ).tooltip("indexed")
+            if info.status not in ("missing", "outside"):
+                ui.button(icon="drive_file_move").props("flat round dense size=sm color=grey-6").tooltip(
+                    "Move to another folder (index entries and source URL go along)"
+                ).on("click.stop", lambda i=info: move_dialog(
+                    self.api_client, i, self.status.folders if self.status else [], lambda: self.refresh(force=True)))
             ui.button(icon="delete_outline").props("flat round dense size=sm color=grey-6").tooltip(
                 "Delete the file and its index entries" if info.status != "missing"
                 else "Remove from the index"

@@ -3991,6 +3991,14 @@ facts belong to the session, shared ones to the project.
       out and named in the review.
 - [ ] Delete the folder: its placeholders go with it.
 
+## 2026-12-31 (c): Move a knowledge file
+
+- [ ] *Knowledge › Files*, an indexed PDF with a URL: folder icon, another
+      folder, *Move*: it is there, still "indexed", with its URL; *Update
+      index* indexes nothing; a search limited to the new folder finds it.
+- [ ] Move onto a file of the same name: refused, both stay. During an
+      index update: refused with "Wait until …".
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

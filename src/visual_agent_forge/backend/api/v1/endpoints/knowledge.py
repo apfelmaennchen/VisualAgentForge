@@ -25,6 +25,7 @@ from visual_agent_forge.backend.services.knowledge.knowledge_status import (
     file_chunks,
     ingestion_tracker,
     knowledge_status,
+    move_file,
 )
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.knowledge import (
@@ -37,6 +38,8 @@ from visual_agent_forge.schemas.knowledge import (
     IndexRequest,
     IngestionState,
     KnowledgeStatus,
+    MoveFileRequest,
+    MoveFileResponse,
     SearchHit,
     SearchRequest,
 )
@@ -98,6 +101,17 @@ async def add_web_page(req: AddWebPageRequest, project: CurrentProject) -> AddWe
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"Could not load the page: {exc}") from exc
     return AddWebPageResponse(path=result.saved[0], title=page.title, source=page.url, wikipedia=page.wikipedia,
                               characters=len(page.markdown), replaced=bool(result.replaced), indexing=indexing)
+
+
+@router.post("/move", response_model=MoveFileResponse,
+             summary="Move a file into another folder, with its index entries and source URL")
+async def move_file_endpoint(req: MoveFileRequest, project: CurrentProject) -> MoveFileResponse:
+    try:
+        return MoveFileResponse(path=await asyncio.to_thread(move_file, project, req.path, req.folder))
+    except KnowledgePathError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except IngestionBusy as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
 
 @router.post("/placeholders/fill", status_code=status.HTTP_204_NO_CONTENT,

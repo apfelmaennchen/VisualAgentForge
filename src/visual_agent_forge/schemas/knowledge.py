@@ -87,6 +87,18 @@ class FillPlaceholderRequest(BaseModel):
     path: str = Field(..., description="Relative to knowledge/, e.g. 'ontology/primer.pdf'")
 
 
+class MoveFileRequest(BaseModel):
+    """A file of knowledge/ into another folder, its index entries and
+    source URL along (nothing is indexed again)."""
+
+    path: str = Field(..., description="Relative to knowledge/, e.g. 'sources/primer.pdf'")
+    folder: str = Field(..., description="Folder of knowledge/ to move it to, '' for the top")
+
+
+class MoveFileResponse(BaseModel):
+    path: str = Field(..., description="The new path, relative to knowledge/")
+
+
 class FolderInfo(BaseModel):
     """A folder of knowledge/ ('' is the folder itself) with the files in it
     and its sub-folders."""

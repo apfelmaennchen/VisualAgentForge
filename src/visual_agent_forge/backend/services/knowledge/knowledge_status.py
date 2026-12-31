@@ -17,7 +17,7 @@ import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import func
+from sqlalchemy import func, text
 
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.core.logger import logger
@@ -326,6 +326,52 @@ def delete_file(project: ProjectContext, path: str) -> None:
         db.close()
     target.unlink(missing_ok=True)
     logger.info(f"Knowledge: deleted {relative} ({project.slug}).")
+
+
+def move_file(project: ProjectContext, path: str, folder: str) -> str:
+    """Moves a file into another folder of knowledge/ and its index entries
+    along (chunks, vectors, full text, record, source URL): nothing is cut
+    or embedded again. Moved outside VAF, the file counted as deleted and
+    new, lost its URL and was indexed again. Returns the new path."""
+    _not_while_indexing(project)
+    source, relative = _file_path(project, path)
+    if not source.is_file():
+        raise KnowledgePathError(f"'{relative}' is not a file in the knowledge folder.")
+    target_dir, target_folder = resolve_folder(project, folder)
+    current = relative.rsplit("/", 1)[0] if "/" in relative else ""
+    if target_folder == current:
+        raise KnowledgePathError(f"'{relative}' is in {target_folder or 'knowledge/'} already.")
+    new = f"{target_folder}/{source.name}" if target_folder else source.name
+    target = target_dir / source.name
+    if target.exists():
+        raise KnowledgePathError(f"knowledge/{target_folder or ''} has a file named '{source.name}' already; "
+                                 "delete or rename one of them first.")
+    # A rename keeps the modification time, so the record still matches
+    # the file and it stays "indexed"
+    shutil.move(str(source), str(target))
+    db = get_session_by_path(project.db_path)
+    try:
+        conn = db.connection()
+        moved = {"old": relative, "new": new}
+        for table in ("chunks", "chunks_tri", "knowledge_files", "knowledge_sources"):
+            conn.execute(text(f"UPDATE {table} SET file_path = :new WHERE file_path = :old"), moved)
+        # The vector table exists once the first file was embedded. By
+        # chunk_id: sqlite-vec 0.1.9 refuses an UPDATE that selects rows by
+        # a metadata column ("expected int8, but a float32 vector")
+        if conn.execute(text("SELECT 1 FROM sqlite_master WHERE name = 'vec_chunks'")).first():
+            ids = [row[0] for row in conn.execute(text("SELECT id FROM chunks WHERE file_path = :new"), moved)]
+            if ids:
+                conn.execute(text("UPDATE vec_chunks SET file_path = :new WHERE chunk_id = :id"),
+                             [{"new": new, "id": cid} for cid in ids])
+        db.commit()
+    except Exception:
+        db.rollback()
+        shutil.move(str(target), str(source))  # the file back to where the index has it
+        raise
+    finally:
+        db.close()
+    logger.info(f"Knowledge: moved {relative} to {new} ({project.slug}).")
+    return new
 
 
 def create_folder(project: ProjectContext, path: str) -> str:

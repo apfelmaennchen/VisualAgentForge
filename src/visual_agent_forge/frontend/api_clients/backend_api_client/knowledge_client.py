@@ -19,6 +19,8 @@ from visual_agent_forge.schemas.knowledge import (
     IndexRequest,
     IngestionState,
     KnowledgeStatus,
+    MoveFileRequest,
+    MoveFileResponse,
     SearchHit,
     SearchRequest,
 )
@@ -60,6 +62,11 @@ class KnowledgeClient:
         """Loads a web page into knowledge/ and starts indexing it."""
         return await self._call("POST", "/web", AddWebPageResponse.model_validate, timeout=90.0,
                                 json=AddWebPageRequest(url=url, folder=folder))
+
+    async def move_file(self, path: str, folder: str) -> Result[MoveFileResponse]:
+        """Moves a knowledge file into another folder, index entries along."""
+        return await self._call("POST", "/move", MoveFileResponse.model_validate, timeout=30.0,
+                                json=MoveFileRequest(path=path, folder=folder))
 
     async def fill_placeholder(self, url: str, path: str) -> Result[None]:
         """The uploaded file `path` is the one `url` could not give."""
