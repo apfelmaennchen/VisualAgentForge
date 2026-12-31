@@ -3998,6 +3998,9 @@ facts belong to the session, shared ones to the project.
       index* indexes nothing; a search limited to the new folder finds it.
 - [ ] Move onto a file of the same name: refused, both stay. During an
       index update: refused with "Wait until …".
+- [ ] *Select all* in a folder of 30 sources, untick two, *Move…* into
+      another folder: 28 moved, still indexed; a name taken there is
+      named in a red note, that file stays.
 
 ## Worth writing down while testing
 

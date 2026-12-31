@@ -44,8 +44,8 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-31
 
-- *Knowledge › Files* moves a file to another folder (folder icon on its
-  row): it stays indexed and keeps its source URL, nothing is embedded
+- *Knowledge › Files* moves files to another folder (folder icon on a
+  row, or several ticked and *Move…*): they stay indexed and keep their source URLs, nothing is embedded
   again ([knowledge](concepts/knowledge.md)).
 - A source *Collect sources* could not load (paywall, 403, no text) waits
   as a placeholder in its folder: *Knowledge › Files* lists it with URL

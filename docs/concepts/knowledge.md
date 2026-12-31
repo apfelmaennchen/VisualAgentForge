@@ -38,11 +38,13 @@ knowledge/
   (add them again from their URL to get it). `knowledge_list_files` lists
   the files of a folder with their URL and the day each was taken, for a
   list of sources.
-- **Moving a file** to another folder: the folder icon on its row in
-  *Knowledge › Files*, then the folder. Its chunks, vectors and source URL
-  go along, so it stays indexed and keeps its URL; nothing is embedded
-  again. A file of the same name in the target folder is not replaced
-  (the move is refused), and nothing moves while an index update runs.
+- **Moving files** to another folder: the folder icon on a file's row in
+  *Knowledge › Files*, then the folder; for several, tick them (or
+  *Select all*) and *Move…* above the list. Each file's chunks, vectors
+  and source URL go along, so it stays indexed and keeps its URL; nothing is embedded
+  again. A file of the same name in the target folder is not replaced:
+  that file stays and is named, the others move; nothing moves while an
+  index update runs.
   Moved in the file manager instead, a file counts as deleted and new:
   it loses its URL and is indexed again.
 - **Sources that could not be loaded** (a publisher's PDF that only a
