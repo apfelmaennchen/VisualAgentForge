@@ -44,7 +44,8 @@ from visual_agent_forge.frontend.components import project_events
 from visual_agent_forge.frontend.components.chat_ui import ChatUI
 from visual_agent_forge.frontend.components.view_memory import forget, recall, remember
 from visual_agent_forge.frontend.components.dashboard import DashboardUI
-from visual_agent_forge.frontend.components.knowledge_ui import KnowledgeUI, render_source
+from visual_agent_forge.frontend.components.knowledge_chunks_ui import render_source
+from visual_agent_forge.frontend.components.knowledge_ui import KnowledgeUI
 from visual_agent_forge.frontend.components.event_bus import bus
 from visual_agent_forge.frontend.components.trico_welcome import render_welcome
 from visual_agent_forge.frontend.components.flow_ui import FlowUI
