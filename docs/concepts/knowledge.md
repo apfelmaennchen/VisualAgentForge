@@ -38,6 +38,10 @@ knowledge/
   (add them again from their URL to get it). `knowledge_list_files` lists
   the files of a folder with their URL and the day each was taken, for a
   list of sources.
+- **A PDF behind a page URL** (`arxiv.org/pdf/2507.15917`, no `.pdf` at
+  the end) is kept as the PDF it is (`2507.15917.pdf`), whether it comes
+  through the globe icon, `knowledge_add` or *Collect sources*; another
+  binary file there is refused with a hint to upload it.
 - **Files of the same name from different sources** both stay: many
   publishers call their PDFs `article.pdf` or `fulltext.pdf`, and a page
   title like "Introduction" is common. A file from another URL (or one

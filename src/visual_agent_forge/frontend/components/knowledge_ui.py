@@ -394,7 +394,8 @@ class KnowledgeUI:
                 added.append(result.path)
                 note = " (replaced)" if result.replaced else ""
                 with done_box:
-                    ui.label(f"✔ {result.title} → {result.path}{note}, {result.characters:,} characters").classes(
+                    size = f", {result.characters:,} characters" if result.characters else " (a PDF, read when indexed)"
+                    ui.label(f"✔ {result.title} → {result.path}{note}{size}").classes(
                         "text-xs text-slate-700")
                 url.value = ""
 

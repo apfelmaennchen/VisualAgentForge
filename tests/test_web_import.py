@@ -190,3 +190,35 @@ def test_the_endpoint_saves_into_the_folder_and_starts_indexing(project, pages, 
     assert err is None and added.path == "baking/Sourdough basics.md" and added.indexing and not added.wikipedia
     assert added.characters > 500 and started == ["baking"]
     assert refused is None and "192.168.1.1" in refusal
+
+
+def test_a_pdf_behind_a_page_url_is_kept_as_a_pdf(project, monkeypatch, capsys):
+    """arxiv.org/pdf/2507.15917 has no '.pdf': its bytes were read as a page
+    and saved as 'arxiv.org.md', 167 chunks of PDF syntax."""
+    import fitz
+
+    doc = fitz.open()
+    doc.new_page().insert_text((72, 72), "Ontology engineering with large language models")
+    pdf = doc.tobytes()
+    served = {"https://arxiv.org/pdf/2507.15917": pdf, "https://files.example/get?id=7": b"PK\x03\x04\x00\x00zip"}
+    monkeypatch.setattr(web_import, "fetch_page", lambda url, project: served.get(url))
+
+    assert cli.main(["knowledge", "add", "https://arxiv.org/pdf/2507.15917", "--folder", "ontology"]) == cli.EXIT_OK
+    out = capsys.readouterr().out
+    assert f"2507.15917: knowledge/ontology/2507.15917.pdf, a PDF of {len(pdf):,} bytes" in out and "1 indexed" in out
+    assert (project / "knowledge" / "ontology" / "2507.15917.pdf").read_bytes() == pdf
+    assert not list((project / "knowledge").rglob("*.md"))
+
+    from visual_agent_forge.backend.forge.tools.library.knowledge_search import with_knowledge
+    from visual_agent_forge.backend.services.knowledge import sources
+    from visual_agent_forge.backend.services.knowledge.knowledge_service import get_chunks_for_file
+
+    resolved = cli.resolve_project(None)
+    chunks = with_knowledge(resolved, lambda db: get_chunks_for_file(db, "ontology/2507.15917.pdf"))
+    text = " ".join(c["content"] if isinstance(c, dict) else c.content for c in chunks)
+    assert "Ontology engineering with large language models" in text and "endobj" not in text
+    assert sources.known(resolved, "https://arxiv.org/pdf/2507.15917") == "ontology/2507.15917.pdf"
+
+    # Another binary file behind a page URL is refused, not saved as text
+    with pytest.raises(ValueError, match="is a file, not a web page"):
+        web_import.fetch("https://files.example/get?id=7", None)

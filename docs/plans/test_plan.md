@@ -4038,6 +4038,15 @@ facts belong to the session, shared ones to the project.
 - [ ] *Upload* of your own `notes.md` over your `notes.md`: replaced, as
       before.
 
+## 2026-12-31 (g): A PDF behind a page URL
+
+- [ ] Globe icon with `https://arxiv.org/pdf/2507.15917`: saved as
+      `2507.15917.pdf` with its URL, indexed with the paper's text.
+- [ ] *Collect sources* keeping an arXiv `/pdf/` link: a `.pdf` in the
+      folder, not `arxiv.org.md`.
+- [ ] *Knowledge › Search* for `endobj` in an older project: files saved
+      the old way show up; delete, add the URL again.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

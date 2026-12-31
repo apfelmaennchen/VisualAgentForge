@@ -96,7 +96,8 @@ async def cmd_knowledge_add(args) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_FAILED
     replaced = " (replaced the earlier copy)" if result.replaced else ""
-    print(f"{page.title}: knowledge/{result.saved[0]}, {len(page.markdown)} characters{replaced}")
+    size = f"{len(page.markdown)} characters" if page.pdf is None else f"a PDF of {len(page.pdf):,} bytes"
+    print(f"{page.title}: knowledge/{result.saved[0]}, {size}{replaced}")
     args.force = False
     return await cmd_knowledge_reindex(args)
 

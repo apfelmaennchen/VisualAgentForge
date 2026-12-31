@@ -44,6 +44,12 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-31
 
+- A PDF behind a URL without `.pdf` (`arxiv.org/pdf/2507.15917`) was saved
+  as a web page: its raw bytes as `arxiv.org.md`, chunks of PDF syntax,
+  no title for *Bibliography*. It is now kept as `2507.15917.pdf` and read
+  like any PDF; other binary files behind a page URL are refused
+  ([knowledge](concepts/knowledge.md)). Find files saved the old way with
+  *Knowledge › Search* for `endobj`, delete them and add their URL again.
 - A file of the same name from another source no longer replaces one in
   the knowledge base (`article.pdf` from two publishers, two pages titled
   "Introduction"): the new one gets the URL's host in its name,
