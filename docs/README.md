@@ -44,6 +44,11 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2026-12-31
 
+- *Restart from here* was greyed out on a step added to a flow after the
+  run passed that point (*Bibliography*'s new `merged`): such a step can
+  be restarted from now ([flows](concepts/flows.md)). For a waiting
+  *Bibliography* run: copy the new flow file, restart at `merged`; the
+  documents are not read again.
 - **Metadata of knowledge files**: the pencil of a file row in
   *Knowledge › Files* opens title, authors, year, kind, where it appeared,
   DOI and URL, beside the file's chunks. *Bibliography* takes saved data as

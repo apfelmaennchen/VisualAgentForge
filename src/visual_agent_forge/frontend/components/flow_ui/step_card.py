@@ -295,7 +295,7 @@ class StepCard:
                 self.expansion.value = True
 
         if hasattr(self, "restart_button"):
-            self.restart_button.set_enabled(can_restart and state is not None)
+            self.restart_button.set_enabled(can_restart)
 
         # Live agent stream: reset per job (a retry is a new job)
         job_id = state.job_id if state else None

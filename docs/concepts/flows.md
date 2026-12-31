@@ -1138,7 +1138,9 @@ mail. The consistency check reports an `output` that names an unknown step.
   a review waits, *Resume* and *Submit* say so instead of going on: a step
   added before the review would otherwise run after your approval, a
   version you never saw. *Restart from a step* takes the flow as it is
-  now (earlier results are kept), or start it again. Agent and task files
+  now (earlier results are kept), or start it again. A step added to the
+  flow before where the run got can be restarted from too (its card has
+  no state yet): the steps after it run again, the earlier results stay. Agent and task files
   are read when their step runs: a corrected agent counts for the steps
   still to come.
 - **What an agent step cost:** its card's header shows the model, the

@@ -262,3 +262,34 @@ def test_kept_files_are_marked_and_checked_data_is_taken_as_it_is(project):  # n
     db = get_session_by_path(project.db_path)
     assert "notes.md" not in file_metadata.of(db)
     db.close()
+
+
+def test_a_run_from_before_merged_restarts_at_it_without_reading_again(project):  # noqa: F811
+    """A run waiting at its review when 'to_read' and 'merged' were added to
+    the flow: restarted at 'merged', the model's entries of that run are
+    used, no document is read again."""
+    from visual_agent_forge.frontend.components.flow_ui.flow_ui import inserted_steps
+
+    _knowledge(project)
+    flow = load(project, "bibliography")
+    executor, agent = FlowExecutorService(), EntryAgent()
+    executor.register_custom_handler(StepType.AGENT, agent)
+    run = FlowRunState(execution_id="old", flow_id=flow.id, session_id="old",
+                       inputs=start_inputs(flow, {"folder": "papers"}))
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
+    # As the older flow left it: no to_read, no merged, waiting at the review
+    ids = [s.id for s in flow.steps]
+    for step in ("to_read", "merged"):
+        run.results.pop(step)
+        del run.steps[step]
+    assert inserted_steps(ids, run.steps) == {"to_read", "merged"}
+    assert inserted_steps(ids, {"list": 1}) == set()  # not reached yet: no restart there
+    calls = len(agent.calls)
+    run.top_level_steps = ids
+    run.purge_from(ids.index("merged"))
+    asyncio.run(executor.execute(run, flow, project))
+    assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
+    answer_review(executor, run, flow, project, "checked.then.ask", {"delete": []})
+    assert run.status is FlowRunStatus.COMPLETED, run.error
+    assert len(agent.calls) == calls and "Euzenat" in run.results["report"]
