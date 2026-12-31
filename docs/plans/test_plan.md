@@ -4001,6 +4001,11 @@ facts belong to the session, shared ones to the project.
 - [ ] *Select all* in a folder of 30 sources, untick two, *Move…* into
       another folder: 28 moved, still indexed; a name taken there is
       named in a red note, that file stays.
+- [ ] Trico, a folder of 100 sources: "sort knowledge/ontology by subject
+      into sub-folders". He proposes folders with their files (from
+      `knowledge_list_files`), takes changes, then asks to approve one
+      `knowledge_move` per folder; afterwards each sub-folder's files are
+      indexed with their URLs, and a refused name is reported.
 
 ## Worth writing down while testing
 

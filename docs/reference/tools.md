@@ -1,13 +1,13 @@
 # Tool reference
 
-**All 59 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
+**All 60 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
 
 How agents get tools, approvals and the safety rules: [concepts/tools.md](../concepts/tools.md). Settings: [configuration](configuration.md#project-settings).
 
 - **Mail:** [`imap_read_emails`](#imap_read_emails), [`imap_set_flags`](#imap_set_flags), [`imap_move_email`](#imap_move_email), [`imap_create_folder`](#imap_create_folder), [`imap_delete_email`](#imap_delete_email), [`imap_list_folders`](#imap_list_folders), [`imap_download_attachments`](#imap_download_attachments), [`smtp_send_email`](#smtp_send_email)
 - **Spreadsheets:** [`analyze_tabular_file`](#analyze_tabular_file), [`add_tabular_column`](#add_tabular_column), [`append_tabular_rows`](#append_tabular_rows), [`compare_tabular_files`](#compare_tabular_files), [`update_tabular_file_cell`](#update_tabular_file_cell), [`search_tabular_file_rows`](#search_tabular_file_rows), [`batch_update_tabular_rows`](#batch_update_tabular_rows)
 - **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`read_file`](#read_file), [`write_text_file`](#write_text_file), [`edit_text_file`](#edit_text_file), [`render_typst`](#render_typst), [`markdown_to_pdf`](#markdown_to_pdf), [`apply_text_edits`](#apply_text_edits), [`compare_texts`](#compare_texts), [`split_text`](#split_text), [`merge_texts`](#merge_texts), [`move_file`](#move_file), [`list_files`](#list_files), [`ocr_image_file`](#ocr_image_file)
-- **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_list_files`](#knowledge_list_files), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window), [`knowledge_file_outline`](#knowledge_file_outline), [`knowledge_fetch_chunks`](#knowledge_fetch_chunks), [`knowledge_add`](#knowledge_add)
+- **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_list_files`](#knowledge_list_files), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window), [`knowledge_file_outline`](#knowledge_file_outline), [`knowledge_fetch_chunks`](#knowledge_fetch_chunks), [`knowledge_add`](#knowledge_add), [`knowledge_move`](#knowledge_move)
 - **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`openalex_search`](#openalex_search), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
 - **Places:** [`geocode_search`](#geocode_search), [`route_planner`](#route_planner)
 - **Agent helpers:** [`get_current_datetime`](#get_current_datetime), [`calculator`](#calculator), [`load_skill_profile`](#load_skill_profile), [`load_skill_resource`](#load_skill_resource), [`memory_store_fact`](#memory_store_fact), [`memory_retrieve_fact`](#memory_retrieve_fact), [`memory_list_keys`](#memory_list_keys), [`memory_delete_fact`](#memory_delete_fact), [`session_history_search`](#session_history_search), [`session_history_read`](#session_history_read), [`run_sub_agent`](#run_sub_agent), [`list_flows`](#list_flows), [`start_flow`](#start_flow), [`get_flow_run`](#get_flow_run), [`check_flow_draft`](#check_flow_draft), [`flow_building_blocks`](#flow_building_blocks)
@@ -468,6 +468,17 @@ Takes a source into the project's knowledge base, so later searches find it: a w
 | `url` | text |  |  | With a work file: the URL it was taken from (e.g. downloaded by hand after a placeholder); kept as its source and ends that placeholder |
 | `placeholder_if_failed` | true/false |  | `False` | With a URL that cannot be loaded: leave a placeholder in the folder (shown in Knowledge › Files with the URL and the error, where the person uploads the file) and still fail |
 | `title` | text |  |  | The title a placeholder shows (with placeholder_if_failed) |
+
+### `knowledge_move`
+
+Moves files of the knowledge base into another folder, e.g. to sort a large folder by subject. Each file keeps its index entries and source URL, nothing is indexed again; the folder is created if missing. A file whose name is taken in the target stays where it is and is named under failed; the others move. Not while an index update runs.
+
+**Approval:** always · **Data in flows:** {folder, moved: [{from, to}], failed: [{path, error}]}
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `paths` | list of text | yes |  | Files to move, as knowledge_list_files gives them, e.g. ['ontology/owl-primer.pdf'] |
+| `folder` | text | yes |  | Target folder in knowledge/, e.g. 'ontology/reasoning'; '' for the top level |
 
 ## Web
 

@@ -46,7 +46,9 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 - *Knowledge › Files* moves files to another folder (folder icon on a
   row, or several ticked and *Move…*): they stay indexed and keep their source URLs, nothing is embedded
-  again ([knowledge](concepts/knowledge.md)).
+  again ([knowledge](concepts/knowledge.md)). Trico does the same with
+  his new tool `knowledge_move` (asks first), e.g. to sort a large folder
+  into sub-folders by subject for one dossier each.
 - A source *Collect sources* could not load (paywall, 403, no text) waits
   as a placeholder in its folder: *Knowledge › Files* lists it with URL
   and error, *Upload file* takes the file you downloaded by hand and keeps

@@ -46,7 +46,12 @@ knowledge/
   that file stays and is named, the others move; nothing moves while an
   index update runs.
   Moved in the file manager instead, a file counts as deleted and new:
-  it loses its URL and is indexed again.
+  it loses its URL and is indexed again. Trico sorts a folder for you
+  with `knowledge_move` ("sort knowledge/ontology by subject"): he
+  proposes sub-folders with their files from their first headings, you
+  change the plan, then approve one move per sub-folder. *Synthesize
+  documents* then writes one dossier per sub-folder, each from fewer
+  overviews.
 - **Sources that could not be loaded** (a publisher's PDF that only a
   browser gets, a 403, a page without text): *Collect sources* leaves a
   placeholder for each in its folder (`knowledge_add` with
