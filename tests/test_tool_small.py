@@ -221,7 +221,7 @@ FILE_TOOLS = {
     "knowledge_search": "test_tool_knowledge_memory_skills",  # sub_path: DB filter
     "knowledge_move": "test_tool_knowledge_move",
     "knowledge_delete": "test_tool_knowledge_move",
-    "knowledge_mark": "test_tool_knowledge_move",
+    "knowledge_metadata": "test_tool_knowledge_move",
     "move_file": "test_tool_filing",
     "list_files": "test_tool_filing",
 }

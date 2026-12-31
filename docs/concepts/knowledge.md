@@ -372,8 +372,10 @@ in *Knowledge* (no agent deletes files).
   entries and URLs (tool `knowledge_delete`, which no agent has); the list
   marks the kept ones with ⚠ and names the deleted under *Removed*. The
   kept ones are also marked **needs attention** in *Knowledge › Files*
-  (tool `knowledge_mark`): there the file's chunks are on the right, the
-  pencil opens its metadata. A PDF and the web page of one paper under
+  (tool `knowledge_metadata`): there the file's chunks are on the right,
+  the pencil opens its metadata. What the model read from every file is
+  kept too: the row shows "read: title · authors · year", the dialog
+  starts from it, the next run reads the file again and updates it. A PDF and the web page of one paper under
   different titles are not found.
   **Metadata a person checked** is taken as it is: the pencil (✎) of a
   file row in *Knowledge › Files* opens title, authors, year, kind,

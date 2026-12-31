@@ -7,7 +7,7 @@ How agents get tools, approvals and the safety rules: [concepts/tools.md](../con
 - **Mail:** [`imap_read_emails`](#imap_read_emails), [`imap_set_flags`](#imap_set_flags), [`imap_move_email`](#imap_move_email), [`imap_create_folder`](#imap_create_folder), [`imap_delete_email`](#imap_delete_email), [`imap_list_folders`](#imap_list_folders), [`imap_download_attachments`](#imap_download_attachments), [`smtp_send_email`](#smtp_send_email)
 - **Spreadsheets:** [`analyze_tabular_file`](#analyze_tabular_file), [`add_tabular_column`](#add_tabular_column), [`append_tabular_rows`](#append_tabular_rows), [`compare_tabular_files`](#compare_tabular_files), [`update_tabular_file_cell`](#update_tabular_file_cell), [`search_tabular_file_rows`](#search_tabular_file_rows), [`batch_update_tabular_rows`](#batch_update_tabular_rows)
 - **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`read_file`](#read_file), [`write_text_file`](#write_text_file), [`edit_text_file`](#edit_text_file), [`render_typst`](#render_typst), [`markdown_to_pdf`](#markdown_to_pdf), [`apply_text_edits`](#apply_text_edits), [`compare_texts`](#compare_texts), [`split_text`](#split_text), [`merge_texts`](#merge_texts), [`move_file`](#move_file), [`list_files`](#list_files), [`ocr_image_file`](#ocr_image_file)
-- **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_list_files`](#knowledge_list_files), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window), [`knowledge_file_outline`](#knowledge_file_outline), [`knowledge_fetch_chunks`](#knowledge_fetch_chunks), [`knowledge_add`](#knowledge_add), [`knowledge_move`](#knowledge_move), [`knowledge_delete`](#knowledge_delete), [`knowledge_mark`](#knowledge_mark)
+- **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_list_files`](#knowledge_list_files), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window), [`knowledge_file_outline`](#knowledge_file_outline), [`knowledge_fetch_chunks`](#knowledge_fetch_chunks), [`knowledge_add`](#knowledge_add), [`knowledge_move`](#knowledge_move), [`knowledge_delete`](#knowledge_delete), [`knowledge_metadata`](#knowledge_metadata)
 - **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`openalex_search`](#openalex_search), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
 - **Places:** [`geocode_search`](#geocode_search), [`route_planner`](#route_planner)
 - **Agent helpers:** [`get_current_datetime`](#get_current_datetime), [`calculator`](#calculator), [`load_skill_profile`](#load_skill_profile), [`load_skill_resource`](#load_skill_resource), [`memory_store_fact`](#memory_store_fact), [`memory_retrieve_fact`](#memory_retrieve_fact), [`memory_list_keys`](#memory_list_keys), [`memory_delete_fact`](#memory_delete_fact), [`session_history_search`](#session_history_search), [`session_history_read`](#session_history_read), [`run_sub_agent`](#run_sub_agent), [`list_flows`](#list_flows), [`start_flow`](#start_flow), [`get_flow_run`](#get_flow_run), [`check_flow_draft`](#check_flow_draft), [`flow_building_blocks`](#flow_building_blocks)
@@ -490,15 +490,16 @@ Deletes files of the knowledge base with their index entries and source URLs, as
 |---|---|---|---|---|
 | `paths` | list of text | yes |  | Files to delete, as knowledge_list_files gives them, e.g. ['ontology/a_2406.08223v2.pdf'] |
 
-### `knowledge_mark`
+### `knowledge_metadata`
 
-Marks files of the knowledge base 'needs attention' with a reason, for the person to look at in Knowledge › Files (where they correct the file's title, authors, year and URL, or confirm it). Files under checked (looked at again and found fine) lose an earlier mark. Changes nothing else.
+Keeps what was found about files of the knowledge base, for the person in Knowledge › Files: the bibliographic data read from each (shown with the file and filled into its metadata dialog; data the person saved is never overwritten) and a 'needs attention' mark with its reason. Files under checked (read again and found fine) lose an earlier mark. The files are not changed.
 
-**Data in flows:** {marked: [path], not_found: [path]}
+**Data in flows:** {noted: [path], not_found: [path]}
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `notes` | object | yes |  | File -> reason, e.g. {'ontology/a.pdf': 'no title found in the text'}; may be empty |
+| `found` | object |  |  | File -> {title, authors, year, published_in, doi, kind} as read; missing fields stay empty |
+| `attention` | object |  |  | File -> why it needs a look, e.g. {'ontology/a.pdf': 'no title found in the text'} |
 | `checked` | list of text |  |  | Files checked and found fine: their earlier mark ends |
 
 ## Web

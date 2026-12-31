@@ -53,7 +53,7 @@ def test_each_file_with_what_is_known_about_it(workbench):  # noqa: F811
     file_metadata.save(workbench.project, SaveMetadataRequest(path="papers/ontology.pdf", title="Ontology Matching",
                                                               authors=["J. Euzenat"], year="2013", kind="book",
                                                               url="https://arxiv.org/pdf/1201.4089v3.pdf"))
-    file_metadata.mark(workbench.project, {"papers/notes.md": "no title found in the text"})
+    file_metadata.note(workbench.project, attention={"papers/notes.md": "no title found in the text"})
     files = run_tool(knowledge_list_files, workbench.project, json_output=True).data["files"]
     by_path = {f["path"]: f for f in files}
     assert by_path["papers/ontology.pdf"]["checked"] == {

@@ -94,29 +94,40 @@ def test_delete_removes_files_with_their_urls_and_names_the_rest(workbench):  # 
     assert refused.is_error and (project.knowledge_dir / "ontology" / "b.md").is_file()
 
 
-# --- knowledge_mark: a flow's note for Knowledge › Files ---
+# --- knowledge_metadata: what a flow found, for Knowledge › Files ---
 
 
-def test_mark_notes_files_unmarks_the_checked_and_stays_inside(workbench):  # noqa: F811
+def test_metadata_keeps_data_read_marks_unmarks_and_stays_inside(workbench):  # noqa: F811
     from visual_agent_forge.backend.core.database import get_session_by_path
-    from visual_agent_forge.backend.forge.tools.library.knowledge_mark import knowledge_mark
+    from visual_agent_forge.backend.forge.tools.library.knowledge_metadata import knowledge_metadata
     from visual_agent_forge.backend.services.knowledge import file_metadata
+    from visual_agent_forge.schemas.knowledge import SaveMetadataRequest
 
     project = workbench.project
-    _files(project, "a.md", "b.md")
+    _files(project, "a.md", "b.md", "c.md")
     (project.knowledge_dir.parent / "secret.md").write_text("x", encoding="utf-8")
 
-    def marks():
+    def stored():
         db = get_session_by_path(project.db_path)
         try:
-            return {p: m.attention for p, m in file_metadata.of(db).items()}
+            return file_metadata.of(db)
         finally:
             db.close()
-    data = run_tool(knowledge_mark, project, json_output=True,
-                    notes={"knowledge/a.md": "no title found in the text", "b.md": "",
-                           "../secret.md": "x", "/etc/hosts": "x"}).data
-    assert data == {"marked": ["a.md", "b.md"], "not_found": ["../secret.md", "etc/hosts"]}
-    assert marks() == {"a.md": "no title found in the text", "b.md": "check this file"}
-    # Read again and found fine: the mark ends, the other stays
-    assert run_tool(knowledge_mark, project, json_output=True, notes={}, checked=["b.md"]).data["marked"] == []
-    assert marks() == {"a.md": "no title found in the text", "b.md": None}
+    # c.md: a person saved its data before; a flow never overwrites it
+    file_metadata.save(project, SaveMetadataRequest(path="c.md", title="Mine", year="2020"))
+    read = {"title": "Read title", "authors": ["A. Author", ""], "year": 2021, "published_in": None,
+            "doi": "https://doi.org/10.1/x", "kind": "novel"}
+    data = run_tool(knowledge_metadata, project, json_output=True,
+                    found={"knowledge/a.md": read, "c.md": read, "../secret.md": read},
+                    attention={"b.md": "", "/etc/hosts": "x", "a.md": "no title found in the text"}).data
+    assert data == {"noted": ["a.md", "c.md", "b.md"], "not_found": ["../secret.md", "etc/hosts"]}
+    meta = stored()
+    a = meta["a.md"]
+    assert (a.title, a.authors, a.year, a.doi, a.kind, a.edited, a.attention) == (
+        "Read title", ["A. Author"], "2021", "10.1/x", None, False, "no title found in the text")
+    assert (meta["b.md"].title, meta["b.md"].attention) == (None, "check this file")
+    assert (meta["c.md"].title, meta["c.md"].year, meta["c.md"].edited) == ("Mine", "2020", True)
+    # Read again and found fine: the mark ends, the data stays
+    assert run_tool(knowledge_metadata, project, json_output=True, checked=["a.md"]).data["noted"] == []
+    assert (stored()["a.md"].attention, stored()["a.md"].title, stored()["b.md"].attention) == (
+        None, "Read title", "check this file")

@@ -33,16 +33,21 @@ def metadata_lines(info: KnowledgeFileInfo) -> None:
     if meta.attention:
         ui.label(f"⚠ needs attention: {meta.attention}").classes(
             "w-full text-xs text-amber-700 truncate").tooltip(meta.attention)
-    if meta.edited and (meta.title or meta.authors or meta.year):
+    if meta.title or meta.authors or meta.year:
         who = ", ".join(meta.authors[:3]) + (" et al." if len(meta.authors) > 3 else "")
         line = " · ".join(part for part in (meta.title, who, meta.year) if part)
-        ui.label(f"✎ {line}").classes("w-full text-xs text-slate-600 truncate").tooltip(line)
+        if meta.edited:
+            ui.label(f"✎ {line}").classes("w-full text-xs text-slate-600 truncate").tooltip(f"Checked: {line}")
+        else:
+            ui.label(f"read: {line}").classes("w-full text-xs text-slate-400 truncate").tooltip(
+                f"As Bibliography read it, not checked: {line}")
 
 
 async def metadata_dialog(api_client: Any, info: KnowledgeFileInfo,
                           done: Callable[[], Awaitable[None]]) -> None:
     meta = info.metadata
-    checked = meta if meta and meta.edited else None
+    # Checked data, or what Bibliography read: the fields start from either
+    checked = meta
     changed = False
     with ui.dialog().props("seamless position=left") as dialog, ui.card().classes(
             "p-4 gap-2 w-[460px] max-w-full max-h-[95vh] overflow-y-auto"):
@@ -63,6 +68,8 @@ async def metadata_dialog(api_client: Any, info: KnowledgeFileInfo,
                     dialog.submit(True)
                 ui.button("Fine as it is", on_click=fine).props("flat dense no-caps size=sm color=amber-9").tooltip(
                     "Ends the note without changing anything")
+        if meta and not meta.edited and (meta.title or meta.authors or meta.year):
+            ui.label("The fields show what Bibliography read, not checked yet.").classes("text-xs text-slate-600")
         ui.label("The chunks are on the right: the title and authors are usually in the first ones. "
                  "Saved data is what Bibliography takes for this file, no model reads it again.").classes(
             "text-xs text-slate-500")

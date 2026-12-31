@@ -4061,7 +4061,11 @@ facts belong to the session, shared ones to the project.
 
 - [ ] *Bibliography* on a real folder, nothing ticked: the kept files show
       "⚠ needs attention: …" in *Knowledge › Files*, "N need attention"
-      above the list filters them.
+      above the list filters them; every file read shows "read: title ·
+      authors · year", its pencil opens with these fields filled in.
+- [ ] A run waiting at its review from before this change: copy the flow
+      file, *Restart from here* at `merged` (now enabled): no document is
+      read again, afterwards all files have their data.
 - [ ] The pencil of one (SJET): the chunks open on the right, the dialog
       on the left; copy the title from a chunk, add authors, year; save:
       "✎ title · …", the mark gone.

@@ -113,26 +113,51 @@ def checked(project: ProjectContext, path: str) -> None:
         db.close()
 
 
-def mark(project: ProjectContext, notes: dict[str, str], clear: Iterable[str] = ()) -> tuple[list[str], list[str]]:
-    """Sets 'needs attention' with its reason on these files and ends it on
-    the `clear` ones (checked again and found fine). (marked, not found)."""
+FIELDS = ("title", "authors", "year", "published_in", "doi", "kind")
+
+
+def note(project: ProjectContext, found: dict[str, dict] | None = None, attention: dict[str, str] | None = None,
+         fine: Iterable[str] = ()) -> tuple[list[str], list[str]]:
+    """What a flow found: `found`, the data read from a file (kept, unless a
+    person saved theirs: never overwritten); `attention`, why a file needs
+    a look; `fine`, files read again and found fine (their mark ends).
+    (noted, not found)."""
     base = Path(project.knowledge_dir)
-    marked, missing = [], []
+    found, attention = found or {}, attention or {}
+    noted, missing = [], []
+
+    def inside(path: str) -> str | None:
+        path = str(path).strip().strip("/").removeprefix("knowledge/")
+        if not path or ".." in Path(path).parts or not (base / path).is_file():
+            missing.append(path)
+            return None
+        return path
     db = get_session_by_path(project.db_path)
     try:
-        for path, reason in notes.items():
-            path = str(path).strip("/").removeprefix("knowledge/")
-            if not path or ".." in Path(path).parts or not (base / path).is_file():
-                missing.append(path)
+        now = datetime.now(timezone.utc)
+        for raw in dict.fromkeys([*found, *attention]):
+            path = inside(raw)
+            if path is None:
                 continue
             row = db.get(KnowledgeMetadata, path) or KnowledgeMetadata(file_path=path, edited=False)
-            row.attention, row.updated_at = _text(reason) or "check this file", datetime.now(timezone.utc)
+            data = found.get(raw)
+            if isinstance(data, dict) and not row.edited:
+                kind = _text(data.get("kind"))
+                row.title, row.year, row.published_in = (_text(data.get("title")), _text(data.get("year")),
+                                                         _text(data.get("published_in")))
+                row.kind = kind if kind in DOCUMENT_KINDS else None
+                row.doi = _text(str(data.get("doi") or "").strip().removeprefix("https://doi.org/").removeprefix("doi:"))
+                names = data.get("authors") if isinstance(data.get("authors"), list) else []
+                row.authors = json.dumps([a for a in (_text(str(n)) for n in names) if a], ensure_ascii=False)
+            if raw in attention:
+                row.attention = _text(attention[raw]) or "check this file"
+            row.updated_at = now
             db.add(row)
-            marked.append(path)
-        others = [str(p).strip("/").removeprefix("knowledge/") for p in clear if p not in notes]
+            noted.append(path)
+        others = [str(p).strip("/").removeprefix("knowledge/") for p in fine if p not in attention]
         for row in db.query(KnowledgeMetadata).filter(KnowledgeMetadata.file_path.in_(others)).all():
             row.attention = None
         db.commit()
     finally:
         db.close()
-    return marked, missing
+    return noted, missing

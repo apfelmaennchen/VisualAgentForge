@@ -133,21 +133,24 @@ steps:
         inputs:
           paths: "{{ steps.ask.delete }}"
 
-  # 8. The files kept with a reason are marked 'needs attention' in
-  #    Knowledge › Files; the ones found fine lose an earlier mark
+  # 8. Knowledge › Files keeps what was read from each file (data a person
+  #    saved stays as it is) and marks the files kept with a reason 'needs
+  #    attention'; the ones found fine lose an earlier mark
   - id: notes
     type: script
     script: attention
     execution_mode: python
     inputs:
       docs: "{{ steps.docs }}"
+      entries: "{{ steps.merged }}"
       flags: "{{ steps.review.flags }}"
       removed: "{{ steps.checked }}"
   - id: mark
     type: tool
-    tool: knowledge_mark
+    tool: knowledge_metadata
     inputs:
-      notes: "{{ steps.notes.notes }}"
+      found: "{{ steps.notes.found }}"
+      attention: "{{ steps.notes.attention }}"
       checked: "{{ steps.notes.checked }}"
 
   # 9. Optional: the same entries as BibTeX, written by code, saved in
@@ -201,7 +204,7 @@ A list of sources without a model deciding what to read or making up a link:
 | `merged` | inline Python puts the checked data and the model's entries back in the order of the documents |
 | `review` | inline Python checks every file, no model (a file with checked data only for duplicates): **duplicates** (the same DOI, arXiv number, also v1 beside v2 or with a prefix, URL, or title), documents **not identified** (no title found in the text, or neither authors, year nor URL), a **title that does not fit the file name** (two or more telling words in the name, none in the title or first heading), and documents **not read** (not indexed, or their entry failed). Of each duplicate group the file with a URL, then with more chunks, then with the shorter name stays |
 | `checked`, `ask`, `delete` | only when the check found something: a review with one row per file to check and its reasons, the duplicates to drop ticked; `knowledge_delete` (with `approve: true`: the review is the approval) deletes the ticked files with their index entries and URLs. Nothing ticked deletes nothing |
-| `notes`, `mark` | `knowledge_mark` marks every file kept with a reason **needs attention** in *Knowledge › Files*, with the reason; a file read without one loses an earlier mark. No approval: a note, nothing else changes |
+| `notes`, `mark` | `knowledge_metadata` keeps what was read from each file in *Knowledge › Files* (shown with the file, filled into its metadata dialog; data a person saved stays as it is) and marks every file kept with a reason **needs attention**, with the reason; a file read without one loses an earlier mark. No approval: notes, the files are not changed |
 | `bib`, `bib_text`, `bib_file` | with *Also as BibTeX*: inline Python writes the same entries as BibTeX (`@article` for a paper with a journal, `@book`, `@incollection`, `@techreport`, `@online` for web pages and articles with their URL and day, else `@misc`; keys like `euzenat2012ontology`; deleted files left out, kept ones with ⚠ carry their reasons in `note`), `write_text_file` saves it as `bibliography-<folder>.bib` in the run's work folder; the list names it |
 | `report` | inline Python writes the list, sorted by the first author: the fields from the model, the URL and the day from the index (a model never writes a link). An entry without a title found in the text shows the first heading or the file name, marked; files that are not indexed, and documents that failed, are named at the end. Files kept after the review carry ⚠ and their reasons, deleted ones are left out and named under *Removed* |
 
@@ -242,11 +245,19 @@ def merged(docs, read):
     return out
 
 
-def attention(docs, flags, removed=None):
-    """The files kept with a reason, to mark; the others read, to unmark."""
+FIELDS = ("title", "authors", "year", "published_in", "doi", "kind")
+
+
+def attention(docs, entries, flags, removed=None):
+    """What was read from each file (not the checked data, which is kept
+    already), the files kept with a reason to mark, the others to unmark."""
     deleted = set((removed or {}).get("deleted") or []) if isinstance(removed, dict) else set()
     notes = {path: "; ".join(reasons) for path, reasons in _after_review(flags, deleted).items()}
-    return {"notes": notes, "checked": [d["path"] for d in docs or [] if d["path"] not in notes]}
+    found = {doc["path"]: {k: entry.get(k) for k in FIELDS} for doc, entry in zip(docs or [], entries or [])
+             if doc["path"] not in deleted and isinstance(entry, dict) and "error" not in entry
+             and not entry.get("checked")}
+    return {"found": found, "attention": notes,
+            "checked": [d["path"] for d in docs or [] if d["path"] not in notes and d["path"] not in deleted]}
 
 
 def _authors(names):

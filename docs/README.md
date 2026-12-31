@@ -53,8 +53,9 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   *Knowledge › Files* opens title, authors, year, kind, where it appeared,
   DOI and URL, beside the file's chunks. *Bibliography* takes saved data as
   it is (no model reads the file again) and marks the files it kept with a
-  reason **needs attention** there (new tool `knowledge_mark`), instead of
-  you fixing them inside its review ([knowledge](concepts/knowledge.md)).
+  reason **needs attention** there, instead of you fixing them inside its
+  review; it keeps what it read from every file (new tool
+  `knowledge_metadata`), so the dialog starts from that ([knowledge](concepts/knowledge.md)).
   The chunk cards of the Knowledge view moved into a module of their own.
 - The upload dialog of *Knowledge › Files* has an optional *Source URL*
   for a file you downloaded by hand: kept as its source like a download's

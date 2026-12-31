@@ -234,9 +234,15 @@ def test_kept_files_are_marked_and_checked_data_is_taken_as_it_is(project):  # n
         return run, agent
 
     run, _ = run_once("r1")
-    marks = {f.path: f.metadata.attention for f in knowledge_status.all_file_statuses(project) if f.metadata}
-    assert marks == {"papers/broken.pdf": "not read: the model answered no JSON",
-                     "papers/draft.md": "not read: not_indexed", "papers/notes.md": "no title found in the text"}
+    meta = {f.path: f.metadata for f in knowledge_status.all_file_statuses(project) if f.metadata}
+    assert {p: m.attention for p, m in meta.items() if m.attention} == {
+        "papers/broken.pdf": "not read: the model answered no JSON",
+        "papers/draft.md": "not read: not_indexed", "papers/notes.md": "no title found in the text"}
+    # What was read is kept for every file read, for the dialog to start from
+    paper = meta["papers/ontology.pdf"]
+    assert (paper.title, paper.authors, paper.year, paper.doi, paper.edited) == (
+        "Ontology Matching: State of the Art and Future Challenges", ["Jérôme Euzenat", "Pavel Shvaiko"],
+        "2012", "10.1109/TKDE.2011.253", False)
 
     # The person reads notes.md's chunks and saves its data: the mark ends
     saved = file_metadata.save(project, SaveMetadataRequest(
@@ -250,13 +256,16 @@ def test_kept_files_are_marked_and_checked_data_is_taken_as_it_is(project):  # n
     assert ("- Ann Lee (2024). *Reading notes on ontology matching*. https://notes.example/matching, retrieved "
             in run.results["report"])
     assert "no title found" not in run.results["report"]
-    marks = {f.path: f.metadata.attention for f in knowledge_status.all_file_statuses(project) if f.metadata}
-    assert marks["papers/notes.md"] is None and marks["papers/broken.pdf"]
+    meta = {f.path: f.metadata for f in knowledge_status.all_file_statuses(project) if f.metadata}
+    assert meta["papers/notes.md"].attention is None and meta["papers/broken.pdf"].attention
+    # The person's data is not replaced by the run's reading
+    assert (meta["papers/notes.md"].title, meta["papers/notes.md"].edited) == (
+        "Reading notes on ontology matching", True)
 
     # Moved, the data goes along; deleted, it goes
     knowledge_status.move_file(project, "papers/notes.md", "")
     db = get_session_by_path(project.db_path)
-    assert set(file_metadata.of(db)) == {"papers/broken.pdf", "papers/draft.md", "notes.md"}
+    assert "notes.md" in file_metadata.of(db) and "papers/notes.md" not in file_metadata.of(db)
     db.close()
     knowledge_status.delete_file(project, "notes.md")
     db = get_session_by_path(project.db_path)
