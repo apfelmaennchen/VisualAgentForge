@@ -126,7 +126,7 @@ context = 131072                  # required: Gufo starts with it
 family = "qwen35"
 capabilities = ["completion", "tools", "thinking"]
 
-[models.qwen3.8-gufo]
+[models."qwen3.8-gufo"]   # a name with a dot in quotes
 kind = "gufo"
 gufo_model = "qwen27-q4"
 context = 98304

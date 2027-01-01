@@ -124,6 +124,7 @@ def test_a_local_gufo_needs_its_model_and_context_and_no_url():
          "the router sets them"),
         ('[models.a]\nkind = "gufo"\n', "gufo_model"),
         ('[gufo]\nports = 1\n', "unknown keys"),
+        ('[models.qwen3.8-gufo]\nkind = "gufo"\n', 'needs quotes, \\[models."qwen3.8-gufo"\\]'),
     ]:
         with pytest.raises(ConfigError, match=says):
             parse(bad)

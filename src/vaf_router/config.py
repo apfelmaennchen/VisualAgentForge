@@ -171,6 +171,11 @@ def _route(name: str, raw: object, where: str, gufo: GufoSettings) -> Route:
     if not isinstance(raw, dict):
         raise ConfigError(f"{where}: [models.{name}] must be a table with url and kind.")
     unknown = sorted(set(raw) - _MODEL_KEYS)
+    nested = [k for k in unknown if isinstance(raw[k], dict)]
+    if nested:
+        # TOML reads [models.qwen3.8-gufo] as the table qwen3 holding 8-gufo
+        raise ConfigError(f"{where}: [models.{name}.{nested[0]}]: a model name with a dot needs quotes, "
+                          f'[models."{name}.{nested[0]}"].')
     if unknown:
         raise ConfigError(f"{where}: [models.{name}] has unknown keys {unknown}; "
                           f"valid: {', '.join(sorted(_MODEL_KEYS))}.")
