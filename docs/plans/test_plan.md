@@ -4152,6 +4152,7 @@ started by hand stopped first (`gufoctl stop`).
 - [x] While the local Gufo runs: FastFlowLM still gets the NPU (2027-01-01;
   Gufo uses it only with an extension).
 - [ ] `vaf bench gemma4-npu gemma4:e4b`.
+- [ ] `VAF_DECISION_MODEL=qwen3.5-9b-flm`, a flow with a decision step (`think: false`): right choice, time per decision.
 
 Local (the model without `url`, `flm serve` not started by hand):
 
