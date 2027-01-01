@@ -432,7 +432,8 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
         route = config.route(model)
         if route is None:
             return await forward(request, config.ollama, raw)
-        logger.info("%s %s -> %s (%s)", path, model, route.url, route.kind)
+        logger.info("%s %s -> %s (%s%s)", path, model, route.url, route.kind,
+                    ", local, started on demand" if route.local or route.local_flm else "")
         if route.kind == "ollama":
             renamed = {**body, **{k: route.upstream_model() for k in ("model", "name") if k in body}}
             return await forward(request, route.url, json.dumps(renamed).encode())
