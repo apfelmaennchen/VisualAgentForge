@@ -114,11 +114,14 @@ script):
 $ scripts/gufoctl models
 $ scripts/gufoctl start qwen4-35b-a3b-q4              # port 8081, waits until ready
 $ scripts/gufoctl start nemochonk-nano-95b-a7b-q4 8082 --stream-experts
+$ scripts/gufoctl start qwen27-q4 8083 --context 98304 --sessions 2
 $ scripts/gufoctl status
 $ scripts/gufoctl stop                                # all
 ```
 
-The context is `GUFO_CONTEXT` (default 32768); a failed start shows the
+Gufo's own options go after the port: `--context` (else `GUFO_CONTEXT`,
+default 32768; at least an agent's `num_ctx`, e.g. 98304 for the
+builders), `--sessions` (requests computed at once). A failed start shows the
 end of Gufo's log and removes its container. Each model's port goes into
 `router.toml` as its `url`.
 

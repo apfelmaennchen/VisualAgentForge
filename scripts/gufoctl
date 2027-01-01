@@ -24,8 +24,9 @@ gufoctl stop [MODEL]                       stop MODEL (without a name: all)
 gufoctl status                             running models with their port
 gufoctl logs MODEL                         follow the log (Ctrl-C ends it)
 gufoctl models                             installed models
-Context: GUFO_CONTEXT (default 32768), e.g. GUFO_CONTEXT=65536 gufoctl start ...
-Options a model needs go after the port, e.g. --stream-experts for one larger than the GPU memory.
+Gufo's options go after the port, e.g. --context 98304 (default GUFO_CONTEXT, else 32768),
+--sessions 2 (requests computed at once), --stream-experts (a model larger than the GPU memory):
+  gufoctl start qwen27-q4 8083 --context 98304 --sessions 2
 EOF
 }
 
@@ -36,6 +37,9 @@ start() {
   local port=8081
   if [[ "${1:-}" =~ ^[0-9]+$ ]]; then port="$1"; shift; fi
   local name; name="$(cname "$model")"
+  # --context given after the port wins over GUFO_CONTEXT
+  local context=(--context "$CONTEXT")
+  for arg in "$@"; do [[ "$arg" == --context* ]] && context=(); done
   podman run -d --replace --name "$name" --label gufoctl.port="$port" \
     --userns=keep-id:uid=1000,gid=1000 \
     --device /dev/kfd --device /dev/dri --device /dev/accel/accel0 \
@@ -43,7 +47,7 @@ start() {
     -p "127.0.0.1:$port:$port" \
     -v "$DATA:/home/gufo/.local/share/gufo" \
     "$IMAGE" gufo serve --host 0.0.0.0 --port "$port" llm \
-    --context "$CONTEXT" --model "$model" "$@" >/dev/null
+    "${context[@]}" --model "$model" "$@" >/dev/null
   echo "Starting $model on http://127.0.0.1:$port ..."
   for _ in $(seq 1 600); do
     if [ "$(podman inspect -f '{{.State.Running}}' "$name" 2>/dev/null)" != "true" ]; then
