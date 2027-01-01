@@ -4103,6 +4103,31 @@ Needs Gufo (or llama-server) running, best on another machine than VAF.
       `/v1/chat/completions` with `stream` and `tools`, the output into
       `tests/data/` (without private content).
 
+## 2027-01-01: A local Gufo started by the VAF Router
+
+On the Ryzen AI Max with podman; `router.toml` with two local models
+(`qwen4-gufo`: `gufo_model = "qwen4-35b-a3b-q4"`, `context = 131072`;
+`qwen3.8-gufo`: `gufo_model = "qwen27-q4"`, `context = 98304`), containers
+started by hand stopped first (`gufoctl stop`).
+
+- [ ] `vaf router --check`: both lines "started on demand", the image there.
+- [ ] Trico on `qwen4-gufo`: the first turn waits for the start (the
+  telemetry shows it as load time), the next without; `podman ps` shows
+  `vaf-router-gufo`.
+- [ ] With `gemma4:26b` loaded in Ollama before: `ollama ps` shows it gone
+  after Gufo's start, `qwen3-embedding:4b` kept; `mem` stays below the
+  limit.
+- [ ] Build a flow with `VAF_BUILDER_MODEL=qwen3.8-gufo`: Gufo switches to
+  `qwen27-q4`, Trico afterwards back (each switch a load time).
+- [ ] A Trico turn while a flow's step runs on the other local model: the
+  turn waits for the step's call, then switches (no broken answer).
+- [ ] `vaf bench qwen4-gufo` (without `--warm`): prompt 1 with a load time.
+- [ ] 15 minutes without a request: the container stopped, `ollama ps`
+  free for Ollama's models again.
+- [ ] A model that does not fit (context far too large): the error names
+  Gufo's words, no container left.
+- [ ] VAF ended: the container stopped.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

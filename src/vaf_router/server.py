@@ -11,16 +11,24 @@ Errors name the model and the server, never a key: with servers on other
 machines, 'qwen4-gufo (http://gpu-box:8081): not reachable' says where
 to look.
 
+A local Gufo (a gufo model without url) is started on demand by
+local_gufo.py; /api/ps lists it beside Ollama's loaded models, and
+Ollama's way to load and unload (/api/generate without a prompt, with
+keep_alive 0 to unload) starts and stops it.
+
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
 """
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json
 import logging
 import time
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -30,6 +38,7 @@ from starlette.background import BackgroundTask
 
 from vaf_router import from_openai, to_openai
 from vaf_router.config import ConfigError, Route, RouterConfig
+from vaf_router.local_gufo import Lease, LocalGufo, LocalGufoError
 
 logger = logging.getLogger("vaf_router")
 
@@ -69,14 +78,24 @@ def _tag_name(name: str) -> str:
     return name if ":" in name else f"{name}:latest"
 
 
-def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
-    """The router for one configuration; `transport` for tests."""
+def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None = None,
+               gufo: LocalGufo | None = None) -> FastAPI:
+    """The router for one configuration; `transport` and `gufo` for tests."""
     client = httpx.AsyncClient(timeout=httpx.Timeout(10.0, read=None), transport=transport)
     contexts: dict[str, int] = {}
+    if gufo is None and config.local_routes:
+        gufo = LocalGufo(config.gufo, config.ollama, client)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        watcher = asyncio.create_task(gufo.watch()) if gufo else None
         yield
+        if watcher:
+            watcher.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await watcher
+        if gufo:
+            await gufo.shutdown()
         await client.aclose()
 
     app = FastAPI(title="VAF Router", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -120,9 +139,23 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
         return StreamingResponse(upstream.aiter_bytes(), status_code=upstream.status_code, headers=kept,
                                  background=BackgroundTask(upstream.aclose))
 
-    async def translated_chat(route: Route, body: dict[str, Any]) -> Response:
-        started = time.perf_counter()
+    async def translated_chat(route: Route, body: dict[str, Any], lease: Lease | None = None) -> Response:
+        """`lease`: a local Gufo's, released when the answer is through."""
+        load = lease.load if lease else 0.0
+        started = time.perf_counter() - load  # Ollama's total_duration includes the load
         name = str(body.get("model") or route.name)
+        try:
+            response = await _chat(route, body, name, started, load, lease)
+        except BaseException:
+            if lease:
+                await lease.release()
+            raise
+        if lease and not isinstance(response, StreamingResponse):
+            await lease.release()
+        return response
+
+    async def _chat(route: Route, body: dict[str, Any], name: str, started: float, load: float,
+                    lease: Lease | None) -> Response:
         try:
             payload = to_openai.chat(body, route.upstream_model(), await context_of(route),
                                       thinking_history=route.kind in ("llama-server", "gufo"))
@@ -143,7 +176,7 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
         if not payload["stream"]:
             try:
                 data = json.loads(await upstream.aread())
-                return JSONResponse(from_openai.chat_response(data, name, offered, started))
+                return JSONResponse(from_openai.chat_response(data, name, offered, started, load))
             except from_openai.ModelOutputError as error:
                 return _error(500, str(error))
             except ValueError as error:
@@ -151,8 +184,13 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
             finally:
                 await upstream.aclose()
 
+        async def done() -> None:
+            await upstream.aclose()
+            if lease:
+                await lease.release()
+
         async def chunks():
-            translator = from_openai.StreamTranslator(model=name, offered=offered, started=started)
+            translator = from_openai.StreamTranslator(model=name, offered=offered, started=started, load=load)
             try:
                 async for line in upstream.aiter_lines():
                     event = from_openai.parse_sse_line(line)
@@ -169,9 +207,11 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
                 yield json.dumps({"error": f"{route.name} ({route.url}): the answer broke off "
                                            f"({type(error).__name__})"}) + "\n"
             finally:
-                await upstream.aclose()
+                await done()
 
-        return StreamingResponse(chunks(), media_type="application/x-ndjson")
+        # done() also as background: a client gone before the first chunk
+        # never runs the generator's finally (the lease releases once)
+        return StreamingResponse(chunks(), media_type="application/x-ndjson", background=BackgroundTask(done))
 
     async def translated_embed(route: Route, body: dict[str, Any]) -> Response:
         started = time.perf_counter()
@@ -203,6 +243,55 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
             "capabilities": list(route.capabilities),
             "remote_host": route.url,
         })
+
+    async def local(route: Route, path: str, body: dict[str, Any]) -> Response:
+        """A local Gufo: started for the request if another or none is loaded."""
+        assert gufo is not None
+        where = f"{route.name} (local Gufo, {route.gufo_model})"
+        loads = path == "/api/generate" and not body.get("prompt") and not body.get("images")
+        if path == "/api/generate" and not loads:
+            return _error(400, f"'{route.name}' is served by a local Gufo: /api/generate with a prompt is not "
+                               "available for it through the router (chat, embed and show are).")
+        if loads and body.get("keep_alive") in (0, "0", "0s", "0m"):
+            await gufo.unload()
+            return JSONResponse({"model": route.name, "created_at": from_openai.now(), "response": "",
+                                 "done": True, "done_reason": "unload"})
+        try:
+            lease = await gufo.acquire(route)
+        except LocalGufoError as error:
+            return _error(503, f"{where}: {error}")
+        if loads:
+            await lease.release()
+            return JSONResponse({"model": route.name, "created_at": from_openai.now(), "response": "",
+                                 "done": True, "done_reason": "load", "load_duration": int(lease.load * 1e9)})
+        if path == "/api/embed":
+            try:
+                return await translated_embed(route, body)
+            finally:
+                await lease.release()
+        return await translated_chat(route, body, lease)
+
+    @app.get("/api/ps")
+    async def ps() -> Response:
+        """Ollama's loaded models and the local Gufo's, if one is loaded."""
+        models: list[dict[str, Any]] = []
+        try:
+            answer = await client.get(f"{config.ollama}/api/ps")
+            models = list((answer.json() or {}).get("models") or []) if answer.status_code == 200 else []
+        except (httpx.HTTPError, ValueError) as error:
+            logger.warning("Ollama (%s) not reachable for /api/ps: %s", config.ollama, error)
+        route = config.routes.get(gufo.loaded or "") if gufo else None
+        if gufo and route:
+            idle = config.gufo.idle_stop
+            left = max(0.0, idle - (time.monotonic() - gufo.last_used)) if idle else 10 * 365 * 86400
+            models.append({
+                "name": route.name, "model": route.name, "size": 0, "size_vram": 0, "digest": "",
+                "details": {"format": "", "family": route.family, "families": [route.family] if route.family else [],
+                            "parameter_size": "", "quantization_level": ""},
+                "expires_at": (datetime.now(UTC) + timedelta(seconds=left)).isoformat(),
+                "context_length": route.context, "remote_host": route.url,
+            })
+        return JSONResponse({"models": models})
 
     @app.get("/api/tags")
     async def tags() -> Response:
@@ -256,6 +345,8 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
         if route.kind == "ollama":
             renamed = {**body, **{k: route.upstream_model() for k in ("model", "name") if k in body}}
             return await forward(request, route.url, json.dumps(renamed).encode())
+        if route.local and gufo is not None and path in ("/api/chat", "/api/embed", "/api/generate"):
+            return await local(route, path, body)
         if path == "/api/chat":
             return await translated_chat(route, body)
         if path == "/api/embed":

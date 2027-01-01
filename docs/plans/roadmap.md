@@ -637,8 +637,8 @@ the dashboard. All get their server from one module.
     must not mix, see below).
   - Worth it only with a second machine serving the same model; until then
     one line per model in `router.toml` is the clearer setup.
-- **A local Gufo started on demand by the VAF Router** (idea 2027-01-01,
-  to think over): a `gufo` model without `url` is one the router runs
+- **A local Gufo started on demand by the VAF Router** ✅ (idea 2027-01-01,
+  built the same day; [router](../reference/router.md#a-local-gufo-started-on-demand)): a `gufo` model without `url` is one the router runs
   itself, so a local Gufo behaves nearly like Ollama:
   ```toml
   [models.qwen4-gufo]
@@ -658,9 +658,9 @@ the dashboard. All get their server from one module.
     they are, on any system.
   - Ollama stays required: embeddings, small models, vision; the
     heavyweights run on Gufo.
-  - Open: before starting Gufo, unload Ollama's chat models
+  - Before starting Gufo, Ollama's chat models are unloaded
     (`keep_alive: 0`, the embedding models left alone), so that one
-    heavyweight at a time really holds (Gufo's Qwen4 with 28.8 GB and
+    heavyweight at a time holds (Gufo's Qwen4 with 28.8 GB and
     Ollama's `qwen4` with 22 GB left about 5 GB of 61 GB).
   - The first call waits for the load (about 7 s for Gufo's Qwen4, a first
     download far longer); several requests while it starts trigger one

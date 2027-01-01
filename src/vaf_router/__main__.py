@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import argparse
 import logging
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -20,11 +22,40 @@ import httpx
 from vaf_router.config import ConfigError, RouterConfig, load
 
 
+def _podman(args: list[str]) -> tuple[int, str]:
+    try:
+        done = subprocess.run(["podman", *args], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return 127, str(error)
+    return done.returncode, (done.stdout or done.stderr).strip()
+
+
+def check_local(config: RouterConfig, out=print, podman=_podman) -> bool:
+    """The local Gufo models: podman there, the image pulled (else the first
+    start pulls it, which takes long), and which one runs now."""
+    routes = config.local_routes
+    if not routes:
+        return True
+    if shutil.which("podman") is None and podman is _podman:
+        for route in routes:
+            out(f"  ✘ {route.name:<28} {'gufo (local)':<13} podman not found (the router runs Gufo with it)")
+        return False
+    code, _ = podman(["image", "exists", config.gufo.image])
+    image = "image there" if code == 0 else f"image not pulled yet (the first start pulls {config.gufo.image})"
+    code, running = podman(["ps", "--filter", "name=^vaf-router-gufo$", "--format",
+                            '{{index .Labels "vaf-router.model"}}'])
+    for route in routes:
+        state = "running now" if code == 0 and running == route.name else "started on demand"
+        out(f"  ✔ {route.name:<28} {'gufo (local)':<13} {route.gufo_model}, context {route.context}, "
+            f"{state}; {image}")
+    return True
+
+
 def check(config: RouterConfig, out=print) -> bool:
     """One line per server: reachable, and what it reports; False if any is not."""
     ok = True
     targets = [("(Ollama, every other model)", config.ollama, "ollama", None), *(
-        (r.name, r.url, r.kind, r) for r in config.routes.values())]
+        (r.name, r.url, r.kind, r) for r in config.routes.values() if not r.local)]
     with httpx.Client(timeout=10) as client:
         for name, url, kind, route in targets:
             path = "/api/version" if kind == "ollama" else ("/props" if kind in ("llama-server", "gufo")
@@ -46,7 +77,7 @@ def check(config: RouterConfig, out=print) -> bool:
                 detail, good = f"not reachable ({error})", False
             ok = ok and good
             out(f"  {'✔' if good else '✘'} {name:<28} {kind:<13} {url}  {detail}")
-    return ok
+    return check_local(config, out) and ok
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -71,7 +102,8 @@ def serve(config: RouterConfig) -> None:
     from vaf_router.server import create_app
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s")
-    print(f"VAF Router on {config.listen_url} (Ollama: {config.ollama}; {len(config.routes)} routed model(s))")
+    local = f"; local Gufo on port {config.gufo.port}, started on demand" if config.local_routes else ""
+    print(f"VAF Router on {config.listen_url} (Ollama: {config.ollama}; {len(config.routes)} routed model(s){local})")
     uvicorn.run(create_app(config), host=config.host, port=config.port, log_level="warning")
 
 

@@ -104,7 +104,59 @@ $ vaf router --check
 `--check` asks each server whether it answers (and Gufo and llama-server for
 their context) and ends; its exit code is 1 if one does not answer.
 
-### Gufo in a container
+### A local Gufo, started on demand
+
+On the machine Gufo is made for (a Ryzen AI Max on Linux, with podman), the
+router can run Gufo itself, so that it behaves nearly like Ollama: a
+`gufo` model with `gufo_model` and without `url`.
+
+```toml
+[gufo]                      # all optional: the defaults
+port = 8090                 # the local Gufo's port (127.0.0.1 only)
+idle_stop = 900             # seconds without a request until it is stopped; 0: never
+ready_timeout = 600         # seconds a start may take (a first download takes long)
+data = "~/.local/share/gufo"
+image = "ghcr.io/gufo-org/toolboxes/gufo-runtime:latest"
+devices = ["/dev/kfd", "/dev/dri", "/dev/accel/accel0"]
+
+[models.qwen4-gufo]
+kind = "gufo"
+gufo_model = "qwen4-35b-a3b-q4"   # Gufo's name of the model
+context = 131072                  # required: Gufo starts with it
+family = "qwen35"
+capabilities = ["completion", "tools", "thinking"]
+
+[models.qwen3.8-gufo]
+kind = "gufo"
+gufo_model = "qwen27-q4"
+context = 98304
+gufo_options = ["--sessions", "2"]   # more options for gufo serve llm
+```
+
+- The first request for such a model starts Gufo's container and waits
+  until it is ready; VAF sees the wait as the load time, as with Ollama.
+- A request for another local Gufo model waits until the running requests
+  end, stops the loaded one and starts the other. One local Gufo at a time.
+- Before a start, Ollama's chat models are unloaded (when Ollama runs on
+  the same machine); its embedding models stay. Two heavyweights side by
+  side had filled the memory (Gufo's Qwen4 with 28.8 GB and Ollama's
+  `qwen4` with 22 GB left about 5 GB of 61).
+- After `idle_stop` seconds without a request, and when the router ends,
+  the container is stopped.
+- Ollama's way to load and unload works for it (`/api/generate` without a
+  prompt, with `keep_alive: 0` to unload); `vaf bench` measures a cold start
+  this way. `/api/ps` lists it beside Ollama's loaded models.
+- A failed start answers with the end of Gufo's log (e.g. not enough
+  memory) and removes the container.
+- `context` must cover the agents' `num_ctx` (Trico 131072, the builders
+  98304); a larger one costs memory for Gufo's cache.
+- The container is the router's own (`vaf-router-gufo`); containers
+  started by hand with `scripts/gufoctl` are left alone and still count
+  in memory.
+
+Gufo's model names: `podman run --rm ghcr.io/gufo-org/toolboxes/gufo-runtime:latest gufo serve llm --help`.
+
+### Gufo in a container, by hand
 
 `scripts/gufoctl` starts and stops Gufo models with podman, one container
 per model (written for a Ryzen AI Max on Linux; the devices are in the
@@ -181,7 +233,8 @@ real reading speed.
 
 ## Not yet
 
-- `/api/ps` lists Ollama's loaded models only.
+- `/api/ps` lists Ollama's loaded models and the local Gufo's, not those
+  of servers with a `url`.
 - Reranking with Gufo's `/v1/rerank`, prefill progress and the exact prompt
   length (`input_tokens`) are not passed on: Ollama's API has no place for
   them.

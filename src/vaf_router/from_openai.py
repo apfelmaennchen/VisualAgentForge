@@ -73,11 +73,13 @@ def parse_calls(calls: list[dict[str, Any]], offered: set[str] | None) -> list[d
 
 
 def final_counts(usage: dict[str, Any] | None, timings: dict[str, Any] | None,
-                 started: float) -> dict[str, Any]:
-    """Ollama's counts and times (nanoseconds) of the last chunk."""
+                 started: float, load: float = 0.0) -> dict[str, Any]:
+    """Ollama's counts and times (nanoseconds) of the last chunk; `load`:
+    seconds a local Gufo took to start for this request."""
     usage = usage or {}
     timings = timings or {}
-    out: dict[str, Any] = {"total_duration": int((time.perf_counter() - started) * 1e9), "load_duration": 0}
+    out: dict[str, Any] = {"total_duration": int((time.perf_counter() - started) * 1e9),
+                           "load_duration": int(load * 1e9)}
     if "prompt_n" in timings:
         out["prompt_eval_count"] = int(timings.get("prompt_n") or 0) + int(timings.get("cache_n") or 0)
     elif "prompt_tokens" in usage:
@@ -99,6 +101,7 @@ class StreamTranslator:
     model: str
     offered: set[str] | None = None  # tool names of the request; None: no check
     started: float = field(default_factory=time.perf_counter)
+    load: float = 0.0
     _calls: dict[int, dict[str, Any]] = field(default_factory=dict)
     _finish: str | None = None
     _usage: dict[str, Any] | None = None
@@ -156,11 +159,12 @@ class StreamTranslator:
         out = self._flush_calls()
         last = {"model": self.model, "created_at": now(), "message": {"role": "assistant", "content": ""},
                 "done": True, "done_reason": _done_reason(self._finish)}
-        last.update(final_counts(self._usage, self._timings, self.started))
+        last.update(final_counts(self._usage, self._timings, self.started, self.load))
         return [*out, last]
 
 
-def chat_response(body: dict[str, Any], model: str, offered: set[str] | None, started: float) -> dict[str, Any]:
+def chat_response(body: dict[str, Any], model: str, offered: set[str] | None, started: float,
+                  load: float = 0.0) -> dict[str, Any]:
     """An answer not streamed (stream: false) as Ollama's."""
     choice = (body.get("choices") or [{}])[0]
     message = choice.get("message") or {}
@@ -172,7 +176,7 @@ def chat_response(body: dict[str, Any], model: str, offered: set[str] | None, st
         out_message["tool_calls"] = parse_calls(message["tool_calls"], offered)
     out = {"model": model, "created_at": now(), "message": out_message, "done": True,
            "done_reason": _done_reason(choice.get("finish_reason"))}
-    out.update(final_counts(body.get("usage"), body.get("timings"), started))
+    out.update(final_counts(body.get("usage"), body.get("timings"), started, load))
     return out
 
 
