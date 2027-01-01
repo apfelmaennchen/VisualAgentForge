@@ -637,6 +637,27 @@ the dashboard. All get their server from one module.
     must not mix, see below).
   - Worth it only with a second machine serving the same model; until then
     one line per model in `router.toml` is the clearer setup.
+- **Models started on demand by the VAF Router** (idea 2027-01-01, to
+  think over): a start and a stop command per model in `router.toml`,
+  e.g. `start = "scripts/gufoctl start qwen4-35b-a3b-q4 8081"`, `stop =
+  "scripts/gufoctl stop qwen4-35b-a3b-q4"`, `idle_stop = 900`. The first
+  request starts the server and waits for its `/ready` (reported to VAF
+  as `load_duration`, like Ollama loading a model); after the idle time
+  the router stops it again.
+  - Memory: Ollama knows nothing of Gufo. Before a start the router would
+    have to unload Ollama's models (`keep_alive: 0`) or refuse with a
+    clear message; Gufo's Qwen4 (28.8 GB) and Ollama's `qwen4` (22 GB)
+    together left about 5 GB of 61 GB.
+  - Commands from a file: the router would run programs, so the file must
+    be the user's own; the docs say so.
+  - The first call waits for the load (about 7 s for Gufo's Qwen4); several
+    requests while a server starts trigger one start only.
+  - The NPU the same way: FastFlowLM has an OpenAI API of its own
+    (`kind = "openai"` with `model` and `context`). First check whether
+    it passes tool calls, and streams them (`curl -N` with `stream` and
+    `tools`): in November only Lemonade got tools through, FastFlowLM's
+    own Ollama endpoint dropped them
+    ([model benchmarks](../reference/model_benchmarks.md#the-npu-fastflowlm-through-lemonade-2026-11-21)).
 - **`VAF_EMBEDDINGS_HOST`** (small, after the release unless needed
   sooner): the embeddings model on a server of its own, by default
   `OLLAMA_HOST`, e.g. the local Ollama while chat models go through a
