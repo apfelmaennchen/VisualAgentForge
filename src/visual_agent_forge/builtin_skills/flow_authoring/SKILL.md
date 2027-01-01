@@ -250,6 +250,9 @@ steps:
       - name: decision
         type: buttons              # review forms only: one button per option, the click sends
         options: [send, discard]
+      # choosing items of a list: type: checklist, items: "{{ steps.rows }}" (texts, or
+      # {value, label} with label in Markdown), default: the values ticked at first;
+      # the answer is the list of ticked values
   - id: route                      # condition: then / else branches
     type: condition
     condition: "steps.review.decision == 'send'"

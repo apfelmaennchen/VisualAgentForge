@@ -23,7 +23,8 @@ from jinja2.sandbox import SandboxedEnvironment
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.flows import trigger_schedule
 from visual_agent_forge.backend.services.flows.flow_loader_service import FlowLoaderService
-from visual_agent_forge.schemas.flows import MAIL_INPUTS, FlowConfig, FlowProblem, FlowStep, validate_form_values
+from visual_agent_forge.schemas.flows import MAIL_INPUTS, FlowConfig, FlowProblem, FlowStep
+from visual_agent_forge.schemas.forms import validate_form_values
 
 _ENV = SandboxedEnvironment()
 # What a trigger's input templates can refer to, for the hint of a missing input

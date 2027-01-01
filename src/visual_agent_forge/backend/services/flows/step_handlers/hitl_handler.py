@@ -21,7 +21,8 @@ from visual_agent_forge.backend.services.flows.step_handlers.base import (
 from visual_agent_forge.backend.services.flows.step_handlers.step_runner import (
     AwaitingInputError,
 )
-from visual_agent_forge.schemas.flows import FlowStep, validate_form_values
+from visual_agent_forge.schemas.flows import FlowStep
+from visual_agent_forge.schemas.forms import validate_form_values
 
 
 class HitlStepHandler(BaseStepHandler):
@@ -52,8 +53,10 @@ class HitlStepHandler(BaseStepHandler):
 
         form = [
             {
-                **field.model_dump(mode="json", exclude={"default"}),
+                **field.model_dump(mode="json", exclude={"default", "items"}),
                 "default": resolver.resolve_value(field.default, jinja, f"form.{field.name}"),
+                # A checklist's items from the run's data, like its default
+                "items": resolver.resolve_value(field.items, jinja, f"form.{field.name}.items"),
             }
             for field in step.form or []
         ]

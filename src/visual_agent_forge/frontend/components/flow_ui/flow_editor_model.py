@@ -34,7 +34,7 @@ DECISION_FIELDS = {"choice": ["choice", "probability", "confidence"], "yes_no": 
 BRANCHES = ("then", "else")
 FORM_FIELD_TYPES = ["text", "textarea", "number", "bool", "choice", "list", "file"]
 # Only review (hitl) forms: one send button per option
-HITL_FIELD_TYPES = [*FORM_FIELD_TYPES, "buttons"]
+HITL_FIELD_TYPES = [*FORM_FIELD_TYPES, "buttons", "checklist"]
 
 INPUT_KEYS = ("inputs", "task_inputs", "input_mapping")
 LOOP_TARGET_KEYS = ("over", "loop_over", "items")
@@ -171,6 +171,8 @@ FIELD_HINTS: dict[str, str] = {
     "form": "Fields the reviewer fills in. The step result is a dict of their values, "
     "e.g. {{ steps.<id>.decision }}. Without fields the reviewer just continues.",
     "form_default": "Pre-filled value, e.g. {{ steps.draft }} to let the reviewer edit a draft.",
+    "checklist_items": "The rows to tick, e.g. {{ steps.rows }}: texts, or records with value (the "
+                       "answer when ticked) and label (shown, Markdown). Default: the values ticked at first.",
     "input_name": "Name the task (template variable) or function (argument) receives.",
     "input_value": "Text or template, e.g. {{ inputs.topic }} or {{ steps.search.summary }}.",
 }

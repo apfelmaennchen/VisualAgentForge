@@ -63,6 +63,7 @@ class FilesClient:
         session_id: Optional[str] = None,
         sub_path: Optional[str] = None,
         timeout: float = 30.0,
+        source_url: Optional[str] = None,
     ) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
         """
         Uploads a file via multipart/form-data to /api/v1/files/{file_type}.
@@ -74,6 +75,8 @@ class FilesClient:
             data["session_id"] = session_id
         if sub_path:
             data["sub_path"] = sub_path
+        if source_url:
+            data["source_url"] = source_url
 
         files = {"file": (filename, file_bytes, mime_type)}
 

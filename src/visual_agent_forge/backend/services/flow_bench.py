@@ -35,7 +35,7 @@ from visual_agent_forge.backend.core.frontmatter import read_frontmatter
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services import meeting_score, model_bench
 from visual_agent_forge.config import settings
-from visual_agent_forge.schemas.flows import form_default_text
+from visual_agent_forge.schemas.forms import form_default_text
 
 FLOW = "bench_minutes"
 FLOW_DIR = Path(__file__).parent / "bench_data" / "minutes_flow"

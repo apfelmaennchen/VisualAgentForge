@@ -43,7 +43,7 @@ from visual_agent_forge.schemas.tools import ToolCategory
 # stay out: a script belongs into a flow as a script step the person sees.
 # .typ is the markup render_typst keeps beside a document.
 TEXT_SUFFIXES = (".md", ".txt", ".json", ".yaml", ".yml", ".csv", ".tsv", ".xml", ".svg", ".toml",
-                 ".tex", ".typ")
+                 ".tex", ".typ", ".bib")
 MAX_CHARS = 200_000
 # Replacing a file keeps the old version beside it: a small model once
 # replaced a 10,000-character blueprint with a new 5,700-character text

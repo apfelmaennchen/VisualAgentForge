@@ -80,9 +80,13 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
     )
     from visual_agent_forge.backend.forge.tools.library.knowledge_fetch_chunks import knowledge_fetch_chunks
     from visual_agent_forge.backend.forge.tools.library.knowledge_add import knowledge_add
+    from visual_agent_forge.backend.forge.tools.library.knowledge_move import knowledge_move
+    from visual_agent_forge.backend.forge.tools.library.knowledge_delete import knowledge_delete
+    from visual_agent_forge.backend.forge.tools.library.knowledge_metadata import knowledge_metadata
     from visual_agent_forge.backend.forge.tools.library.knowledge_file_outline import (
         knowledge_file_outline,
     )
+    from visual_agent_forge.backend.forge.tools.library.knowledge_list_files import knowledge_list_files
     from visual_agent_forge.backend.forge.tools.library.linkedin_search_tool import (
         xray_search_linkedin,
     )
@@ -188,11 +192,15 @@ def _load_tool_registry() -> tuple[list[Callable], list[Callable], dict[str, Cal
         list_files,
         xray_search_linkedin,
         knowledge_list_structure,
+        knowledge_list_files,
         knowledge_search,
         knowledge_fetch_context_window,
         knowledge_file_outline,
         knowledge_fetch_chunks,
         knowledge_add,
+        knowledge_move,
+        knowledge_delete,
+        knowledge_metadata,
         load_skill_profile,
         load_skill_resource,
         memory_store_fact,

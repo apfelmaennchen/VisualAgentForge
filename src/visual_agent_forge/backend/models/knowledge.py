@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, Float, Integer, Index, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Float, Index, Integer, String, Text
 
 from visual_agent_forge.backend.models import Base
 
@@ -58,6 +58,24 @@ class KnowledgeSource(Base):
     )
 
 
+class KnowledgePlaceholder(Base):
+    """A source that could not be loaded (a paywall, a 403, a page without
+    text), kept where its file belongs until the person uploads it: the URL
+    stays with the file then. Made by knowledge_add with
+    placeholder_if_failed (Collect sources), ended by the file's upload or
+    any later load of the URL."""
+
+    __tablename__ = "knowledge_placeholders"
+
+    url = Column(Text, primary_key=True)
+    folder = Column(String, nullable=False, default="")  # relative to the knowledge folder
+    title = Column(Text, nullable=True)
+    error = Column(Text, nullable=True)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
+    )
+
+
 class KnowledgeIndex(Base):
     """The one record of how the index's vectors were made (see
     services/knowledge/vector_index.py): vectors of another model, size or
@@ -70,5 +88,29 @@ class KnowledgeIndex(Base):
     dim = Column(Integer, nullable=False)
     vector_format = Column(String, nullable=False)
     created_at = Column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
+    )
+
+
+class KnowledgeMetadata(Base):
+    """What a knowledge file is, as a person checked it: title, authors,
+    year, where it appeared (Knowledge › Files, the pencil). Bibliography
+    takes these instead of a model's reading of the first chunks, and marks
+    a file it found something odd about ('attention') for that person,
+    without them leaving its review. Moves with the file, gone with it."""
+
+    __tablename__ = "knowledge_metadata"
+
+    file_path = Column(String, primary_key=True)  # relative to the knowledge folder
+    # Set once a person saved the fields: Bibliography reads them as they are
+    edited = Column(Boolean, nullable=False, default=False)
+    title = Column(Text, nullable=True)
+    authors = Column(Text, nullable=True)  # JSON list of names
+    year = Column(String, nullable=True)
+    published_in = Column(Text, nullable=True)
+    kind = Column(String, nullable=True)
+    doi = Column(String, nullable=True)
+    attention = Column(Text, nullable=True)  # why a flow wants a look; None: nothing
+    updated_at = Column(
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(timezone.utc)
     )

@@ -23,6 +23,7 @@ from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
 from visual_agent_forge.backend.services.knowledge import (
     embeddings,
+    file_metadata,
     file_text,
     language,
     markdown_cleanup,
@@ -77,17 +78,21 @@ def delete_chunks(db: Session, rel_path: str) -> int:
     db.query(ChunkModel).filter(ChunkModel.id.in_(ids)).delete(synchronize_session=False)
     params = [{"id": cid} for cid in ids]
     conn = db.connection()
-    conn.execute(text("DELETE FROM vec_chunks WHERE chunk_id = :id"), params)
+    # The vector table exists once a file was embedded; chunks without it
+    # (written, embedding not reached) are deleted all the same
+    if conn.execute(text("SELECT 1 FROM sqlite_master WHERE name = 'vec_chunks'")).first():
+        conn.execute(text("DELETE FROM vec_chunks WHERE chunk_id = :id"), params)
     conn.execute(text("DELETE FROM chunks_tri WHERE rowid = :id"), params)
     return len(ids)
 
 
 def forget_file(db: Session, rel_path: str) -> None:
-    """Removes a file from the index: its chunks, its record and its source
-    (no commit). Only for a file that is gone or deleted."""
+    """Removes a file from the index: its chunks, its record, its source and
+    metadata (no commit). Only for a file that is gone or deleted."""
     delete_chunks(db, rel_path)
     db.query(KnowledgeFile).filter(KnowledgeFile.file_path == rel_path).delete()
     sources.forget(db, [rel_path])
+    file_metadata.forget(db, [rel_path])
 
 
 class KnowledgeIngestor:

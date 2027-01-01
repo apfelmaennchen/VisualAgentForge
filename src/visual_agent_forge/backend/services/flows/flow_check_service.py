@@ -375,6 +375,7 @@ class FlowChecker:
                     self._check_value(
                         form_field.default, step, path, f"form.{form_field.name}", own
                     )
+                    self._check_value(form_field.items, step, path, f"form.{form_field.name}.items", own)
 
             visible[step.id] = step
 

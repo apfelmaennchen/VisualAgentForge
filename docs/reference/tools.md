@@ -1,13 +1,13 @@
 # Tool reference
 
-**All 58 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
+**All 62 tools with the description and parameters the model sees.** Generated from the tools' own metadata — do not edit by hand; after changing a tool run `uv run vaf tools --markdown > docs/reference/tools.md` (`tests/test_tool_reference.py` fails while this page is out of date).
 
 How agents get tools, approvals and the safety rules: [concepts/tools.md](../concepts/tools.md). Settings: [configuration](configuration.md#project-settings).
 
 - **Mail:** [`imap_read_emails`](#imap_read_emails), [`imap_set_flags`](#imap_set_flags), [`imap_move_email`](#imap_move_email), [`imap_create_folder`](#imap_create_folder), [`imap_delete_email`](#imap_delete_email), [`imap_list_folders`](#imap_list_folders), [`imap_download_attachments`](#imap_download_attachments), [`smtp_send_email`](#smtp_send_email)
 - **Spreadsheets:** [`analyze_tabular_file`](#analyze_tabular_file), [`add_tabular_column`](#add_tabular_column), [`append_tabular_rows`](#append_tabular_rows), [`compare_tabular_files`](#compare_tabular_files), [`update_tabular_file_cell`](#update_tabular_file_cell), [`search_tabular_file_rows`](#search_tabular_file_rows), [`batch_update_tabular_rows`](#batch_update_tabular_rows)
 - **Documents and files:** [`download_file`](#download_file), [`analyze_pdf_file`](#analyze_pdf_file), [`read_file`](#read_file), [`write_text_file`](#write_text_file), [`edit_text_file`](#edit_text_file), [`render_typst`](#render_typst), [`markdown_to_pdf`](#markdown_to_pdf), [`apply_text_edits`](#apply_text_edits), [`compare_texts`](#compare_texts), [`split_text`](#split_text), [`merge_texts`](#merge_texts), [`move_file`](#move_file), [`list_files`](#list_files), [`ocr_image_file`](#ocr_image_file)
-- **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window), [`knowledge_file_outline`](#knowledge_file_outline), [`knowledge_fetch_chunks`](#knowledge_fetch_chunks), [`knowledge_add`](#knowledge_add)
+- **Knowledge:** [`knowledge_list_structure`](#knowledge_list_structure), [`knowledge_list_files`](#knowledge_list_files), [`knowledge_search`](#knowledge_search), [`knowledge_fetch_context_window`](#knowledge_fetch_context_window), [`knowledge_file_outline`](#knowledge_file_outline), [`knowledge_fetch_chunks`](#knowledge_fetch_chunks), [`knowledge_add`](#knowledge_add), [`knowledge_move`](#knowledge_move), [`knowledge_delete`](#knowledge_delete), [`knowledge_metadata`](#knowledge_metadata)
 - **Web:** [`websearch`](#websearch), [`scrape_website`](#scrape_website), [`openalex_search`](#openalex_search), [`xray_search_linkedin`](#xray_search_linkedin), [`generic_api_request`](#generic_api_request)
 - **Places:** [`geocode_search`](#geocode_search), [`route_planner`](#route_planner)
 - **Agent helpers:** [`get_current_datetime`](#get_current_datetime), [`calculator`](#calculator), [`load_skill_profile`](#load_skill_profile), [`load_skill_resource`](#load_skill_resource), [`memory_store_fact`](#memory_store_fact), [`memory_retrieve_fact`](#memory_retrieve_fact), [`memory_list_keys`](#memory_list_keys), [`memory_delete_fact`](#memory_delete_fact), [`session_history_search`](#session_history_search), [`session_history_read`](#session_history_read), [`run_sub_agent`](#run_sub_agent), [`list_flows`](#list_flows), [`start_flow`](#start_flow), [`get_flow_run`](#get_flow_run), [`check_flow_draft`](#check_flow_draft), [`flow_building_blocks`](#flow_building_blocks)
@@ -398,6 +398,16 @@ Lists the folders of the project's knowledge base. Use it before searching to pa
 |---|---|---|---|---|
 | `max_depth` | integer |  | `2` | Folder depth to show (1-5) |
 
+### `knowledge_list_files`
+
+Lists the files of the project's knowledge base, or of one folder in it, with what is known about each: the URL it was taken from and when, its language, its number of chunks, its first heading (often the title) and its status (indexed, not yet indexed, failed …). For an overview of the sources, a reference list or to pick files to read; to find passages use knowledge_search. Also the sources that could not be loaded, waiting for a file the person uploads, and the bibliographic data a person checked (title, authors, year …), which is more reliable than a reading.
+
+**Data in flows:** {folder, files: [{path, status, source, retrieved_at, language, chunks, first_heading, checked: {title, authors, year, published_in, doi, kind}, attention}], not_loaded: [{url, folder, title, error}]}: path relative to knowledge/; source and retrieved_at null for a file taken from no URL; first_heading null when the text has none; checked: the data a person saved in Knowledge › Files (its fields null or [] when left empty), null when nobody did; attention: why a flow marked the file for a look, else null; not_loaded: placeholders of sources that could not be loaded (no file yet), title null when none was given; both for the folder and its sub-folders · **Read-only:** usable in watch triggers · **Outside content:** the model reads the result framed as data
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `folder` | text |  | `` | Folder in knowledge/, e.g. 'papers'; empty for all |
+
 ### `knowledge_search`
 
 Searches the project's knowledge base (hybrid: meaning + keywords). Returns matching chunks with chunk_id, file, its source (the URL it was taken from, if any), language, section and a snippet. Read the text around a hit with knowledge_fetch_context_window. Keywords are only found in the language they are written in: when the knowledge base has documents in several languages (the result says which), put the question in each of them into 'alternatives', e.g. query 'EVA duration', alternatives ['Dauer Außeneinsatz Mondoberfläche']. No fitting hit: search again with other words.
@@ -447,14 +457,50 @@ Reads a section or a reading window of a knowledge file: from first_chunk to las
 
 ### `knowledge_add`
 
-Takes a source into the project's knowledge base, so later searches find it: a web page (kept as Markdown with its headings; Wikipedia with tables and infobox), a file behind a URL (PDF, DOCX, EPUB, ...) or a file of the work folder (e.g. one attached in the chat). Indexing runs in the background, search finds it a minute later. A page of the same title or a file of the same name is replaced.
+Takes a source into the project's knowledge base, so later searches find it: a web page (kept as Markdown with its headings; Wikipedia with tables and infobox), a file behind a URL (PDF, DOCX, EPUB, ...) or a file of the work folder (e.g. one attached in the chat). Indexing runs in the background, search finds it a minute later. A page of the same title or a file of the same name from another source stays, the new one gets a free name; a URL taken before is refused (the answer names its file). A URL that cannot be loaded (paywall, 403, no text) can leave a placeholder in its folder, where the person uploads the file by hand; a work file given with its url fills that placeholder.
 
-**Approval:** always · **Data in flows:** {path (in knowledge/), title (of a web page, else null), replaced, indexing}
+**Approval:** always · **Data in flows:** {path (in knowledge/), title (of a web page, else null), replaced, beside (a file of that name from another source that stays, else null), indexing}
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `source` | text | yes |  | An http(s) URL, or the name or path of a file in the work folder |
 | `folder` | text |  |  | Folder in knowledge/, e.g. 'contracts/2026'; default: 'web' for a web page, the top level for a file |
+| `url` | text |  |  | With a work file: the URL it was taken from (e.g. downloaded by hand after a placeholder); kept as its source and ends that placeholder |
+| `placeholder_if_failed` | true/false |  | `False` | With a URL that cannot be loaded: leave a placeholder in the folder (shown in Knowledge › Files with the URL and the error, where the person uploads the file) and still fail |
+| `title` | text |  |  | The title a placeholder shows (with placeholder_if_failed) |
+
+### `knowledge_move`
+
+Moves files of the knowledge base into another folder, e.g. to sort a large folder by subject. Each file keeps its index entries and source URL, nothing is indexed again; the folder is created if missing. A file whose name is taken in the target stays where it is and is named under failed; the others move. Not while an index update runs.
+
+**Approval:** always · **Data in flows:** {folder, moved: [{from, to}], failed: [{path, error}]}
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `paths` | list of text | yes |  | Files to move, as knowledge_list_files gives them, e.g. ['ontology/owl-primer.pdf'] |
+| `folder` | text | yes |  | Target folder in knowledge/, e.g. 'ontology/reasoning'; '' for the top level |
+
+### `knowledge_delete`
+
+Deletes files of the knowledge base with their index entries and source URLs, as the bin in Knowledge › Files does. A file that cannot be deleted is named under failed; the others are deleted. An empty list deletes nothing (a review where nothing was ticked). Not while an index update runs.
+
+**Approval:** always · **Data in flows:** {deleted: [path], failed: [{path, error}]}
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `paths` | list of text | yes |  | Files to delete, as knowledge_list_files gives them, e.g. ['ontology/a_2406.08223v2.pdf'] |
+
+### `knowledge_metadata`
+
+Keeps what was found about files of the knowledge base, for the person in Knowledge › Files: the bibliographic data read from each (shown with the file and filled into its metadata dialog; data the person saved is never overwritten) and a 'needs attention' mark with its reason. Files under checked (read again and found fine) lose an earlier mark. The files are not changed.
+
+**Data in flows:** {noted: [path], not_found: [path]}
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `found` | object |  |  | File -> {title, authors, year, published_in, doi, kind} as read; missing fields stay empty |
+| `attention` | object |  |  | File -> why it needs a look, e.g. {'ontology/a.pdf': 'no title found in the text'} |
+| `checked` | list of text |  |  | Files checked and found fine: their earlier mark ends |
 
 ## Web
 
@@ -698,7 +744,7 @@ Starts a flow of this project in the background (the user approves the start). '
 
 ### `get_flow_run`
 
-The state of a flow run started with start_flow: running, waiting for the user's review, failed, or completed with its result (shortened) and the documents it made. To discuss a result, read it whole: 'start' pages through the result, 'step' reads one step's result (the report lists the step ids), e.g. the sources a dossier was written from, and 'find' reads only the parts holding a text (the section under its heading), e.g. one source's summary by its file name. 'save_as' saves the whole result (or the step's) as a file in your work folder, without reading it: to keep, read by section (read_file), change or add to the knowledge base.
+The state of a flow run started with start_flow: running, waiting for the user's review, failed, or completed with its result (shortened) and the documents it made. To discuss a result, read it whole: 'start' pages through the result, 'step' reads one step's result (the report lists the step ids), e.g. the sources a dossier was written from, and 'find' reads only the parts holding a text (the section under its heading), e.g. one source's summary by its file name; a text not in the result (or the step) is looked up in every step: the answer reads it from the smallest step holding it and names the others. 'save_as' saves the whole result (or the step's) as a file in your work folder, without reading it: to keep, read by section (read_file), change or add to the knowledge base.
 
 **Flows:** not in a tool step. A flow runs another flow with a 'flow' step (a sub-flow). · **Outside content:** the model reads the result framed as data
 

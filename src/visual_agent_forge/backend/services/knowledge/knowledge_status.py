@@ -16,12 +16,13 @@ import shutil
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
-from sqlalchemy import func
+from sqlalchemy import func, text
 
 from visual_agent_forge.backend.core.database import get_session_by_path
 from visual_agent_forge.backend.core.logger import logger
-from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile
+from visual_agent_forge.backend.models.knowledge import ChunkModel, KnowledgeFile, KnowledgeSource
 from visual_agent_forge.backend.services.knowledge.ingestor import (
     KnowledgeIngestor,
     current_chunking,
@@ -29,10 +30,11 @@ from visual_agent_forge.backend.services.knowledge.ingestor import (
     points_outside,
 )
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.backend.services.knowledge import sources
+from visual_agent_forge.backend.services.knowledge import file_metadata, placeholders, sources
 from visual_agent_forge.backend.services.knowledge.knowledge_service import get_chunks_for_file, normalize_sub_path
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.knowledge import (
+    KnowledgePlaceholderInfo,
     SUPPORTED_SUFFIXES,
     ChunkView,
     FileChunks,
@@ -103,13 +105,16 @@ def count_files(files: list[KnowledgeFileInfo]) -> KnowledgeCounts:
     return counts
 
 
-def folder_infos(folders: list[str], files: list[KnowledgeFileInfo]) -> list[FolderInfo]:
+def folder_infos(folders: list[str], files: list[KnowledgeFileInfo],
+                 waiting: list[KnowledgePlaceholderInfo] | None = None) -> list[FolderInfo]:
     infos = []
     for folder in ["", *folders]:
         prefix = f"{folder}/" if folder else ""
         inside = [f for f in files if f.path.startswith(prefix)]
         infos.append(FolderInfo(path=folder, files=len(inside),
-                                pending=sum(1 for f in inside if f.status in PENDING)))
+                                pending=sum(1 for f in inside if f.status in PENDING),
+                                not_loaded=sum(1 for p in waiting or []
+                                               if not folder or f"{p.folder}/".startswith(prefix))))
     return infos
 
 
@@ -129,6 +134,7 @@ def all_file_statuses(project: ProjectContext) -> list[KnowledgeFileInfo]:
     try:
         records = {r.file_path: r for r in db.query(KnowledgeFile).all()}
         urls = sources.of(db)
+        checked = file_metadata.of(db)
         chunk_counts = dict(
             db.query(ChunkModel.file_path, func.count(ChunkModel.id)).group_by(ChunkModel.file_path).all()
         )
@@ -171,6 +177,7 @@ def all_file_statuses(project: ProjectContext) -> list[KnowledgeFileInfo]:
                 chunks=chunks,
                 error=record.error if record else None,
                 source=urls.get(rel),
+                metadata=checked.get(rel),
             )
     for rel in set(records) | set(chunk_counts):
         if rel in infos:
@@ -194,11 +201,13 @@ def knowledge_status(project: ProjectContext, folder: str = "") -> KnowledgeStat
     everything = all_file_statuses(project)
     files = [f for f in everything if f.path.startswith(prefix)]
     folders = list_folders(project)
+    waiting = placeholders.listed(project)
     return KnowledgeStatus(
         folder=relative,
         folders=folders,
-        folder_infos=folder_infos(folders, everything),
+        folder_infos=folder_infos(folders, everything, waiting),
         files=files,
+        placeholders=[p for p in waiting if not relative or f"{p.folder}/".startswith(prefix)],
         counts=count_files(files),
         ingestion=ingestion_tracker.get(project.id),
         embeddings_model=settings.DEFAULT_EMBEDDINGS_MODEL,
@@ -254,14 +263,48 @@ def _not_while_indexing(project: ProjectContext) -> None:
         raise IngestionBusy("Wait until the indexing run has finished.")
 
 
-def save_uploads(project: ProjectContext, folder: str, files: list[tuple[str, bytes]]) -> UploadResult:
-    """Saves uploaded files into `folder`; an existing file is replaced (the
-    next index update sees it as changed)."""
+def _free_name(project: ProjectContext, target: Path, relative: str, name: str, url: str | None) -> str:
+    """The name to save under. A file of that name from another source
+    stays: publishers call many PDFs 'article.pdf', and the second one
+    replaced the first with its index and URL, unseen in a flow. Replaced
+    is only a file of the same source, or one without a URL by one without
+    (a new version of your own file); else 'article (arxiv.org).pdf'."""
+    if not (target / name).exists():
+        return name
+    rel = f"{relative}/{name}" if relative else name
+    db = get_session_by_path(project.db_path)
+    try:
+        record = db.get(KnowledgeSource, rel)
+    finally:
+        db.close()
+    stored = record.url if record else None
+    if (stored is None and url is None) or (stored and url and sources.same_url(stored) == sources.same_url(url)):
+        return name
+    stem, suffix = (name.rsplit(".", 1)[0], "." + name.rsplit(".", 1)[1]) if "." in name.strip(".") else (name, "")
+    host = urlparse(url).netloc.lower().removeprefix("www.") if url else ""
+    base = f"{stem} ({host})" if host else stem
+    for n in range(1 if host else 2, 1000):
+        candidate = f"{base}{'' if n == 1 else f' {n}'}{suffix}"
+        if not (target / candidate).exists():
+            return candidate
+    raise KnowledgePathError(f"No free name for '{name}' in knowledge/{relative}.")
+
+
+def save_uploads(project: ProjectContext, folder: str, files: list[tuple[str, bytes]],
+                 url: str | None = None) -> UploadResult:
+    """Saves uploaded files into `folder` (`url`: where they came from). A
+    file of the same name is replaced only by one of the same source (see
+    _free_name); else the new one gets a free name and both stay, the old
+    one named in `beside`. The next index update sees a replaced file as
+    changed."""
     Path(project.knowledge_dir).mkdir(parents=True, exist_ok=True)
     target, relative = resolve_folder(project, folder)
     result = UploadResult()
     for name, content in files:
-        clean = _check_name(name)
+        wanted = _check_name(name)
+        clean = _free_name(project, target, relative, wanted, url)
+        if clean != wanted:
+            result.beside.append(f"{relative}/{wanted}" if relative else wanted)
         path = target / clean
         rel = f"{relative}/{clean}" if relative else clean
         if path.exists():
@@ -284,7 +327,29 @@ def save_uploads(project: ProjectContext, folder: str, files: list[tuple[str, by
     return result
 
 
-def add_work_file(project: ProjectContext, path: str, folder: str = "") -> tuple[UploadResult, bool]:
+def upload_from(project: ProjectContext, folder: str, name: str, content: bytes, url: str) -> UploadResult:
+    """An upload with the URL it came from (downloaded by hand: a login, a
+    captcha; or a placeholder's file): saved like any upload, the URL kept
+    as its source, a placeholder for it ends. Raises KnowledgePathError for
+    a URL that is no web address or has a file already."""
+    url = url.strip()
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise KnowledgePathError(f"'{url}' is not a web address (http:// or https://).")
+    _, relative = resolve_folder(project, folder)
+    wanted = _check_name(name)
+    have = sources.known(project, url)
+    # The same file again (a newer version of that source) replaces it
+    if have and have != (f"{relative}/{wanted}" if relative else wanted):
+        raise KnowledgePathError(f"{url} is in the knowledge base already, as knowledge/{have}. "
+                                 "To take it again, delete that file first.")
+    result = save_uploads(project, folder, [(name, content)], url=url)
+    sources.remember(project, result.saved[0], url)
+    return result
+
+
+def add_work_file(project: ProjectContext, path: str, folder: str = "",
+                  url: str | None = None) -> tuple[UploadResult, bool]:
     """Copies a file of the work folder into `folder` of knowledge/ and
     starts an index update of that folder in the background: the chat that
     attached the file reads it directly meanwhile; later chats and flows
@@ -297,7 +362,7 @@ def add_work_file(project: ProjectContext, path: str, folder: str = "") -> tuple
     if source.suffix.lower() not in SUPPORTED_SUFFIXES:
         raise KnowledgePathError(
             f"'{source.name}' would not be searchable: the knowledge base indexes {', '.join(SUPPORTED_SUFFIXES)}.")
-    result = save_uploads(project, folder, [(source.name, source.read_bytes())])
+    result = save_uploads(project, folder, [(source.name, source.read_bytes())], url=url)
     return result, ingestion_tracker.start_or_queue(project, folder)
 
 
@@ -320,6 +385,52 @@ def delete_file(project: ProjectContext, path: str) -> None:
         db.close()
     target.unlink(missing_ok=True)
     logger.info(f"Knowledge: deleted {relative} ({project.slug}).")
+
+
+def move_file(project: ProjectContext, path: str, folder: str) -> str:
+    """Moves a file into another folder of knowledge/ and its index entries
+    along (chunks, vectors, full text, record, source URL): nothing is cut
+    or embedded again. Moved outside VAF, the file counted as deleted and
+    new, lost its URL and was indexed again. Returns the new path."""
+    _not_while_indexing(project)
+    source, relative = _file_path(project, path)
+    if not source.is_file():
+        raise KnowledgePathError(f"'{relative}' is not a file in the knowledge folder.")
+    target_dir, target_folder = resolve_folder(project, folder)
+    current = relative.rsplit("/", 1)[0] if "/" in relative else ""
+    if target_folder == current:
+        raise KnowledgePathError(f"'{relative}' is in {target_folder or 'knowledge/'} already.")
+    new = f"{target_folder}/{source.name}" if target_folder else source.name
+    target = target_dir / source.name
+    if target.exists():
+        raise KnowledgePathError(f"knowledge/{target_folder or ''} has a file named '{source.name}' already; "
+                                 "delete or rename one of them first.")
+    # A rename keeps the modification time, so the record still matches
+    # the file and it stays "indexed"
+    shutil.move(str(source), str(target))
+    db = get_session_by_path(project.db_path)
+    try:
+        conn = db.connection()
+        moved = {"old": relative, "new": new}
+        for table in ("chunks", "chunks_tri", "knowledge_files", "knowledge_sources", "knowledge_metadata"):
+            conn.execute(text(f"UPDATE {table} SET file_path = :new WHERE file_path = :old"), moved)
+        # The vector table exists once the first file was embedded. By
+        # chunk_id: sqlite-vec 0.1.9 refuses an UPDATE that selects rows by
+        # a metadata column ("expected int8, but a float32 vector")
+        if conn.execute(text("SELECT 1 FROM sqlite_master WHERE name = 'vec_chunks'")).first():
+            ids = [row[0] for row in conn.execute(text("SELECT id FROM chunks WHERE file_path = :new"), moved)]
+            if ids:
+                conn.execute(text("UPDATE vec_chunks SET file_path = :new WHERE chunk_id = :id"),
+                             [{"new": new, "id": cid} for cid in ids])
+        db.commit()
+    except Exception:
+        db.rollback()
+        shutil.move(str(target), str(source))  # the file back to where the index has it
+        raise
+    finally:
+        db.close()
+    logger.info(f"Knowledge: moved {relative} to {new} ({project.slug}).")
+    return new
 
 
 def create_folder(project: ProjectContext, path: str) -> str:
@@ -350,6 +461,7 @@ def delete_folder(project: ProjectContext, path: str) -> int:
         forgotten = [p for p in known if p.startswith(prefix)]
         for rel in forgotten:
             forget_file(db, rel)
+        placeholders.remove_in_folder(db, relative)
         db.commit()
     finally:
         db.close()

@@ -3912,6 +3912,171 @@ facts belong to the session, shared ones to the project.
 - [ ] A change that keeps the length (a section rewritten with
       `replace: true`) and `edit_text_file`: no card.
 
+## 2026-12-30 (g): knowledge_list_files
+
+- [ ] Trico, in a project with a papers folder (some added from URLs):
+      "which sources do we have in papers?": he calls `knowledge_list_files`
+      with `folder: papers`, names each file with its URL and date, and
+      makes up no URL for a file without one.
+- [ ] "Make a reference list of papers": authors and year only where he read
+      them (a search in the file or the knowledge agent), not guessed.
+
+## 2026-12-30 (h): Bibliography
+
+- [ ] A folder of 5–10 papers, some added from URLs, with the default model:
+      one line per paper; authors, year and title match the first page of
+      two PDFs checked by hand; the URL and day only where the file came
+      from one; no year where the paper shows none.
+- [ ] A web page saved as `.md` (Collect sources): title from the page,
+      `web page`, its URL; a scanned PDF without text is under *Failed* or
+      without title, never with made-up data.
+- [ ] qwen4 or a small model as `data_extractor`: does it take a cited
+      paper's authors for the document's own? Note the model.
+
+## 2026-12-30 (i): Collect sources with OpenAlex; one file per URL
+
+- [ ] *Collect sources* with *Also scholarly papers* and a German topic:
+      the review names 2–4 English OpenAlex terms (no "study", "open
+      access"); note the model and whether they fit the topic.
+- [ ] *Collect sources* with *Also scholarly papers* and English queries:
+      papers in the table with their PDF link, rated `paper`; a PDF that
+      does not load (publisher's block) stays out like a dead link.
+- [ ] The same run again: the URLs kept the first time are named as left
+      out and not read again.
+- [ ] A finished *Collect sources* run: *Restart from* `review`, other
+      URLs and another folder → added there, no search or rating again.
+- [ ] Globe icon with a page in the knowledge base already: the message
+      names its file; deleted, the page is taken again.
+
+## 2026-12-30 (j): Summarize a document in groups
+
+- [ ] *Summarize a document* on a whole book (Keet's *An Introduction to
+      Ontology Engineering*, 18 chunks a part, 32k): the run shows
+      `stage` with a few group overviews, the overview names what the
+      book says on the focus; before it failed with "prompt is longer
+      than the context length".
+- [ ] A paper of 10–20 pages: `groups` empty, one overview call as before.
+- [ ] *Synthesize documents* over a folder with a book in it: the book is
+      among the sources, not under "Sources not used".
+
+## 2026-12-31: Checklist in reviews
+
+- [ ] *Collect sources* (`vaf examples update text` first): the review
+      shows one row per candidate with a tick box, title as a link, site,
+      kind, rating and reason; the useful ones are ticked, the count says
+      how many. Untick three, submit: only the ticked ones are added.
+- [ ] A click on a title opens the page in a new tab; the review keeps
+      its ticks.
+- [ ] *All* and *None*, then submit with nothing ticked: "'keep' is
+      required", the review stays.
+- [ ] Restart from the review step: the same rows, ticked as rated.
+- [ ] Flow editor: a review field of type `checklist` shows *Items* and
+      *Default*; the check reports a wrong step in *Items*.
+
+## 2026-12-31 (b): Placeholders for sources not loaded
+
+- [ ] *Collect sources* on a topic with publisher PDFs (or keep a URL you
+      know answers 403): the result says "N could not be loaded" with
+      URL and error; *Knowledge › Files* shows each in the folder, orange
+      "not loaded", the folder selector "· N not loaded".
+- [ ] Open one URL, download the PDF in the browser, *Upload file*: the
+      file is in the folder, indexed, its row shows the URL; the
+      placeholder is gone.
+- [ ] Trash icon on another: gone; *Bibliography* on the folder names the
+      remaining one under "Not read".
+- [ ] Chat: give Trico a downloaded PDF and its URL ("this is the paper
+      the flow could not load"): `knowledge_add` with `url`, the
+      placeholder ends.
+- [ ] *Collect sources* again on the same topic: the waiting URL is left
+      out and named in the review.
+- [ ] Delete the folder: its placeholders go with it.
+
+## 2026-12-31 (c): Move a knowledge file
+
+- [ ] *Knowledge › Files*, an indexed PDF with a URL: folder icon, another
+      folder, *Move*: it is there, still "indexed", with its URL; *Update
+      index* indexes nothing; a search limited to the new folder finds it.
+- [ ] Move onto a file of the same name: refused, both stay. During an
+      index update: refused with "Wait until …".
+- [ ] *Select all* in a folder of 30 sources, untick two, *Move…* into
+      another folder: 28 moved, still indexed; a name taken there is
+      named in a red note, that file stays.
+- [ ] Trico, a folder of 100 sources: "sort knowledge/ontology by subject
+      into sub-folders". He proposes folders with their files (from
+      `knowledge_list_files`), takes changes, then asks to approve one
+      `knowledge_move` per folder; afterwards each sub-folder's files are
+      indexed with their URLs, and a refused name is reported.
+
+## 2026-12-31 (d): Bibliography checks the folder
+
+- [ ] *Bibliography* on the ontology folder (106 files): the review names
+      the arXiv copies (`a_2406.08223v2.pdf`, `a_2510.20345v1.pdf`) as
+      duplicates, ticked; `SJET_1411_654-686.pdf` as no title found;
+      `The_Basic_Formal_Ontology_BFO.pdf` as title not fitting. Are there
+      false duplicates (two papers of one title)? Untick one, submit: the
+      ticked are gone from *Knowledge › Files*, the unticked carry ⚠.
+- [ ] Nothing ticked: nothing deleted, all marked. A folder without
+      findings: no review, the list at once.
+- [ ] *Also as BibTeX* on: `bibliography-ontology.bib` beside the run
+      (named in the list); import it into Zotero, or cite two keys from
+      it in a Typst document: authors, titles and URLs as in the list.
+
+## 2026-12-31 (e): get_flow_run finds a text in the steps
+
+- [ ] Ask Trico for the URL of a source a *Collect sources* run found
+      (by its title): one `get_flow_run` with `find` answers from the step
+      `rows` or `added`, naming `sources` as larger; no call reads the
+      page texts.
+
+## 2026-12-31 (f): Same file name, another source
+
+- [ ] *Collect sources* keeping two PDFs both served as `article.pdf`
+      (or `fulltext.pdf`): both in the folder, the second as
+      `article (host).pdf`, each with its URL; the summary counts both.
+- [ ] A placeholder's *Upload file* with a name that exists: the upload
+      gets the host in its name, the note names the file that stays.
+- [ ] *Upload* of your own `notes.md` over your `notes.md`: replaced, as
+      before.
+
+## 2026-12-31 (g): A PDF behind a page URL
+
+- [ ] Globe icon with `https://arxiv.org/pdf/2507.15917`: saved as
+      `2507.15917.pdf` with its URL, indexed with the paper's text.
+- [ ] *Collect sources* keeping an arXiv `/pdf/` link: a `.pdf` in the
+      folder, not `arxiv.org.md`.
+- [ ] *Knowledge › Search* for `endobj` in an older project: files saved
+      the old way show up; delete, add the URL again.
+
+## 2026-12-31 (h): Source URL in the upload dialog
+
+- [ ] *Upload* with *Source URL* filled in and a PDF downloaded by hand:
+      the file row shows the URL; a search hit and *Bibliography* name it.
+- [ ] Two files in one go after filling the URL: only the first gets it,
+      the field is empty again.
+- [ ] The same URL with another file: refused, naming the file that has
+      it; the same file name again: replaced, URL kept.
+- [ ] A placeholder's *Upload file* still ends the placeholder.
+
+## 2026-12-31 (i): Metadata and "needs attention"
+
+- [ ] *Bibliography* on a real folder, nothing ticked: the kept files show
+      "⚠ needs attention: …" in *Knowledge › Files*, "N need attention"
+      above the list filters them; every file read shows "auto: title ·
+      authors · year", its pencil opens with these fields filled in.
+- [ ] A run waiting at its review from before this change: copy the flow
+      file, *Restart from here* at `merged` (now enabled): no document is
+      read again, afterwards all files have their data.
+- [ ] The pencil of one (SJET): the chunks open on the right, the dialog
+      on the left; copy the title from a chunk, add authors, year; save:
+      "✎ title · …", the mark gone.
+- [ ] *Fine as it is* on a "does not fit the file name" file: mark gone,
+      nothing else changed.
+- [ ] *Bibliography* again: the saved file's entry has your data, it is
+      not read (one model call less in the run), no new mark for it.
+- [ ] Move the file, delete another: the data moves along / is gone.
+- [ ] Trico: "which files in knowledge/ontology need attention?" →
+      `knowledge_list_files` names them with the reasons.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

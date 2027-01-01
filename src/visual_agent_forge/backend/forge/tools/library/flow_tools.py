@@ -167,7 +167,8 @@ def start_flow(
         "result, read it whole: 'start' pages through the result, 'step' reads one step's result "
         "(the report lists the step ids), e.g. the sources a dossier was written from, and 'find' "
         "reads only the parts holding a text (the section under its heading), e.g. one source's "
-        "summary by its file name. 'save_as' saves the whole result (or the step's) as a file in your "
+        "summary by its file name; a text not in the result (or the step) is looked up in every step: "
+        "the answer reads it from the smallest step holding it and names the others. 'save_as' saves the whole result (or the step's) as a file in your "
         "work folder, without reading it: to keep, read by section (read_file), change or add to the "
         "knowledge base."
     ),
@@ -211,6 +212,9 @@ def get_flow_run(
         return flow_report.describe(run, name, with_steps=True)
     if step is None:
         if run.output is None:
+            if find and not save_as:
+                return _find_in_steps(run, find, "the result (there is none yet)", flow_report,
+                                      piece_chars(_num_ctx, default=flow_report.PAGE_CHARS))
             return f"Flow '{name}' has no result yet ({run.status.value})."
         value, where = run.output, "the result"
     elif step in run.results:
@@ -224,13 +228,49 @@ def get_flow_run(
     if find:
         parts = flow_report.find_parts(flow_report.as_text(value), find)
         if parts is None:
-            return (f"'{find}' is not in {where}. Steps with results: "
-                    f"{', '.join(flow_report.steps_with_results(run))}.")
+            return _find_in_steps(run, find, where, flow_report,
+                                  piece_chars(_num_ctx, default=flow_report.PAGE_CHARS), skip=step)
         value = parts
     if save_as:
         return _save_result(_project, _session_id, flow_report.as_text(value), save_as, where)
     size = piece_chars(_num_ctx, default=flow_report.PAGE_CHARS)
     return flow_report.page(value, start, f"get_flow_run(execution_id{args}, start={{next}})", size)
+
+
+def _find_in_steps(run: Any, find: str, where: str, flow_report: Any, size: int, skip: str | None = None) -> str:
+    """A text not where the agent looked: the steps that hold it, and its
+    parts from the smallest of them. Trico looked for the URL of a source by
+    its title in a Collect sources run's result, ten calls answered only
+    "not in the result", one read 45,000 characters of page texts."""
+    names = [s for s in flow_report.steps_with_results(run) if s != skip]
+    top = [s for s in names if s in run.results]
+    needle = find.lower().strip()
+    found = []
+    # Top-level results first: a loop's result holds its iterations', whose
+    # paths would only repeat the hits
+    for group in (top, [s for s in names if s not in run.results]):
+        for name in group:
+            value = run.results[name] if name in run.results else run.steps[name].result
+            text = flow_report.as_text(value)
+            hits = text.lower().count(needle) if needle else 0
+            if hits:
+                found.append((len(text), name, hits, text))
+        if found:
+            break
+    if not found:
+        return (f"'{find}' is not in {where} nor in any step's result. Steps with results: "
+                f"{', '.join(names) or 'none yet'}.")
+    found.sort()
+    chars, name, hits, text = found[0]
+    others = ", ".join(f"'{n}' ({h} {'hit' if h == 1 else 'hits'}, {c:,} characters)"
+                       for c, n, h, _ in found[1:])
+    head = (f"'{find}' is not in {where}; it is in step '{name}' ({hits} {'hit' if hits == 1 else 'hits'}, "
+            f"{chars:,} characters), the smallest step holding it"
+            + (f"; also in {others}" if others else "") + ". Its parts:\n\n")
+    # Many hits make long parts: paged as any result, the next call named
+    parts = flow_report.find_parts(text, find) or ""
+    return head + flow_report.page(parts, 0, f"get_flow_run(execution_id, step='{name}', find='{find}', "
+                                             "start={next})", size)
 
 
 def _save_result(project: ProjectContext, session_id: str, text: str, name: str, where: str) -> str:

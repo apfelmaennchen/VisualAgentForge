@@ -22,7 +22,7 @@ from typing import Any
 
 from visual_agent_forge.backend.forge.tools.path_resolver import session_dir, workbench_root
 from visual_agent_forge.backend.schemas.project import ProjectContext
-from visual_agent_forge.schemas.flows import FormField, FormFieldType
+from visual_agent_forge.schemas.forms import FormField, FormFieldType
 
 # Where the start form puts an upload: in the workbench, not yet in a
 # session (the run's session folder exists once it starts)

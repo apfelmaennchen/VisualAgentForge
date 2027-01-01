@@ -19,7 +19,8 @@ from visual_agent_forge.backend.services.flows.step_handlers.base import (
     FlowExecutionContext,
 )
 from visual_agent_forge.backend.services.flows.step_handlers.step_runner import run_step_sequence
-from visual_agent_forge.schemas.flows import FlowConfig, FlowStep, FormFieldType, validate_form_values
+from visual_agent_forge.schemas.flows import FlowConfig, FlowStep
+from visual_agent_forge.schemas.forms import FormFieldType, validate_form_values
 
 if TYPE_CHECKING:
     from visual_agent_forge.backend.services.flows.step_handlers.dispatcher import NodeDispatcher

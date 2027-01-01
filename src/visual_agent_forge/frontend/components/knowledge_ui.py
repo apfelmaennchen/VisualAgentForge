@@ -23,10 +23,22 @@ from nicegui import ui
 
 from visual_agent_forge.frontend.components.dashboard import ago, plural, size
 from visual_agent_forge.frontend.components.definition_files import add_button, delete_button
+from visual_agent_forge.frontend.components.knowledge_chunks_ui import (  # noqa: F401 (approx_tokens: tests)
+    approx_tokens,
+    render_chunks,
+    render_source,
+    source_link,
+)
+from visual_agent_forge.frontend.components.knowledge_metadata_ui import (
+    metadata_dialog,
+    metadata_lines,
+    needs_attention,
+)
+from visual_agent_forge.frontend.components.knowledge_move_ui import MOVABLE, move_dialog
+from visual_agent_forge.frontend.components.knowledge_placeholders_ui import placeholder_row
 from visual_agent_forge.schemas.knowledge import (
     SUPPORTED_SUFFIXES,
     WEB_FOLDER,
-    FileChunks,
     FolderInfo,
     KnowledgeFileInfo,
     KnowledgeStatus,
@@ -62,14 +74,10 @@ POLL_IDLE = 10.0
 SNIPPET = 320
 
 
-def approx_tokens(text: str) -> int:
-    # Rough rule for the embeddings tokenizer (about 4 characters per token)
-    return max(1, round(len(text) / 4))
-
-
 def folder_label(info: FolderInfo) -> str:
     label = f"{breadcrumb(info.path)} · {plural(info.files, 'file')}"
-    return label + (f" · {info.pending} to index" if info.pending else "")
+    label += f" · {info.pending} to index" if info.pending else ""
+    return label + (f" · {info.not_loaded} not loaded" if info.not_loaded else "")
 
 
 def folder_options(infos: list[FolderInfo]) -> dict[str, str]:
@@ -115,6 +123,8 @@ class KnowledgeUI:
         self.folder = ""
         self.mode = "files"
         self.status_filter: str | None = None
+        # Files ticked to move together (paths of the folder shown)
+        self.selected: set[str] = set()
         self.status: KnowledgeStatus | None = None
         self._last_json: str | None = None
         self._was_running = False
@@ -277,6 +287,7 @@ class KnowledgeUI:
             return
         self.folder = folder
         self.status_filter = None
+        self.selected.clear()
         if self.folder_select and self.folder_select.value != folder:
             if folder not in self.folder_select.options:  # e.g. a new folder
                 self.folder_select.set_options({**self.folder_select.options, folder: breadcrumb(folder)})
@@ -329,21 +340,35 @@ class KnowledgeUI:
             ui.label(f"Upload to {breadcrumb(self.folder)}").classes("text-sm font-bold")
             ui.label(
                 f"Indexed are {', '.join(SUPPORTED_SUFFIXES)}; other files are kept but not searched. "
-                "A file with the same name is replaced."
+                "A file of the same name is replaced, unless it came from a URL: then both stay and "
+                "this one gets a free name."
             ).classes("text-xs text-slate-500")
+            # Optional, but a source is worth keeping: the search hits, a
+            # dossier's references and the bibliography name it
+            source = ui.input("Source URL (optional)", placeholder="https://… where the file came from").props(
+                "dense outlined clearable").classes("w-full")
+            ui.label("Goes with the next file you upload, then the field is empty again.").classes(
+                "text-xs text-slate-500 -mt-2")
 
             async def handle(e: Any) -> None:
                 content = await e.file.read()
+                url = (source.value or "").strip() or None
                 result, err = await self.api_client.files.upload_file(
-                    "knowledge", e.file.name, content, sub_path=self.folder or None, timeout=120.0)
+                    "knowledge", e.file.name, content, sub_path=self.folder or None, timeout=120.0,
+                    source_url=url)
                 if err or result is None:
-                    ui.notify(f"{e.file.name}: {err}", color="negative")
+                    ui.notify(f"{e.file.name}: {err}", color="negative", multi_line=True)
                     return
                 path = result["relative_path"].split("/", 1)[-1]  # below knowledge/
                 saved.append(path)
                 note = " (replaced)" if result.get("replaced") else ""
+                if result.get("beside"):
+                    note = f" ({result['beside'].split('/', 1)[-1]}, from another source, stays)"
+                if url:
+                    note += f" · source {url}"
+                    source.value = ""
                 with done_box:
-                    ui.label(f"✔ {path}{note}").classes("text-xs text-slate-700")
+                    ui.label(f"✔ {path}{note}").classes("text-xs text-slate-700 break-all")
 
             ui.upload(multiple=True, auto_upload=True, on_upload=handle,
                       label="Drop files here or click +").props("flat bordered").classes("w-full")
@@ -385,7 +410,8 @@ class KnowledgeUI:
                 added.append(result.path)
                 note = " (replaced)" if result.replaced else ""
                 with done_box:
-                    ui.label(f"✔ {result.title} → {result.path}{note}, {result.characters:,} characters").classes(
+                    size = f", {result.characters:,} characters" if result.characters else " (a PDF, read when indexed)"
+                    ui.label(f"✔ {result.title} → {result.path}{note}{size}").classes(
                         "text-xs text-slate-700")
                 url.value = ""
 
@@ -561,12 +587,48 @@ class KnowledgeUI:
     def _render_files(self) -> None:
         if not self.status or not self.list_box or not self.summary_box:
             return
+        movable = {f.path for f in self.status.files if f.status in MOVABLE}
+        self.selected &= movable  # moved or deleted meanwhile
+        self._render_summary()
+        files = [f for f in self.status.files if not self.status_filter or f.status == self.status_filter
+                 or (self.status_filter == "attention" and needs_attention(f))]
+        self.list_box.clear()
+        with self.list_box:
+            # Sources not loaded first: each waits for a file to upload
+            if self.status_filter in (None, "not_loaded"):
+                for waiting in self.status.placeholders:
+                    placeholder_row(self.api_client, waiting, self.folder, self._after_placeholder)
+            if not self.status.files and not self.status.placeholders:
+                ui.label(
+                    "No files here yet. Add documents (PDF, Word, PowerPoint, Excel, text, …) with the upload button, "
+                    "or copy them into this folder and update the index (🔍)."
+                ).classes("text-xs text-slate-500 p-2")
+            for info in files:
+                self._file_row(info)
+
+    def _render_summary(self) -> None:
+        """Counts and status filters; with files ticked, the move bar."""
+        if not self.status or not self.summary_box:
+            return
         counts = self.status.counts
+        movable = [f for f in self.status.files if f.status in MOVABLE]
         self.summary_box.clear()
         with self.summary_box:
             ui.label(f"{plural(counts.files, 'file')} · {plural(counts.chunks, 'chunk')}").classes(
                 "text-xs text-slate-600 mr-2"
             )
+            waiting = len(self.status.placeholders)
+            if waiting:
+                active = self.status_filter == "not_loaded"
+                ui.button(f"{waiting} not loaded", on_click=lambda: self._toggle_filter("not_loaded")).props(
+                    "dense no-caps size=sm unelevated rounded color=orange-8" + ("" if active else " outline")
+                ).tooltip("Sources a flow could not load: upload each one's file" if not active else "Show all files")
+            marked = sum(needs_attention(f) for f in self.status.files)
+            if marked:
+                active = self.status_filter == "attention"
+                ui.button(f"{marked} need attention", on_click=lambda: self._toggle_filter("attention")).props(
+                    "dense no-caps size=sm unelevated rounded color=amber-8" + ("" if active else " outline")
+                ).tooltip("Files a flow marked for a look (the pencil)" if not active else "Show all files")
             for key, (label, color) in STATUS_STYLE.items():
                 value = getattr(counts, key)
                 if not value:
@@ -576,17 +638,43 @@ class KnowledgeUI:
                     f"dense no-caps size=sm unelevated rounded color={color}"
                     + ("" if active else " outline")
                 ).tooltip("Show only these files" if not active else "Show all files")
+            if not movable:
+                return
+            ui.space()
+            if self.selected:
+                ui.label(f"{len(self.selected)} selected").classes("text-xs text-slate-700")
+                chosen = [f for f in movable if f.path in self.selected]
+                ui.button("Move…", icon="drive_file_move", on_click=lambda: move_dialog(
+                    self.api_client, chosen, self.status.folders if self.status else [], self._after_move)).props(
+                    "dense no-caps size=sm unelevated color=primary")
+                ui.button("Clear", on_click=lambda: self._select(set())).props("flat dense no-caps size=sm")
+            else:
+                ui.button("Select all", icon="checklist", on_click=lambda: self._select(
+                    {f.path for f in movable})).props("flat dense no-caps size=sm color=primary").tooltip(
+                    "Tick files to move several at once")
 
-        files = [f for f in self.status.files if not self.status_filter or f.status == self.status_filter]
-        self.list_box.clear()
-        with self.list_box:
-            if not self.status.files:
-                ui.label(
-                    "No files here yet. Add documents (PDF, Word, PowerPoint, Excel, text, …) with the upload button, "
-                    "or copy them into this folder and update the index (🔍)."
-                ).classes("text-xs text-slate-500 p-2")
-            for info in files:
-                self._file_row(info)
+    def _select(self, paths: set[str]) -> None:
+        self.selected = set(paths)
+        self._render_files()
+
+    def _tick(self, path: str, on: bool) -> None:
+        (self.selected.add if on else self.selected.discard)(path)
+        self._render_summary()
+
+    async def _after_move(self) -> None:
+        self.selected.clear()
+        await self.refresh(force=True)
+
+    async def _after_placeholder(self, uploaded: bool) -> None:
+        await self.refresh(force=True)
+        if uploaded:
+            await self.start_indexing(False)
+
+    async def _edit_metadata(self, info: KnowledgeFileInfo) -> None:
+        # The chunks beside the dialog: the title is read off them
+        if info.chunks:
+            await self.show_chunks(info.path)
+        await metadata_dialog(self.api_client, info, lambda: self.refresh(force=True))
 
     def _toggle_filter(self, key: str) -> None:
         self.status_filter = None if self.status_filter == key else key
@@ -599,9 +687,16 @@ class KnowledgeUI:
             "w-full items-center gap-2 no-wrap px-1 py-1.5 border-b border-slate-100 "
             + ("hover:bg-slate-50 cursor-pointer" if clickable else "")
         ) as row:
+            if info.status in MOVABLE:
+                ui.checkbox(value=info.path in self.selected,
+                            on_change=lambda e, p=info.path: self._tick(p, e.value)).props("dense").on(
+                    "click.stop", lambda: None).tooltip("Select to move several files at once")
+            else:
+                ui.element("div").classes("w-6 flex-none")  # keeps the badges in one column
             ui.badge(label, color=color).classes("w-24 flex-none justify-center")
             with ui.column().classes("gap-0 flex-1 min-w-0 overflow-hidden"):
                 ui.label(short_path(info.path, self.folder)).classes("w-full text-sm text-slate-800 truncate")
+                metadata_lines(info)
                 if info.source:
                     source_link(info.source)
                 if info.error:
@@ -617,6 +712,15 @@ class KnowledgeUI:
             ui.label(ago(info.indexed_at) if info.indexed_at else "").classes(
                 "text-xs text-slate-500 w-20 flex-none text-right whitespace-nowrap"
             ).tooltip("indexed")
+            if info.status not in ("missing", "outside"):
+                ui.button(icon="edit_note").props(
+                    "flat round dense size=sm " + ("color=amber-8" if needs_attention(info) else "color=grey-6")
+                ).tooltip("Title, authors, year, URL (what Bibliography takes)").on(
+                    "click.stop", lambda i=info: self._edit_metadata(i))
+                ui.button(icon="drive_file_move").props("flat round dense size=sm color=grey-6").tooltip(
+                    "Move to another folder (index entries and source URL go along)"
+                ).on("click.stop", lambda i=info: move_dialog(
+                    self.api_client, [i], self.status.folders if self.status else [], self._after_move))
             ui.button(icon="delete_outline").props("flat round dense size=sm color=grey-6").tooltip(
                 "Delete the file and its index entries" if info.status != "missing"
                 else "Remove from the index"
@@ -641,65 +745,3 @@ class KnowledgeUI:
             ui.label(content[:SNIPPET] + ("…" if len(content) > SNIPPET else "")).classes(
                 "text-xs text-slate-600"
             )
-
-
-
-def source_link(url: str) -> None:
-    """Where a file came from, opened in a new tab (not the row's or card's own click)."""
-    ui.link(url, url, new_tab=True).classes("w-full text-xs text-sky-700 truncate block").tooltip(
-        f"Taken from {url}").on("click.stop", lambda: None)
-
-
-def render_chunks(data: FileChunks, selected: int | None) -> None:
-    """A file's chunks as cards, the `selected` one marked and scrolled to."""
-    sizes = [approx_tokens(c.content) for c in data.chunks]
-    ui.label(data.path).classes("text-sm font-bold text-slate-800 break-all")
-    if data.source:
-        source_link(data.source)
-    if not data.chunks:
-        ui.label("Not in the index.").classes("text-xs text-slate-500")
-        return
-    ui.label(
-        f"{plural(len(data.chunks), 'chunk')} · ≈ {round(sum(sizes) / len(sizes))} tokens on average, "
-        f"{min(sizes)}–{max(sizes)}"
-    ).classes("text-xs text-slate-500")
-    target = None
-    for chunk, tokens in zip(data.chunks, sizes):
-        chosen = chunk.id == selected
-        with ui.card().classes(
-            "w-full p-2 gap-1 shadow-xs " + ("ring-2 ring-sky-400" if chosen else "")
-        ) as card:
-            with ui.row().classes("w-full items-center gap-2 no-wrap"):
-                ui.badge(str(chunk.chunk_index), color="primary" if chosen else "grey-6")
-                ui.label(chunk.header_path or "(no heading)").classes("text-xs text-slate-600 truncate flex-1")
-                ui.label(f"≈ {tokens} tokens · id {chunk.id}").classes("text-[11px] text-slate-400 flex-none")
-            ui.label(chunk.content).classes("text-xs text-slate-800 whitespace-pre-wrap break-words")
-        if chosen:
-            target = card
-    if target is not None:
-        element_id = target.id
-        ui.timer(0.3, lambda: ui.run_javascript(
-            f"getHtmlElement({element_id})?.scrollIntoView({{behavior: 'smooth', block: 'center'}})"
-        ), once=True)
-
-
-async def render_source(container: ui.column, api_client: Any, path: str, chunk_id: int | None) -> None:
-    """The inspector for a source chip in the chat: the file's chunks, the
-    one the agent read marked."""
-    container.clear()
-    with container:
-        with ui.row().classes(
-            "w-full items-center justify-between pb-2 border-b border-slate-200 flex-none h-[42px] no-wrap"
-        ):
-            with ui.row().classes("items-center gap-2 min-w-0 no-wrap"):
-                ui.label("SOURCE").classes("text-xs font-bold text-slate-400 tracking-wider")
-                ui.label(f"knowledge/{path}").classes("text-[10px] font-mono text-slate-400 truncate")
-            ui.button(icon="close", on_click=lambda: container.set_visibility(False)).props(
-                "flat round dense color=grey-7").tooltip("Close panel")
-        body = ui.column().classes("w-full flex-1 overflow-y-auto gap-2 items-stretch no-wrap")
-    data, err = await api_client.knowledge.chunks(path)
-    with body:
-        if err or data is None:
-            ui.label(err or "No chunks.").classes("text-xs text-rose-600")
-            return
-        render_chunks(data, chunk_id)

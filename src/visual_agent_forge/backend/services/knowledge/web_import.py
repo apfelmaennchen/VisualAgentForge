@@ -37,7 +37,8 @@ from markitdown.converters import HtmlConverter
 
 from visual_agent_forge.backend.core.logger import logger
 from visual_agent_forge.backend.forge.tools.http_utils import validate_public_url
-from visual_agent_forge.backend.forge.tools.library.trafilatura_tool import fetch_page
+from visual_agent_forge.backend.forge.tools.library.trafilatura_tool import fetch_page, is_pdf
+from visual_agent_forge.backend.forge.tools.path_resolver import safe_filename
 from visual_agent_forge.backend.schemas.project import ProjectContext
 from visual_agent_forge.backend.services.knowledge import sources
 from visual_agent_forge.backend.services.knowledge.knowledge_status import (
@@ -69,6 +70,9 @@ class WebPage:
     title: str
     markdown: str
     wikipedia: bool = False
+    # A PDF behind a URL without '.pdf' (arxiv.org/pdf/2507.15917): kept
+    # as the PDF it is, read by the index like any upload
+    pdf: bytes | None = None
 
 
 def wikipedia_article(url: str) -> tuple[str, str] | None:
@@ -173,6 +177,15 @@ def fetch(url: str, project: ProjectContext | None) -> WebPage:
         html = fetch_page(url, project)
         if not html:
             raise ValueError(f"Could not load '{url}' (unreachable, blocked or not HTML).")
+        # Its bytes were read as a page: 167 chunks of PDF syntax, embedded
+        # and searchable, the bibliography found no title
+        if is_pdf(html):
+            stem = safe_filename(urllib.parse.unquote(urllib.parse.urlsplit(url).path.rstrip("/")), "document")
+            stem = stem[:-4] if stem.lower().endswith(".pdf") else stem
+            return WebPage(url=url, title=stem, markdown="", pdf=html)
+        if b"\x00" in html[:4096]:
+            raise ValueError(f"'{url}' is a file, not a web page; upload it in Knowledge › Files "
+                             "(or give a link ending in its file type, e.g. .docx).")
         title, markdown = page_markdown(html, url)
         page = WebPage(url=url, title=title, markdown=markdown)
     if len(page.markdown) < 200:
@@ -202,16 +215,25 @@ def file_name(title: str) -> str:
 
 def add(project: ProjectContext, url: str, folder: str = WEB_FOLDER,
         index: bool = True) -> tuple[WebPage, UploadResult, bool]:
-    """Loads the page, saves it into `folder` of knowledge/ (a page of the
-    same title is replaced) and starts an index update of that folder in
+    """Loads the page (a PDF behind the URL is kept as a PDF), saves it into `folder` of knowledge/ (a page of the
+    same title from another URL stays, this one gets a free name) and
+    starts an index update of that folder in
     the background. (page, saved, whether indexing started; False: a run
     is going on, the folder is indexed right after it.)"""
+    sources.refuse_known(project, url)
     page = fetch(url, project)
+    if page.url != url:
+        sources.refuse_known(project, page.url)  # redirected to a page taken before
     if folder and not resolve_folder(project, None)[0].joinpath(folder.strip("/")).is_dir():
         create_folder(project, folder)  # web/ the first time; checks the name
-    result = save_uploads(project, folder, [(file_name(page.title), document(page).encode("utf-8"))])
+    if page.pdf is not None:
+        saved = [(f"{page.title}.pdf", page.pdf)]
+    else:
+        saved = [(file_name(page.title), document(page).encode("utf-8"))]
+    result = save_uploads(project, folder, saved, url=page.url)
     sources.remember(project, result.saved[0], page.url)
-    logger.info(f"Knowledge: web page {page.url} saved as {result.saved[0]} ({project.slug}).")
+    logger.info(f"Knowledge: {'PDF' if page.pdf is not None else 'web page'} {page.url} saved as "
+                f"{result.saved[0]} ({project.slug}).")
     if not index:
         return page, result, False
     return page, result, ingestion_tracker.start_or_queue(project, folder)

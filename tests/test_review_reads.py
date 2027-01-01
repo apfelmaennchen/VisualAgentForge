@@ -78,3 +78,59 @@ def test_the_edited_version_or_another_field_is_no_warning(tmp_path, read):
 def test_a_step_before_the_review_is_not_reported(tmp_path):
     # listing reads steps.plan.tasks before the review: that is how it is shown
     assert all(p.step_id != "listing" for p in warnings(tmp_path, 'x: "{{ steps.review.tasks }}"'))
+
+
+def test_a_result_made_from_the_review_counts_as_the_edited_version(tmp_path):
+    # Bibliography: the deletion inside a condition reads the review; the
+    # report reads the condition's result beside the full list
+    text = """---
+name: F
+steps:
+  - id: listing
+    type: script
+    script: listing
+    execution_mode: python
+  - id: checked
+    type: condition
+    condition: "steps.listing.rows"
+    then:
+      - id: ask
+        type: hitl
+        message: "Tick what goes."
+        form:
+          - name: drop
+            type: checklist
+            items: "{{ steps.listing.rows }}"
+            default: "{{ steps.listing.rows }}"
+      - id: drop
+        type: script
+        script: drop
+        execution_mode: python
+        inputs:
+          paths: "{{ steps.ask.drop }}"
+  - id: report
+    type: script
+    script: report
+    execution_mode: python
+    inputs:
+      rows: "{{ steps.listing.rows }}"
+      {removed}
+---
+```python
+def listing():
+    return {"rows": ["a"]}
+
+def drop(paths):
+    return {"deleted": paths}
+
+def report(rows, removed=None):
+    return str(rows)
+```
+"""
+    project = make_project(tmp_path)
+
+    def found(removed):
+        return [p.step_id for p in check_text(text.replace("{removed}", removed), project, "f")
+                if "comes after review" in p.message]
+    assert found('removed: "{{ steps.checked }}"') == []
+    assert found("") == ["report"]

@@ -33,9 +33,60 @@ knowledge/
   its URL in the index. The file list and the chunk view show it as a
   link, every search hit names it (`Source:`, in a flow the field
   `source`), so a dossier can link its sources. A page saved as Markdown
-  also names it in its first lines. The URL goes when the file is deleted
-  or replaced by an upload; files added before 2026-12-30 have none
-  (add them again from their URL to get it).
+  also names it in its first lines. The URL goes when the file is
+  deleted; files added before 2026-12-30 have none
+  (add them again from their URL to get it). `knowledge_list_files` lists
+  the files of a folder with their URL and the day each was taken, for a
+  list of sources.
+- **A PDF behind a page URL** (`arxiv.org/pdf/2507.15917`, no `.pdf` at
+  the end) is kept as the PDF it is (`2507.15917.pdf`), whether it comes
+  through the globe icon, `knowledge_add` or *Collect sources*; another
+  binary file there is refused with a hint to upload it.
+- **Files of the same name from different sources** both stay: many
+  publishers call their PDFs `article.pdf` or `fulltext.pdf`, and a page
+  title like "Introduction" is common. A file from another URL (or one
+  over a file that came from a URL) gets the URL's host in its name,
+  `article (arxiv.org).pdf`, then `article (arxiv.org) 2.pdf`; the
+  answer and the upload dialog name the file that stays. Replaced is only
+  a file of the same source, or your own file without a URL by an upload
+  of the same name (a new version).
+- **Moving files** to another folder: the folder icon on a file's row in
+  *Knowledge › Files*, then the folder; for several, tick them (or
+  *Select all*) and *Move…* above the list. Each file's chunks, vectors
+  and source URL go along, so it stays indexed and keeps its URL; nothing is embedded
+  again. A file of the same name in the target folder is not replaced:
+  that file stays and is named, the others move; nothing moves while an
+  index update runs.
+  Moved in the file manager instead, a file counts as deleted and new:
+  it loses its URL and is indexed again. Trico sorts a folder for you
+  with `knowledge_move` ("sort knowledge/ontology by subject"): he
+  proposes sub-folders with their files from their first headings, you
+  change the plan, then approve one move per sub-folder. *Synthesize
+  documents* then writes one dossier per sub-folder, each from fewer
+  overviews.
+- **A file you downloaded yourself** (behind a login or a captcha): the
+  upload dialog of *Knowledge › Files* has an optional field *Source URL*.
+  Filled in, the URL goes with the next file you upload and is kept as its
+  source, as for a download: search hits, dossiers and *Bibliography*
+  name it, a placeholder for it ends. A URL that has another file already
+  is refused (the same file name again replaces it, a newer version). The
+  field is empty again after each file. In the chat: give Trico the file
+  with its URL. Later, the pencil of the file row changes the URL (and
+  the file's title, authors, year; see *Bibliography* below).
+- **Sources that could not be loaded** (a publisher's PDF that only a
+  browser gets, a 403, a page without text): *Collect sources* leaves a
+  placeholder for each in its folder (`knowledge_add` with
+  `placeholder_if_failed`). *Knowledge › Files* lists them above the
+  files, orange "not loaded", with title, URL and error, and counts them
+  in the folder selector ("2 not loaded"). Open the URL, download the file
+  in your browser, and drop it into *Upload file*: it goes into that
+  folder, is indexed and keeps the URL as its source, and the placeholder
+  ends. The trash icon removes a placeholder you do not want. In the
+  chat, give Trico the file with its URL (`knowledge_add` with `url`); a
+  later load of the URL ends the placeholder too. `knowledge_list_files`
+  lists them under `not_loaded`, *Bibliography* under "Not read", and a
+  later *Collect sources* leaves their URLs out and names them in the
+  review.
 - A file added while an index update runs (a flow adding its sources one
   by one) is indexed right after that run: a run reads the folder's file
   list when it starts, so its folder gets one more run of its own. You do
@@ -55,7 +106,7 @@ like everything else (large binaries may belong into `.gitignore`).
    index icon (magnifier) updates the index of the folder. ↻ right of the
    selector only reloads the view.
 2. **Upload** (upload icon in the folder selector) adds files to the selected folder (a file with the same name
-   is replaced) and updates the index afterwards. You can also copy files
+   is replaced, unless it came from a URL: then both stay) and updates the index afterwards. You can also copy files
    into the project's `knowledge/` folder directly. Indexed are **PDF
    (.pdf), texts (.docx, .odt), presentations (.pptx, .odp), spreadsheets
    (.xlsx, .xls, .ods, .csv), web pages (.html, .htm), e-books (.epub),
@@ -66,8 +117,11 @@ like everything else (large binaries may belong into `.gitignore`).
    `vaf knowledge add <url>`): VAF loads it and keeps it as a Markdown file
    with its headings, so every chunk knows its section ("Apollo 11 ›
    Erster Ausstieg"), then indexes it. From the top level it goes into
-   `knowledge/web/`, otherwise into the selected folder; the same page
-   again replaces its file. **Wikipedia** articles come from Wikipedia's
+   `knowledge/web/`, otherwise into the selected folder. A URL that is in
+   the knowledge base already (also with a trailing slash, a `#…` part or
+   after a redirect) is refused with the name of its file: a second copy
+   made every search hit it twice. To take a newer version, delete the
+   file first. **Wikipedia** articles come from Wikipedia's
    API with their tables and the infobox (where an article's key data
    stand), without footnotes, the references list, navigation boxes,
    images and link URLs; the file names the source and the license (CC
@@ -282,8 +336,10 @@ in *Knowledge* (no agent deletes files).
   embeddings model was trained with for search queries (Qwen3-Embedding:
   "Instruct: … Query: …"; also mxbai-embed-large and
   snowflake-arctic-embed); documents are embedded as they are.
-- Agents use five tools, each for one purpose: `knowledge_list_structure`
-  (folders), `knowledge_search` (where is something), `knowledge_fetch_context_window`
+- Agents use six tools, each for one purpose: `knowledge_list_structure`
+  (folders), `knowledge_list_files` (the files with their URL, retrieval
+  date, language, first heading and status: a list of sources),
+  `knowledge_search` (where is something), `knowledge_fetch_context_window`
   (the text around a hit; 0/0 for the chunk alone), `knowledge_file_outline`
   (a file's sections with their chunk ranges, and reading portions,
   `windows`, of at most `max_chunks` chunks, default 50) and `knowledge_fetch_chunks` (a section or window in
@@ -294,9 +350,48 @@ in *Knowledge* (no agent deletes files).
   document of a folder and writes a dossier on one question; both have
   *Chunks per part* (`portion`, default 18, about 4,700 tokens): how much
   one model call reads. Smaller parts give closer summaries and more
-  calls; part, prompt and answer must fit the summarizer's context.
-  *Collect sources* fills such a folder from the web: search, read, rate,
-  your choice, `knowledge_add`.
+  calls; part, prompt and answer must fit the summarizer's context. A
+  book's part summaries can outgrow it too: more than four parts' worth
+  are combined in groups first, then into the overview.
+  *Collect sources* fills such a folder from the web: search (with
+  *Also scholarly papers* in OpenAlex too), read, rate, your choice,
+  `knowledge_add`; URLs the knowledge base holds already are left out. *Bibliography* lists the documents of a
+  folder as sources: an agent without tools takes authors, year, title,
+  where it appeared and DOI from each document's first chunks (*Chunks read
+  per document*, default 3), the URL and the day come from the index; a
+  field the text does not give stays empty, files not indexed are named.
+  Before the list it checks the folder, without a model: **duplicates**
+  (the same DOI, arXiv number, also v1 beside v2 or `a_2406.08223v2.pdf`
+  beside `2406.08223v2.pdf`, URL or title), documents **not identified**
+  (no title in the text, or neither authors, year nor URL), a **title that
+  does not fit the file name** (`The_Basic_Formal_Ontology_BFO.pdf` whose
+  first page is another paper's) and documents **not read**. If it finds
+  any, a review lists them with their reasons; the duplicates to drop are
+  ticked (of each group the file with a URL, then more chunks, stays), the
+  rest is yours to decide. The ticked files are deleted with their index
+  entries and URLs (tool `knowledge_delete`, which no agent has); the list
+  marks the kept ones with ⚠ and names the deleted under *Removed*. The
+  kept ones are also marked **needs attention** in *Knowledge › Files*
+  (tool `knowledge_metadata`): there the file's chunks are on the right,
+  the pencil opens its metadata. What the model read from every file is
+  kept too: the row shows "auto: title · authors · year", the dialog
+  starts from it, the next run reads the file again and updates it. A PDF and the web page of one paper under
+  different titles are not found.
+  **Metadata a person checked** is taken as it is: the pencil (✎) of a
+  file row in *Knowledge › Files* opens title, authors, year, kind,
+  where it appeared, DOI and URL beside the file's chunks (the title is
+  usually in the first ones). Saved, the row shows "✎ title · authors ·
+  year", the mark ends, and the next *Bibliography* takes these fields
+  without a model reading the file and checks it only for duplicates.
+  *Fine as it is* ends a mark without saving anything; "N need attention"
+  above the list shows only the marked files. `knowledge_list_files`
+  gives the saved data to agents as `checked`, the mark as `attention`.
+  With *Also as BibTeX* it also saves the entries as
+  `bibliography-<folder>.bib` in the run's work folder (written by code:
+  `@article`, `@book`, `@online` with URL and day, ...; keys like
+  `euzenat2012ontology`; a kept file's reasons in `note`). Typst reads it
+  directly (`#bibliography("bibliography-ontology.bib")`, cite with
+  `@euzenat2012ontology`), as do LaTeX, Pandoc and Zotero.
 
 Settings: [configuration](../reference/configuration.md#app-settings).
 

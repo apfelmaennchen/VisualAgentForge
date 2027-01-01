@@ -82,7 +82,10 @@ def fill(project):
             steps=[StepRunState(path="draft", step_id="draft", step_type="agent", job_id="j-flow")])
     add_run(db, "r-fail", "failed", ago(hours=3), index=1, error="Step 'send' failed: boom")
     add_run(db, "r-review", "awaiting_input", ago(days=20), index=1, flow="review_flow", steps=[
-        StepRunState(path="check", step_id="check", step_type="hitl", name="Check the draft",
+        # A review inside a condition: the condition waits too, listed once (Bibliography)
+        StepRunState(path="checked", step_id="checked", step_type="condition",
+                     status=StepRunStatus.AWAITING_INPUT, started_at=NOW - timedelta(hours=1)),
+        StepRunState(path="checked.then.check", step_id="check", step_type="hitl", name="Check the draft",
                      status=StepRunStatus.AWAITING_INPUT, started_at=NOW - timedelta(hours=1)),
     ])
     add_run(db, "r-old", "completed", ago(days=30))

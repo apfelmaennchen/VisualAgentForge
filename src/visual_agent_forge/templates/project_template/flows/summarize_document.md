@@ -75,8 +75,43 @@ steps:
       windows: "{{ steps.windows }}"
       summaries: "{{ steps.parts }}"
 
-  # 5. One overview from the part summaries (they fit the context, the
-  #    whole document might not)
+  # 5. A book's part summaries outgrow any context (Keet's ontology
+  #    engineering book: 43,000 tokens of them): too many for one call,
+  #    they are combined in groups first. An empty list for most documents
+  - id: groups
+    type: script
+    script: summary_groups
+    execution_mode: python
+    inputs:
+      windows: "{{ steps.windows }}"
+      summaries: "{{ steps.parts }}"
+      portion: "{{ inputs.portion }}"
+
+  - id: stage
+    type: loop
+    over: "{{ steps.groups }}"
+    item_var: group
+    concurrency: 1
+    steps:
+      - id: combine
+        type: agent
+        agent_id: text_summarizer
+        task_id: combine_summaries
+        inputs:
+          document: "{{ inputs.file }} ({{ group.label }})"
+          focus: "{{ inputs.focus }}"
+          summaries: "{{ group.text }}"
+
+  - id: for_overview
+    type: script
+    script: overview_input
+    execution_mode: python
+    inputs:
+      joined: "{{ steps.joined }}"
+      groups: "{{ steps.groups }}"
+      staged: "{{ steps.stage }}"
+
+  # 6. One overview from the part summaries, or from the groups' overviews
   - id: overview
     type: agent
     agent_id: text_summarizer
@@ -84,7 +119,7 @@ steps:
     inputs:
       document: "{{ inputs.file }}"
       focus: "{{ inputs.focus }}"
-      summaries: "{{ steps.joined }}"
+      summaries: "{{ steps.for_overview }}"
 
   - id: report
     type: script
@@ -107,6 +142,7 @@ Map-reduce over a document without a model deciding what to read:
 | `windows` | inline Python leaves out reference lists (`NO_CONTENT`: References, Literaturverzeichnis, …) and the license of a Project Gutenberg e-book: model calls that say nothing about the focus |
 | `parts` | a loop over the portions: a tool step reads one (`knowledge_fetch_chunks`), an agent without tools summarizes it |
 | `joined`, `report` | inline Python puts the parts and the overview together |
+| `groups`, `stage`, `for_overview` | only for a very long document (a book): when the part summaries are more than one call can take (four parts' worth, by *Chunks per part*), inline Python cuts them into groups of that size, an agent combines each group, and the overview is written from those; for other documents `groups` is empty and nothing runs |
 | `overview` | an agent writes the overview from the part summaries |
 
 Index the document first (*Knowledge*), then *Flows › Run*, enter its path.
@@ -134,12 +170,44 @@ def content_windows(windows):
 def join_parts(windows, summaries):
     """The part summaries under their section titles; a part that failed
     is named, not left out silently."""
-    sections = []
+    return "\n\n".join(_summary_texts(windows, summaries))
+
+
+# One part is sized to the summarizer's context (Chunks per part); the
+# overview call takes the summaries of up to this many parts' worth of text
+OVERVIEW_PARTS = 4
+CHARS_PER_TOKEN = 3.5
+
+
+def _summary_texts(windows, summaries):
     for window, summary in zip(windows, summaries):
         if isinstance(summary, dict) and summary.get("error"):
             summary = f"_(This part could not be summarized: {summary['error']})_"
-        sections.append(f"## {window['title']}\n\n{str(summary).strip()}")
-    return "\n\n".join(sections)
+        yield f"## {window['title']}\n\n{str(summary).strip()}"
+
+
+def summary_groups(windows, summaries, portion):
+    """[] when the part summaries fit one overview call; else groups of
+    them that do, in document order, each with a label naming its parts."""
+    limit = OVERVIEW_PARTS * int(portion) * 260 * CHARS_PER_TOKEN
+    texts = list(_summary_texts(windows, summaries))
+    if sum(len(t) for t in texts) <= limit:
+        return []
+    groups, current, first = [], [], 1
+    for i, text in enumerate(texts, 1):
+        if current and sum(len(t) for t in current) + len(text) > limit:
+            groups.append((first, i - 1, current))
+            current, first = [], i
+        current.append(text)
+    groups.append((first, len(texts), current))
+    return [{"label": f"parts {a}–{b} of {len(texts)}", "text": "\n\n".join(g)} for a, b, g in groups]
+
+
+def overview_input(joined, groups, staged):
+    """The part summaries, or the overview of each group under its label."""
+    if not groups:
+        return joined
+    return "\n\n".join(f"## {g['label'].capitalize()}\n\n{str(o).strip()}" for g, o in zip(groups, staged))
 
 
 def report(document, overview, parts, with_parts=True):

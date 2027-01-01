@@ -92,6 +92,19 @@ def guess_input_names(steps: list[FlowStep]) -> list[str]:
     return [n for n in names if n not in _RESERVED_NAMES and n not in local_vars]
 
 
+def inserted_steps(paths: list[str], steps: dict[str, Any]) -> set[str]:
+    """Top-level steps of the flow as it is now that the run has not run,
+    though it ran a later one: steps added to the flow file since. A
+    restart can begin there (the run's earlier results stay); a step the
+    run has not reached yet cannot, its predecessors have no results."""
+    top = [p for p in paths if "." not in p and "[" not in p]
+    out: set[str] = set()
+    for i, path in enumerate(top):
+        if path not in steps and any(later in steps for later in top[i + 1:]):
+            out.add(path)
+    return out
+
+
 def awaiting_steps(run: Any) -> list[str]:
     """Paths of HITL steps that wait for an answer (not their containers)."""
     return [
@@ -843,9 +856,10 @@ class FlowUI:
                 card = self._card_for(path, state.step_type)
                 if card:
                     card.update(state, view.live_steps.get(path), can_restart)
+            passed = inserted_steps(list(self._cards), run.steps)
             for path, card in self._cards.items():
                 if path not in run.steps:
-                    card.update(None, None, False)
+                    card.update(None, None, can_restart and path in passed)
         else:
             for card in self._cards.values():
                 card.update(None, None, False)

@@ -42,8 +42,110 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2026-12-31
+
+- *Restart from here* was greyed out on a step added to a flow after the
+  run passed that point (*Bibliography*'s new `merged`): such a step can
+  be restarted from now ([flows](concepts/flows.md)). For a waiting
+  *Bibliography* run: copy the new flow file, restart at `merged`; the
+  documents are not read again.
+- **Metadata of knowledge files**: the pencil of a file row in
+  *Knowledge › Files* opens title, authors, year, kind, where it appeared,
+  DOI and URL, beside the file's chunks. *Bibliography* takes saved data as
+  it is (no model reads the file again) and marks the files it kept with a
+  reason **needs attention** there, instead of you fixing them inside its
+  review; it keeps what it read from every file (new tool
+  `knowledge_metadata`), so the dialog starts from that ([knowledge](concepts/knowledge.md)).
+  The chunk cards of the Knowledge view moved into a module of their own.
+- The upload dialog of *Knowledge › Files* has an optional *Source URL*
+  for a file you downloaded by hand: kept as its source like a download's
+  ([knowledge](concepts/knowledge.md)). The URL goes with the next file;
+  one that has another file already is refused.
+- *Bibliography*'s review could not be sent with nothing ticked ("Delete
+  is required"), nor *Collect sources*' with no source kept: both
+  checklists are optional now.
+- A review inside a condition (*Bibliography*'s check) showed twice under
+  *Waiting for you*, once as the condition; and Trico's note on the
+  waiting run named the condition without the review's message. Both
+  list the review only.
+- A PDF behind a URL without `.pdf` (`arxiv.org/pdf/2507.15917`) was saved
+  as a web page: its raw bytes as `arxiv.org.md`, chunks of PDF syntax,
+  no title for *Bibliography*. It is now kept as `2507.15917.pdf` and read
+  like any PDF; other binary files behind a page URL are refused
+  ([knowledge](concepts/knowledge.md)). Find files saved the old way with
+  *Knowledge › Search* for `endobj`, delete them and add their URL again.
+- A file of the same name from another source no longer replaces one in
+  the knowledge base (`article.pdf` from two publishers, two pages titled
+  "Introduction"): the new one gets the URL's host in its name,
+  `article (arxiv.org).pdf`. Before, *Collect sources* could lose a source
+  unseen, with its index and URL ([knowledge](concepts/knowledge.md)).
+- `get_flow_run` with `find`: a text not in the result (or the step asked
+  for) is looked up in every step; the answer reads it from the smallest
+  step holding it and names the others. Trico looking for a source's URL
+  in a *Collect sources* run needed ten calls and read 45,000 characters
+  of page texts; now one call reads the candidates' list.
+- *Bibliography* checks the folder first: duplicates (DOI, arXiv number,
+  URL, title), documents not identified, a title that does not fit the
+  file name, documents not read. A review lists them with their reasons,
+  duplicates to drop ticked; the ticked files are deleted with their index
+  (new tool `knowledge_delete`, for flows), the list marks the rest with ⚠
+  ([knowledge](concepts/knowledge.md)). *Also as BibTeX* saves the entries
+  as a `.bib` file too, for Typst, LaTeX, Pandoc or Zotero.
+- *Knowledge › Files* moves files to another folder (folder icon on a
+  row, or several ticked and *Move…*): they stay indexed and keep their source URLs, nothing is embedded
+  again ([knowledge](concepts/knowledge.md)). Trico does the same with
+  his new tool `knowledge_move` (asks first), e.g. to sort a large folder
+  into sub-folders by subject for one dossier each.
+- A source *Collect sources* could not load (paywall, 403, no text) waits
+  as a placeholder in its folder: *Knowledge › Files* lists it with URL
+  and error, *Upload file* takes the file you downloaded by hand and keeps
+  the URL as its source. The flow's result names them instead of red
+  boxes inside the run. `knowledge_add` has `placeholder_if_failed`,
+  `title` and `url` (a work file's source); `knowledge_list_files` lists
+  them under `not_loaded`, *Bibliography* under "Not read"
+  ([knowledge](concepts/knowledge.md)).
+- Reviews can have a `checklist` field: one row per item with a tick box
+  and its label (a title as a link, a reason), *All*, *None* and a count.
+  *Collect sources* reviews its candidates this way: the sources rated
+  useful are ticked, a click on a title opens the page in a new tab.
+  Before, a table above and a list of URLs below had to be matched by
+  hand. Values that are not among the items are refused
+  ([flows](concepts/flows.md#review-steps-hitl)).
+
 ### 2026-12-30
 
+- *Summarize a document* (pack *text*) on a book: when the part summaries
+  are more than one overview call can take (four parts' worth, by *Chunks
+  per part*), they are combined in groups first and the overview is
+  written from the groups' overviews. Keet's ontology engineering book gave
+  43,000 tokens of part summaries, and its overview failed at a 32k
+  context, so *Synthesize documents* left it out. Shorter documents get
+  one overview call as before. Existing projects get it with
+  `vaf examples update text`.
+- One file per URL in the knowledge base: `knowledge_add`, the globe icon
+  and `vaf knowledge add` refuse a URL taken before (also with a trailing
+  slash, a `#…` part or after a redirect) and name its file; delete it to
+  take a newer version. The same page again used to replace its file, and a
+  second folder got a second copy that every search found twice.
+- *Collect sources* (pack *text*): *Also scholarly papers (OpenAlex)* also
+  searches OpenAlex, open access papers read from their PDF; one agent call
+  turns the topic and the web queries into 2–4 short English terms for it
+  (web queries carry words like "open access full text" that titles and
+  abstracts do not), named in the review;
+  URLs the knowledge base holds already are left out before reading and
+  named in the review. The folder is a field of the review too: *Restart
+  from* the review puts candidates into another folder without searching
+  and rating again (a run's inputs stay as they were). Existing projects
+  get it with `vaf examples update text`.
+- New example flow *Bibliography* (pack *text*): a list of sources for a
+  knowledge folder. An agent without tools reads each document's first
+  chunks for authors, year, title, where it appeared and DOI (null for what
+  the text does not say); the URL and the day come from the index, never
+  from the model. Existing projects get it with `vaf examples update text`.
+- New tool `knowledge_list_files`: the files of the knowledge base or a
+  folder with their URL and retrieval date, language, first heading,
+  chunks and status; Trico has it for "which sources do we have?" and
+  reference lists. Agents found files only through search hits before.
 - `write_text_file`: replacing a file by a text more than 40 % shorter waits
   for your approval, the card says both lengths. gemma4:26b, asked to edit a
   file, rewrote it and lost half; the warning in the tool's answer did not

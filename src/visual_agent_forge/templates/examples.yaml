@@ -44,8 +44,8 @@ packs:
     skills: [tabular_file_operations]
   text:
     title: Text
-    description: Proofread texts (agent proofreader), summarize them, collect sources and condense several into a dossier
-    flows: [proofread_text, summarize_document, synthesize_documents, collect_sources]
+    description: Proofread texts (agent proofreader), summarize them, collect sources, condense several into a dossier and list them as a bibliography
+    flows: [proofread_text, summarize_document, synthesize_documents, collect_sources, bibliography]
   decisions:
     title: Decisions
     description: Sort messages with the decision model, compared with an agent

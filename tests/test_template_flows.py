@@ -15,7 +15,8 @@ from visual_agent_forge.backend.services.flows.step_handlers import BaseStepHand
 from visual_agent_forge.backend.services.flows.flow_files import take_files
 from visual_agent_forge.config import settings
 from visual_agent_forge.schemas.flow_runs import FlowRunState, FlowRunStatus, StepRunStatus
-from visual_agent_forge.schemas.flows import StepType, validate_form_values
+from visual_agent_forge.schemas.flows import StepType
+from visual_agent_forge.schemas.forms import validate_form_values
 
 CHECKED = {
     "Lübeck": {"weather": "Sat sunny, Sun cloudy", "rain_probability": 10, "max_temp_c": 22,
@@ -291,7 +292,7 @@ def mail(monkeypatch, project):
 
 def start_inputs(flow, values):
     """The inputs as the start form hands them over (defaults, optional ones as None)."""
-    from visual_agent_forge.schemas.flows import validate_form_values
+    from visual_agent_forge.schemas.forms import validate_form_values
 
     return validate_form_values(flow.inputs, values, use_defaults=True)
 
@@ -1477,15 +1478,29 @@ def test_synthesize_documents_writes_and_checks_the_dossier(project):
 
 
 class SourceTools(BaseStepHandler):
-    """websearch, scrape_website and knowledge_add without the network."""
+    """websearch, openalex_search, scrape_website, knowledge_list_files and
+    knowledge_add without the network; `known` the URLs already taken,
+    `waiting` those with a placeholder, `fail` those knowledge_add cannot load."""
 
     PAGES = {"https://a.org/long": "A" * 2500, "https://b.org/short": "abstract only",
-             "https://c.org/off": "C" * 3000}
+             "https://c.org/off": "C" * 3000, "https://arxiv.org/pdf/1.pdf": "P" * 4000}
 
-    def __init__(self) -> None:
+    def __init__(self, known=(), waiting=(), fail=()) -> None:
         self.added: list[dict] = []
+        self.calls: list[str] = []
+        self.known, self.waiting, self.fail = list(known), list(waiting), set(fail)
 
     async def execute(self, step, step_index, context, resolved_inputs):
+        self.calls.append(step.tool)
+        if step.tool == "knowledge_list_files":
+            return {"folder": "", "files": [{"path": f"web/{i}.md", "status": "indexed", "source": url}
+                                            for i, url in enumerate(self.known)],
+                    "not_loaded": [{"url": url, "folder": "sources", "title": None, "error": "403"}
+                                   for url in self.waiting]}
+        if step.tool == "openalex_search":
+            return {"total": 2, "results": [
+                {"title": "A paper", "pdf_url": "https://arxiv.org/pdf/1.pdf", "url": "https://openalex.org/W1"},
+                {"title": "Only a page", "pdf_url": None, "url": "https://a.org/long/"}]}
         if step.tool == "websearch":
             urls = ["https://a.org/long", "https://b.org/short", "https://dead.org"]
             if resolved_inputs["query"] == "second":
@@ -1496,11 +1511,15 @@ class SourceTools(BaseStepHandler):
                 raise RuntimeError("404")
             return self.PAGES[resolved_inputs["url"]]
         self.added.append(resolved_inputs)  # knowledge_add
+        if resolved_inputs["source"] in self.fail:
+            raise RuntimeError("403 Forbidden · A placeholder waits in knowledge/sources: …")
         return {"path": f"sources/{len(self.added)}.md", "title": None, "replaced": False, "indexing": True}
 
 
 class Rater(BaseStepHandler):
     async def execute(self, step, step_index, context, resolved_inputs):
+        if step.task_id == "paper_queries":
+            return {"queries": ['"career calling"', "calling work meaning"]}
         if resolved_inputs["url"] == "https://c.org/off":
             raise RuntimeError("no JSON in the answer")
         return {"useful": True, "kind": "article", "title": "Long A", "reason": "On the topic."}
@@ -1519,19 +1538,25 @@ def test_collect_sources_rates_and_adds_only_what_you_keep(project):
     asyncio.run(executor.execute(run, flow, project))
     assert run.status is FlowRunStatus.AWAITING_INPUT, run.error
 
-    assert [c["url"] for c in run.results["candidates"]] == [
+    assert [c["url"] for c in run.results["candidates"]["candidates"]] == [
         "https://a.org/long", "https://b.org/short", "https://dead.org", "https://c.org/off"]
     assert [s["url"] for s in run.results["sources"]] == ["https://a.org/long", "https://c.org/off"]
     rows = run.results["rows"]
     assert rows[0] == {"url": "https://a.org/long", "title": "Long A", "kind": "article",
-                       "reason": "On the topic.", "useful": True}
+                       "reason": "On the topic.", "useful": True, "value": "https://a.org/long",
+                       "label": "**[Long A](https://a.org/long)** · a.org · article · rated useful  \n"
+                                "On the topic."}
     assert rows[1]["useful"] is False and rows[1]["reason"].startswith("(not rated:")
     request = run.steps["review"].request
-    assert "| Long A | https://a.org/long | article |" in request["message"]
-    assert [f for f in request["form"] if f["name"] == "keep"][0]["default"] == ["https://a.org/long"]
+    keep = [f for f in request["form"] if f["name"] == "keep"][0]
+    # One row to tick per source, the useful ones ticked
+    assert keep["type"] == "checklist" and keep["default"] == ["https://a.org/long"]
+    assert [item["value"] for item in keep["items"]] == ["https://a.org/long", "https://c.org/off"]
 
-    answer_review(executor, run, flow, project, "review", {"keep": ["https://a.org/long"]})
-    assert tools.added == [{"source": "https://a.org/long", "folder": "sources"}]
+    answer_review(executor, run, flow, project, "review", {"keep": ["https://a.org/long"], "folder": "sources"})
+    assert tools.added == [{"source": "https://a.org/long", "folder": "sources", "placeholder_if_failed": True,
+                            "title": "Long A"}]
+    assert run.results["summary"] == "Added 1 of 1 sources to knowledge/sources."
 
 
 def test_synthesize_documents_passes_the_part_size_on(project):

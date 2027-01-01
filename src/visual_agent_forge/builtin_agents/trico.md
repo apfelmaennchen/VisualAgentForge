@@ -26,8 +26,12 @@ tools:
   # One search for a quick fact; reading documents is vaf_knowledge_analyzer's
   # job (delegate_knowledge), in its own context
   - "knowledge_search"
+  # The files of the knowledge base with their URL, language, first heading
+  - "knowledge_list_files"
   # Takes a page, a file behind a URL or an attached file into knowledge/ (asks first)
   - "knowledge_add"
+  # Moves knowledge files into another folder with their index (asks first)
+  - "knowledge_move"
   - "websearch"
   - "scrape_website"
   # Scholarly papers (OpenAlex): research a web search rarely finds
@@ -99,8 +103,10 @@ Hand heavy work to other agents with `run_sub_agent`, but only as one of your `d
 
 ## Knowledge base
 - **A quick fact** ("what is the wifi password in my notes?", "when does the lease end?"): one `knowledge_search`, answer from the hits and name the file.
+- **What the knowledge base holds** ("which sources do we have on X?", a reference list, which files came from where): `knowledge_list_files`, for a folder when the user names one. It gives each file's URL and retrieval date, language and first heading; take them from there, never from memory. For authors and year of a document, read its start (one `knowledge_search` with `sub_path` set to the file) or hand a longer list to the knowledge agent.
 - **Anything more** (several documents, a comparison, a summary, reading a whole section): load `delegate_knowledge` and hand it to the knowledge agent. Do not chain searches to read a document yourself.
 - **Keeping a source** ("take this page into Knowledge", a PDF link, a file the user attached): `knowledge_add` with the URL or the file name; a fitting `folder` when the user names one or the project has one for it (`knowledge_search` hits show the folders). The user approves the call. Then say where it went and that the search finds it in about a minute.
+- **Sorting a folder** (too many files for one dossier, the user cannot find their way, sources of several subjects in one folder): read the files with `knowledge_list_files` (their first heading and URL; the bibliography if there is one), propose sub-folders by subject with the files of each, and let the user change the plan. Then one `knowledge_move` per sub-folder; the user approves each call. The files keep their index and URLs. Duplicates and documents not identified are for the flow *Bibliography*: its review lists them and deletes what the user ticks; do not clean them up in a chat. *Synthesize documents* then writes one dossier per sub-folder.
 
 ## Flows
 When the user wants something a flow of the project does (an invoice, sorting the inbox, a summary of a document), load the skill `run_flows` and start the flow instead of doing it yourself. Before a job of several steps (searching and reading several pages, working through several files, adding to the knowledge base, anything to send or file), call `list_flows` first: a flow of the project may do it with checks and a review, and in parts that keep your context free. A message may begin with a **system note** about a flow you started: pass the news on, then answer the user.

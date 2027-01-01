@@ -198,13 +198,26 @@ makes sense, and the steps can be opened and read.
 - [ ] **Summarize a document**: a long PDF (50+ pages) → finishes; the
       overview covers the whole document, not only its start.
 - [ ] **Collect sources**: a topic and three specific queries → a review
-      table with title, kind and reason per page; keep two, they are in
+      with one row to tick per page (title, kind, reason; the useful ones
+      ticked); keep two, they are in
       `knowledge/<folder>/` and found by a search a minute later. A kept URL
-      that no longer loads stays in the result with its error, the others
-      are added.
+      that does not load is named in the result and waits as a placeholder
+      in *Knowledge › Files*; *Upload file* there with the file downloaded
+      by hand keeps its URL (so does the folder's upload dialog with
+      *Source URL* filled in). Run it again with *Also scholarly papers*: papers from
+      OpenAlex among the rows (their PDF links), the two kept before named as
+      left out.
 - [ ] **Synthesize documents**: a folder with 3–4 indexed papers and a
       question → a dossier citing every paper by file name; the
       contradictions and open questions are about the content.
+- [ ] **Bibliography**: the same folder → one line per paper with authors,
+      year and title as on its first page, the URL and day for those added
+      from a URL; check two entries against the PDFs. With a copy of one
+      PDF under another name (`a_` before it) → a review first: the copy
+      ticked as duplicate; submit → it is gone from *Knowledge › Files*,
+      the list names it under *Removed*; the kept files with a reason show
+      "needs attention" in *Knowledge › Files*. Fix one with the pencil
+      (title from its chunks), run again → its entry has your title, no ⚠.
 - [ ] **Weekend trip planner**: places far apart and one that does not
       exist → the unknown place is reported, not invented.
 - [ ] **Triage a message** and **Compare decision and agent**: three
