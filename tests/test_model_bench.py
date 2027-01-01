@@ -358,3 +358,10 @@ def test_a_model_that_only_announces_the_call_is_named():
         model_bench.PromptResult(prompt=1, rounds=[(5_311, 3.3, 39)], answer=answer)])
     notes = "\n".join(model_bench.notes_section(model_bench.Bench("t", "v", "s", "", [result])))
     assert "It named the tool in its answer but did not call it" in notes
+
+
+def test_the_report_says_whether_models_were_unloaded_first():
+    cold = model_bench.markdown(model_bench.Bench(started="t", ollama_version="v", system="s", note=""))
+    warm = model_bench.markdown(model_bench.Bench(started="t", ollama_version="v", system="s", note="", cold=False))
+    assert "after unloading the model (cold start)" in cold
+    assert "without unloading the model first (--warm" in warm and "cold start" not in warm

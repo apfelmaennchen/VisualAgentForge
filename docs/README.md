@@ -53,6 +53,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   starts it with VAF ([configuration](reference/configuration.md)).
   Lemonade, tried first, streamed no answer with tools and counted only
   the prompt tokens not cached.
+- Measured: Gufo's Qwen4 35B-A3B behind the router against Ollama's
+  `gemma4:26b` and against the same Gufo behind Lemonade (a turn of
+  2.9 s against 16.6 s) ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).
+- `vaf bench --warm`: the report no longer calls prompt 1 a cold start.
 
 ### 2026-12-31
 

@@ -166,6 +166,7 @@ class Bench:
     note: str
     results: list[ModelResult] = field(default_factory=list)
     path: Path | None = None
+    cold: bool = True  # models unloaded before their first prompt (not with --warm)
 
     def to_json(self) -> dict[str, Any]:
         data = asdict(self)
@@ -438,7 +439,7 @@ async def run(models: list[str], folder: Path, options: dict[str, Any] | None = 
     project = make_project(folder)
     with ollama_client() as client:
         bench = Bench(started=datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
-                      ollama_version=ollama_version(client), system=system_line(), note=note)
+                      ollama_version=ollama_version(client), system=system_line(), note=note, cold=cold)
         runs = [(agent, model) for model in models for agent in agents]
         for index, (agent, model) in enumerate(runs, start=1):
             bench.results.append(await bench_model(project, agent, model, index, options or {}, cold, client,
@@ -483,8 +484,9 @@ def markdown(bench: Bench) -> str:
              f"{bench.system}; Ollama {bench.ollama_version}"
              + (f"; {bench.note}" if bench.note else ""),
              "",
-             "Prompt 1 after unloading the model (cold start), prompt 2 in the same session "
-             "(model loaded, the context's start cached).",
+             ("Prompt 1 after unloading the model (cold start)" if bench.cold else
+              "Prompt 1 without unloading the model first (--warm: loaded if it was, a load time shows it was not)")
+             + ", prompt 2 in the same session (model loaded, the context's start cached).",
              "",
              "| Model | Agent | Prompt | Load | Prefill | Generation | Tools | Total | Context | Cities | Warmest |",
              "|---|---|---|---|---|---|---|---|---|---|---|"]

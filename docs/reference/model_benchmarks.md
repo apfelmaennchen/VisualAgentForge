@@ -988,7 +988,55 @@ family `nemochonk`; Gufo: `nemochonk-nano-95b-a7b-q4`, UD-Q4_K_XL, with
 - VAF talks to Ollama's API; Gufo speaks only the OpenAI API, serves one
   model per class chosen at its start, and sets the context there, not
   per agent. A backend for it would be a change of VAF's model layer, not
-  a setting.
+  a setting. Since 2027-01-01 the [VAF Router](router.md) does it in front
+  of VAF (next section).
+
+### Gufo behind the VAF Router, against Lemonade and Ollama (2027-01-01)
+
+The same Gufo model (Qwen4 35B-A3B, UD-Q4_K_XL, its DFlash2 draft, 32K
+context), reached from VAF two ways: through Lemonade (which speaks
+Ollama's API and runs Gufo as a backend of its own) and through the
+[VAF Router](router.md). Then `vaf bench qwen4-gufo gemma4:26b --warm`
+through the router, Ollama 0.40.26, the Ryzen AI Max 385 (64 GB).
+
+| Trico (`vaf_default`), Gufo's Qwen4 | through Lemonade | through the VAF Router |
+|---|---|---|
+| Which weekday? (one tool call), the whole turn | 16.6 s | **2.9 s** |
+| First piece of the answer after the tool result | 0.496 of 0.498 s (all at the end) | **0.135** of 0.447 s (streamed) |
+| Prompt tokens reported, first and second call | 6,427, then 112 | 6,442, then **6,557** (the whole prompt) |
+| Reading | about 400 tok/s | **2,835 tok/s** |
+| Writing (Lemonade's own figure; the bench below) | 64.8 tok/s | **141–151 tok/s** |
+| Times in the telemetry | partly negative | plausible; the router's own share 2–4 ms a call |
+
+`vaf bench --warm` through the router (Gufo keeps its model loaded from
+its start, so a cold start does not exist for it):
+
+| Metric | Gufo `qwen4-gufo` (router) | Ollama `gemma4:26b` |
+|---|---|---|
+| Reading, new tokens per call | 3,000–3,170 tok/s | 1,010–1,370 tok/s |
+| Writing | 141–151 tok/s | 70–73 tok/s |
+| Prompt 2 (loaded, cached) | **8.2 s** | 17.8 s |
+| Prompt 1 | 13.1 s | 42.7 s (23.4 s of it loading) |
+| Tool calls and answers | ✔ 2/2, ✔ warmest city | ✔ 2/2, ✔ warmest city |
+
+- Through Lemonade a request with tools was not streamed (Lemonade runs
+  it without streaming on the backend and sends two lines: the whole
+  message, the end), and its Gufo wrote far below Gufo's own pace.
+- The bench table's prefill column divides the whole prompt, cache
+  included, by the time of the part read now (7,905 and 26,917 T/s for
+  Gufo); the reading pace per call below the table ("new T/s") is the
+  real one.
+- `gemma4:26b` read its whole prompt again in prompt 2 (12,170 tokens in
+  5.0 s, Gufo 0.1 s): its earlier thinking is left out (the gemma4 rule),
+  so the start of the history changes and Ollama's cache misses.
+- A long German answer (1,172 tokens) came at 81 tok/s, the draft helping
+  less than in the bench's English answers. Qwen4 mixed languages as it
+  does on Ollama (Russian and English words in German text); Gufo's
+  sampling defaults are Ollama's (temperature 1, top_k 20, top_p 0.95).
+- Both side by side: Gufo 28.8 GB, Ollama's `gemma4:26b` 16.3 GB of GTT;
+  54.6 of 60.9 GiB RAM in use, about 6 GB left (the embeddings model on
+  top gets tight).
+- Report: `~/VisualAgentForge/bench/2027-01-01_213927.md` (not committed).
 
 ### ROCm against Vulkan (2026-11-06)
 
