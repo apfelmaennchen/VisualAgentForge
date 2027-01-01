@@ -2,14 +2,15 @@
 
 VAF talks to Ollama. The VAF Router is a small server that speaks Ollama's
 API and sends each model name where that model lives: to Ollama, to another
-Ollama, or to a server of the OpenAI API (llama-server, Gufo, vLLM, LM
-Studio, a cloud provider), translated. VAF then reaches all of them through
+Ollama, or to a server of the OpenAI API (llama-server, Gufo, FastFlowLM,
+vLLM, LM Studio, a cloud provider), translated. VAF then reaches all of them through
 one address, and an agent picks its server with its model name alone:
 `model: qwen4-gufo` goes to Gufo, `model: gemma4:12b` to Ollama as before.
 
-On the Ryzen AI Max it can also run a local Gufo itself, started and
-switched on demand like Ollama's models
-([A local Gufo](#a-local-gufo-ollamas-feel-gufos-speed)).
+On the Ryzen AI Max it can also run a local Gufo on the GPU itself,
+started and switched on demand like Ollama's models
+([A local Gufo](#a-local-gufo-ollamas-feel-gufos-speed)), and a local
+FastFlowLM on the NPU ([FastFlowLM](#fastflowlm-kind--flm)).
 
 It is its own program (`src/vaf_router`, nothing of VAF imported), so other
 clients of Ollama can use it too.
