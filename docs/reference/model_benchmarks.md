@@ -1062,6 +1062,32 @@ cold starts:
   the header). Both models downloaded in about 3 minutes at first (18.6 and
   19.7 GB); since then `vaf router --pull` does that.
 
+NemoChonk Nano 95B-A7B (2027-01-02, `think=low`), more than the memory
+holds: Gufo loads part of its experts from the SSD as needed. Against
+Ollama's `mistral-5-nano:95b-a7b-gguf-bf16` (58.7 GB by `ollama ps`):
+
+| NemoChonk 95B-A7B | Local Gufo | Ollama |
+|---|---|---|
+| Reading, new tokens per call | 1,514–1,686 tok/s | 286–297 tok/s |
+| Writing | **56–65 tok/s** | 25–28 tok/s |
+| Prompt 1 (cold) | 117.0 s (97.4 s loading) | 146.8 s (53.1 s) |
+| Prompt 2 | **12.3 s** | 67.8 s |
+| Tool calls and answers | ✔ 2/2, ✔ warmest city | ✔ 2/2 (+ calculator), ✔ warmest city |
+
+- A 95B model writing faster than the dense Qwen3.8 27B on Gufo (35
+  tok/s): only 7B are active per token, and loading experts from the SSD
+  hardly slowed it once loaded. The load takes long (97 s), once, as long
+  as `idle_stop` does not stop it.
+- Not the same work: Ollama wrote over twice the tokens (1,418 against 668
+  in prompt 1) and called the calculator too; perhaps Gufo keeps `think=low`
+  tighter for this model. Part of the gap in the totals comes from that;
+  the pace per token does not.
+- Not the same files: Ollama's tag says BF16 and reports BF16, but 58.7 GB
+  does not fit BF16 weights of 98.5B; what it holds is not known here.
+- Gufo reports neither `thinking` nor a family for it: set `family =
+  "nemochonk"` and `capabilities = ["completion", "tools", "thinking"]` in
+  the router's file.
+
 The NPU: Gemma 4 E4B on FastFlowLM (`kind = "flm"`, `flm serve` restarted
 before for a cold start) against the same model on Ollama's GPU:
 
@@ -1102,7 +1128,7 @@ before for a cold start) against the same model on Ollama's GPU:
 - Both side by side: Gufo 28.8 GB, Ollama's `gemma4:26b` 16.3 GB of GTT;
   54.6 of 60.9 GiB RAM in use, about 6 GB left (the embeddings model on
   top gets tight).
-- Reports: `~/VisualAgentForge/bench/2027-01-01_213927.md`, `…_214153.md`, `…_214256.md`, `…_225939.md`, `…_231416.md`, `…_235313.md` (not committed).
+- Reports: `~/VisualAgentForge/bench/2027-01-01_213927.md`, `…_214153.md`, `…_214256.md`, `…_225939.md`, `…_231416.md`, `…_235313.md`, `2027-01-02_003638.md` (not committed).
 
 ### ROCm against Vulkan (2026-11-06)
 
