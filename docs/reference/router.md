@@ -116,11 +116,39 @@ their context) and ends; its exit code is 1 if one does not answer.
 
 ### FastFlowLM (`kind = "flm"`)
 
-FastFlowLM runs models on the Ryzen AI NPU (and some on the GPU). A plain
-`flm serve` without a model loads on demand whatever a request names, so
-it needs no handling like the local Gufo below: start it once (like
-Ollama, e.g. as a service) and list its models with `kind = "flm"` and
-`model`. The router then:
+FastFlowLM runs models on the Ryzen AI NPU (and some on the GPU), at low
+power and apart from the GPU: slower than Gufo or Ollama on the GPU (for
+Gemma 4 E4B about half the reading and a tenth of the writing pace, see
+the [model benchmarks](model_benchmarks.md)), for small work beside them.
+A plain `flm serve` without a model loads on demand whatever a request
+names. List its models with `kind = "flm"` and `model`:
+
+```toml
+[flm]                              # optional, for the local one; the defaults:
+port = 52625
+idle_stop = 900                    # seconds without a request until it is stopped; 0: never
+ready_timeout = 120
+options = []                       # more for flm serve, e.g. ["--max-loaded-models", "2"]
+command = "flm"
+
+[models.gemma4-npu]
+kind = "flm"
+model = "gemma4-mtp:e4b"           # without url: the router's own flm serve
+family = "gemma4"
+```
+
+- **Without `url`** the router starts `flm serve --port 52625` (plus
+  `options`) at the first request for such a model and waits for
+  `/health`; FastFlowLM then loads and switches the models itself, so one
+  process serves all of them. It is stopped after `idle_stop`, when the
+  router ends, and on a client's unload (`keep_alive: 0`; `vaf bench`
+  measures a real cold start that way). A model not installed is refused
+  at once: `vaf router --pull gemma4-npu` runs `flm pull` with its
+  progress.
+- **With `url`** FastFlowLM is yours to start (a service, another machine);
+  the router only forwards.
+
+Either way the router:
 
 - reads each model's context and capabilities from FastFlowLM
   (`/v1/models/{id}`); `context` and `capabilities` in the file are not
@@ -130,13 +158,17 @@ Ollama, e.g. as a service) and list its models with `kind = "flm"` and
   writing and loading as with Ollama;
 - sends `repeat_penalty` under FastFlowLM's name (`repetition_penalty`) and
   refuses `stop`, which FastFlowLM would ignore without a word;
-- checks with `--check` whether the model is installed (`flm pull`
-  downloads it) and on which device it runs.
+- checks with `--check` whether the model is installed and on which device
+  it runs (a local one only if it runs at that moment; else it says it is
+  started on demand).
 
-With `flm serve --max-loaded-models 2` an NPU and a GPU model stay loaded
-side by side. The local Gufo's container gets the NPU device too
-(`[gufo] devices`); if FastFlowLM finds the NPU busy while Gufo runs, take
-`/dev/accel/accel0` out of that list.
+With `--max-loaded-models 2` in `options` an NPU and a GPU model stay
+loaded side by side. The router does not stop the local Gufo for
+FastFlowLM, nor Ollama's models: the NPU model is small, and running
+beside the GPU is its point. Gufo uses the NPU as a helper (its container
+gets `/dev/accel/accel0`, `[gufo] devices`); if FastFlowLM finds the NPU
+busy while Gufo runs, take that device out of the list, and Gufo runs
+without it.
 
 ## A local Gufo: Ollama's feel, Gufo's speed
 

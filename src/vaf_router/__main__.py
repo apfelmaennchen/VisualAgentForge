@@ -3,7 +3,7 @@ VAF Router - Start and check
 ============================
 `python -m vaf_router router.toml` serves; `--check` asks every server
 of the file whether it answers and which context it reports, and ends;
-`--pull NAME` downloads a local Gufo model.
+`--pull NAME` downloads a model of a local Gufo or the local FastFlowLM.
 
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
@@ -57,7 +57,7 @@ def check(config: RouterConfig, out=print) -> bool:
     """One line per server: reachable, and what it reports; False if any is not."""
     ok = True
     targets = [("(Ollama, every other model)", config.ollama, "ollama", None), *(
-        (r.name, r.url, r.kind, r) for r in config.routes.values() if not r.local)]
+        (r.name, r.url, r.kind, r) for r in config.routes.values() if not r.local and not r.local_flm)]
     with httpx.Client(timeout=10) as client:
         for name, url, kind, route in targets:
             path = "/api/version" if kind == "ollama" else ("/props" if kind in ("llama-server", "gufo")
@@ -88,14 +88,48 @@ def check(config: RouterConfig, out=print) -> bool:
                 detail, good = f"not reachable ({error})", False
             ok = ok and good
             out(f"  {'✔' if good else '✘'} {name:<28} {kind:<13} {url}  {detail}")
-    return check_local(config, out) and ok
+    return check_local(config, out) and check_local_flm(config, out) and ok
+
+
+def check_local_flm(config: RouterConfig, out=print) -> bool:
+    """The models of the local FastFlowLM: flm installed, and, if it runs
+    now, what it says of each (else the first request starts it)."""
+    routes = config.flm_routes
+    if not routes:
+        return True
+    if not shutil.which(config.flm.command):
+        for route in routes:
+            out(f"  ✘ {route.name:<28} {'flm (local)':<13} {config.flm.command} not found (FastFlowLM installed?)")
+        return False
+    ok = True
+    with httpx.Client(timeout=10) as client:
+        for route in routes:
+            model = route.upstream_model()
+            try:
+                answer = client.get(f"{config.flm.url}/v1/models/{model}")
+            except httpx.HTTPError:
+                out(f"  ✔ {route.name:<28} {'flm (local)':<13} {model}, flm serve started on demand "
+                    f"(port {config.flm.port}; not running now)")
+                continue
+            data = answer.json() if answer.status_code == 200 else {}
+            good = bool(data.get("installed"))
+            ok = ok and good
+            detail = (f"on the {data.get('device', '?')}, context {data.get('context_length', '?')}, installed"
+                      if good else f"NOT installed (vaf router --pull {route.name})" if data
+                      else "FastFlowLM does not know this model")
+            out(f"  {'✔' if good else '✘'} {route.name:<28} {'flm (local)':<13} {model} {detail}")
+    return ok
 
 
 def pull_model(config: RouterConfig, name: str, out=print) -> int:
     route = config.route(name)
+    if route is not None and route.local_flm:
+        from vaf_router import local_flm
+
+        return 0 if local_flm.pull(config.flm, route, out) else 1
     if route is None or not route.local:
-        local = ", ".join(r.name for r in config.local_routes) or "none"
-        out(f"'{name}': --pull downloads only for a local Gufo (a gufo model with gufo_model and without url); "
+        local = ", ".join(r.name for r in [*config.local_routes, *config.flm_routes]) or "none"
+        out(f"'{name}': --pull downloads only for a local Gufo or FastFlowLM (a gufo or flm model without url); "
             f"the local ones in {config.source}: {local}.")
         return 2
     from vaf_router.local_gufo import pull
@@ -107,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="vaf_router", description="Ollama's API in front of other servers.")
     parser.add_argument("config", type=Path, help="the router's TOML file")
     parser.add_argument("--check", action="store_true", help="ask each server whether it answers, then end")
-    parser.add_argument("--pull", metavar="NAME", help="download a local Gufo model of the file, then end")
+    parser.add_argument("--pull", metavar="NAME", help="download a local Gufo or FastFlowLM model of the file, then end")
     args = parser.parse_args(argv)
     try:
         config = load(args.config)
@@ -129,6 +163,8 @@ def serve(config: RouterConfig) -> None:
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s")
     local = f"; local Gufo on port {config.gufo.port}, started on demand" if config.local_routes else ""
+    if config.flm_routes:
+        local += f"; local FastFlowLM on port {config.flm.port}, started on demand"
     print(f"VAF Router on {config.listen_url} (Ollama: {config.ollama}; {len(config.routes)} routed model(s){local})")
     uvicorn.run(create_app(config), host=config.host, port=config.port, log_level="warning")
 

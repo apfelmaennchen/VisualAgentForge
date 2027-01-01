@@ -668,7 +668,8 @@ the dashboard. All get their server from one module.
     back and forth (as Ollama with one model at a time).
   - The NPU through the router ✅ (2027-01-01): `kind = "flm"`, FastFlowLM's
     OpenAI API with context and capabilities from `/v1/models/{id}` and its
-    times from `usage`; `flm serve` without a model loads on demand itself.
+    times from `usage`; `flm serve` without a model loads on demand itself,
+    and without `url` the router starts and stops that `flm serve`.
     Tool calls stream by index per its docs, still to check for real: in
     November only Lemonade got tools through, FastFlowLM's own Ollama
     endpoint dropped them

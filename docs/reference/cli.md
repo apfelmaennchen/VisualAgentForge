@@ -141,7 +141,8 @@ too; run it on its own for `vaf` commands without the UI.
 
 `vaf router --pull NAME` downloads a local Gufo model of the file (a `gufo`
 model with `gufo_model` and without `url`) with Gufo's own progress, and
-ends once it is there. The router starts a local Gufo without downloading,
+ends once it is there; for a local FastFlowLM model (`flm` without `url`)
+it runs `flm pull`. The router starts a local Gufo without downloading,
 so a model not downloaded yet is refused at once with this command named:
 
 ```console

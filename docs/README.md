@@ -74,6 +74,12 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   progress; the router starts a local Gufo with `--no-download`, so a model
   not downloaded yet is refused at once with the command named, not after
   a download nobody saw ([cli](reference/cli.md#the-router)).
+- VAF Router: a local FastFlowLM, started on demand: an `flm` model
+  without `url` is served by one `flm serve` the router starts at the
+  first request and stops after an idle time, with the router and on
+  unload (so `vaf bench` measures a cold start); a model not installed is
+  refused, `vaf router --pull` runs `flm pull`
+  ([router](reference/router.md#fastflowlm-kind--flm)).
 - VAF Router: `kind = "flm"` for FastFlowLM (the NPU): context and
   capabilities read from it, its reading, writing and load times in the
   telemetry, `repeat_penalty` under its name, `stop` refused (it would be

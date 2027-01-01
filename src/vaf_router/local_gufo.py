@@ -35,6 +35,7 @@ import tempfile
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from typing import Protocol
 from urllib.parse import urlsplit
 
 import httpx
@@ -120,11 +121,16 @@ def pull(settings: GufoSettings, route: Route, out: Callable[[str], None] = prin
     return there
 
 
+class _Holder(Protocol):
+    async def _release(self) -> None: ...
+
+
 @dataclass
 class Lease:
-    """One request's hold on the loaded model; released once, however
-    the request ends (answered, failed, the client gone)."""
-    owner: LocalGufo
+    """One request's hold on the loaded model (a local Gufo's or the local
+    FastFlowLM's); released once, however the request ends (answered,
+    failed, the client gone)."""
+    owner: _Holder
     load: float  # seconds this request waited for a start (0: it was loaded)
     _released: bool = field(default=False, repr=False)
 

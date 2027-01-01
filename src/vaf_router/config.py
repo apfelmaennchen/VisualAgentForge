@@ -8,7 +8,9 @@ the file stops the start with a message naming the key: a router that
 guessed would send an agent's calls to the wrong machine, unseen.
 
 A `gufo` model without `url` is a local Gufo the router starts itself
-(see local_gufo.py); [gufo] holds what all of them share.
+(see local_gufo.py); [gufo] holds what all of them share. An `flm` model
+without `url` is served by a local `flm serve` the router starts
+(local_flm.py); [flm] holds its settings.
 
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
@@ -34,7 +36,9 @@ DEFAULT_OLLAMA = "http://localhost:11434"
 DEFAULT_CAPABILITIES = ("completion", "tools")
 CAPABILITIES = ("completion", "tools", "thinking", "vision", "embedding", "insert")
 
-_TOP_KEYS = {"listen", "ollama", "models", "gufo"}
+_TOP_KEYS = {"listen", "ollama", "models", "gufo", "flm"}
+_FLM_KEYS = {"command", "port", "idle_stop", "ready_timeout", "options"}
+DEFAULT_FLM_PORT = 52625  # FastFlowLM's own default
 _MODEL_KEYS = {"url", "kind", "model", "api_key_env", "context", "family", "capabilities", "timeout",
                "gufo_model", "gufo_options"}
 _GUFO_KEYS = {"image", "data", "port", "idle_stop", "ready_timeout", "devices"}
@@ -66,6 +70,7 @@ class Route:
     timeout: float = 0.0  # seconds without a byte from the server; 0: wait as long as it takes
     gufo_model: str = ""  # set: a local Gufo the router starts with this model (url: its own port)
     gufo_options: tuple[str, ...] = ()  # more options for `gufo serve llm`, e.g. --stream-experts
+    local_flm: bool = False  # an flm model without url: served by the router's own `flm serve`
 
     @property
     def translated(self) -> bool:
@@ -106,6 +111,21 @@ class GufoSettings:
 
 
 @dataclass(frozen=True)
+class FlmSettings:
+    """How the router runs a local FastFlowLM: one `flm serve` for all its
+    models (it loads and switches them itself)."""
+    command: str = "flm"
+    port: int = DEFAULT_FLM_PORT
+    idle_stop: float = 900.0  # seconds without a request until it is stopped; 0: never
+    ready_timeout: float = 120.0
+    options: tuple[str, ...] = ()  # more options for `flm serve`, e.g. --max-loaded-models 2
+
+    @property
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self.port}"
+
+
+@dataclass(frozen=True)
 class RouterConfig:
     host: str = "127.0.0.1"
     port: int = 11435
@@ -113,10 +133,15 @@ class RouterConfig:
     routes: dict[str, Route] = field(default_factory=dict)
     source: str = ""
     gufo: GufoSettings = field(default_factory=GufoSettings)
+    flm: FlmSettings = field(default_factory=FlmSettings)
 
     @property
     def local_routes(self) -> list[Route]:
         return [r for r in self.routes.values() if r.local]
+
+    @property
+    def flm_routes(self) -> list[Route]:
+        return [r for r in self.routes.values() if r.local_flm]
 
     def route(self, model: str) -> Route | None:
         """The route of a model name as clients send it ('name' or
@@ -172,7 +197,29 @@ def _gufo(raw: object, where: str) -> GufoSettings:
                         devices=tuple(devices))
 
 
-def _route(name: str, raw: object, where: str, gufo: GufoSettings) -> Route:
+def _flm(raw: object, where: str) -> FlmSettings:
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{where}: [flm] must be a table.")
+    unknown = sorted(set(raw) - _FLM_KEYS)
+    if unknown:
+        raise ConfigError(f"{where}: [flm] has unknown keys {unknown}; valid: {', '.join(sorted(_FLM_KEYS))}.")
+    port = raw.get("port", DEFAULT_FLM_PORT)
+    if not isinstance(port, int) or not 0 < port < 65536:
+        raise ConfigError(f"{where}: [flm] port must be a port number.")
+    for key in ("idle_stop", "ready_timeout"):
+        if not isinstance(raw.get(key, 0), (int, float)) or raw.get(key, 0) < 0:
+            raise ConfigError(f"{where}: [flm] {key} must be seconds.")
+    options = raw.get("options", [])
+    if not isinstance(options, list) or not all(isinstance(o, str) for o in options) or "--port" in options:
+        raise ConfigError(f"{where}: [flm] options must be a list of strings, without --port (port sets it).")
+    defaults = FlmSettings()
+    return FlmSettings(command=str(raw.get("command") or defaults.command), port=port,
+                       idle_stop=float(raw.get("idle_stop", defaults.idle_stop)),
+                       ready_timeout=float(raw.get("ready_timeout", defaults.ready_timeout)),
+                       options=tuple(options))
+
+
+def _route(name: str, raw: object, where: str, gufo: GufoSettings, flm: FlmSettings) -> Route:
     if not isinstance(raw, dict):
         raise ConfigError(f"{where}: [models.{name}] must be a table with url and kind.")
     unknown = sorted(set(raw) - _MODEL_KEYS)
@@ -193,7 +240,8 @@ def _route(name: str, raw: object, where: str, gufo: GufoSettings) -> Route:
                           "(the router starts it on its own port).")
     if "gufo_options" in raw and not local:
         raise ConfigError(f"{where}: [models.{name}] gufo_options needs gufo_model.")
-    if "url" not in raw and not local:
+    local_flm = kind == "flm" and "url" not in raw
+    if "url" not in raw and not local and not local_flm:
         raise ConfigError(f"{where}: [models.{name}] needs url (or, for a local Gufo, gufo_model).")
     options = raw.get("gufo_options", [])
     if not isinstance(options, list) or not all(isinstance(o, str) for o in options) or any(
@@ -221,7 +269,7 @@ def _route(name: str, raw: object, where: str, gufo: GufoSettings) -> Route:
         raise ConfigError(f"{where}: [models.{name}] capabilities must be a list of {', '.join(CAPABILITIES)}.")
     return Route(
         name=name,
-        url=gufo.url if local else _url(raw["url"], f"{where}: [models.{name}] url"),
+        url=gufo.url if local else flm.url if local_flm else _url(raw["url"], f"{where}: [models.{name}] url"),
         kind=kind,
         model=str(raw.get("model") or ""),
         api_key_env=str(raw.get("api_key_env") or ""),
@@ -231,6 +279,7 @@ def _route(name: str, raw: object, where: str, gufo: GufoSettings) -> Route:
         timeout=float(timeout),
         gufo_model=str(raw.get("gufo_model") or ""),
         gufo_options=tuple(options),
+        local_flm=local_flm,
     )
 
 
@@ -241,16 +290,17 @@ def parse(text: str, source: str = "router.toml") -> RouterConfig:
         raise ConfigError(f"{source}: not valid TOML ({error}).") from error
     unknown = sorted(set(raw) - _TOP_KEYS)
     if unknown:
-        raise ConfigError(f"{source}: unknown keys {unknown}; valid: listen, ollama, [gufo], [models.<name>].")
+        raise ConfigError(f"{source}: unknown keys {unknown}; valid: listen, ollama, [gufo], [flm], [models.<name>].")
     host, port = _listen(raw.get("listen", DEFAULT_LISTEN), f"{source}: listen")
     ollama = _url(raw.get("ollama", DEFAULT_OLLAMA), f"{source}: ollama")
     models = raw.get("models") or {}
     if not isinstance(models, dict):
         raise ConfigError(f"{source}: models must be tables, [models.<name>].")
     gufo = _gufo(raw.get("gufo", {}), source)
+    flm = _flm(raw.get("flm", {}), source)
     config = RouterConfig(host=host, port=port, ollama=ollama,
-                          routes={name: _route(name, value, source, gufo) for name, value in models.items()},
-                          source=source, gufo=gufo)
+                          routes={name: _route(name, value, source, gufo, flm) for name, value in models.items()},
+                          source=source, gufo=gufo, flm=flm)
     own = urlsplit(config.listen_url)
     for url in [ollama, *(r.url for r in config.routes.values())]:
         target = urlsplit(url)

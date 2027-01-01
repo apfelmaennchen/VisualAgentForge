@@ -4153,6 +4153,20 @@ started by hand stopped first (`gufoctl stop`).
   `/dev/accel/accel0` out of `[gufo] devices`, and write down which.
 - [ ] `vaf bench gemma4-npu gemma4:e4b`.
 
+Local (the model without `url`, `flm serve` not started by hand):
+
+- [ ] `vaf router --check`: "flm serve started on demand (… not running now)".
+- [ ] The first chat starts `flm serve` (router log "Starting local
+  FastFlowLM: flm serve --port 52625"); the telemetry's load time includes
+  the start. Is `--port` FastFlowLM's option name? If flm refuses it, send
+  its message.
+- [ ] `vaf bench gemma4-npu gemma4:e4b` twice in a row: prompt 1 each time
+  with a load time (the bench's unload stops flm serve).
+- [ ] A model not installed: refused with `vaf router --pull NAME`; that
+  command shows flm pull's progress.
+- [ ] After `idle_stop` and after ending VAF: no `flm` process left
+  (`pgrep -a flm`).
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

@@ -75,7 +75,7 @@ def parse_calls(calls: list[dict[str, Any]], offered: set[str] | None) -> list[d
 def final_counts(usage: dict[str, Any] | None, timings: dict[str, Any] | None,
                  started: float, load: float = 0.0) -> dict[str, Any]:
     """Ollama's counts and times (nanoseconds) of the last chunk; `load`:
-    seconds a local Gufo took to start for this request."""
+    seconds a local Gufo or FastFlowLM took to start for this request."""
     usage = usage or {}
     timings = timings or {}
     out: dict[str, Any] = {"total_duration": int((time.perf_counter() - started) * 1e9),
@@ -96,9 +96,10 @@ def final_counts(usage: dict[str, Any] | None, timings: dict[str, Any] | None,
         out["eval_duration"] = int(float(timings["predicted_ms"] or 0) * 1e6)
     elif "decoding_duration" in usage:
         out["eval_duration"] = int(float(usage["decoding_duration"] or 0) * 1e9)
-    if not load and usage.get("load_duration"):
-        # FastFlowLM loads a model on demand and says how long it took
-        out["load_duration"] = int(float(usage["load_duration"]) * 1e9)
+    if usage.get("load_duration"):
+        # FastFlowLM loads a model on demand and says how long it took; a
+        # local one started for this request adds its own start before
+        out["load_duration"] = int((load + float(usage["load_duration"])) * 1e9)
     return out
 
 
