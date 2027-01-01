@@ -120,7 +120,7 @@ For a model on an OpenAI server:
 | options `temperature`, `top_p`, `top_k`, `min_p`, `seed`, `stop`, `repeat_penalty`, `repeat_last_n`, `presence_penalty`, `frequency_penalty`, `num_predict` | the same fields, `num_predict` as `max_tokens` |
 | `/api/embed` | `/v1/embeddings`, in order |
 | `/api/show` | from the file (family, capabilities) and the server's context |
-| `/api/tags` | Ollama's list plus the routed names (a routed name hides Ollama's model of the same name) |
+| `/api/tags` | Ollama's list plus the routed names as the file writes them, without Ollama's `:latest`, so VAF's check of an agent's model finds them (a routed name hides Ollama's model of the same name) |
 
 What is refused with an error instead of dropped:
 

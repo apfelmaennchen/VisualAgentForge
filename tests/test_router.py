@@ -268,7 +268,7 @@ def test_tags_list_ollamas_models_and_the_routed_ones():
     with router(Backends()) as test_client:
         names = [m["name"] for m in test_client.get("/api/tags").json()["models"]]
     # Ollama's own 'qwen4-gufo' is hidden: requests for the name go to the route
-    assert names == ["gemma4:12b", "qwen4-gufo:latest", "cloud:latest", "other-gemma:latest"]
+    assert names == ["gemma4:12b", "qwen4-gufo", "cloud", "other-gemma"]  # as in the file: agents name them so
 
 
 def test_show_reports_family_capabilities_and_the_servers_context():

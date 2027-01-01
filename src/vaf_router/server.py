@@ -207,7 +207,9 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
     @app.get("/api/tags")
     async def tags() -> Response:
         """Ollama's models and the routed ones; a routed name hides one of
-        Ollama's of the same name, as requests for it go to the route."""
+        Ollama's of the same name, as requests for it go to the route. A
+        routed name is listed as the file has it, without Ollama's ':latest':
+        clients compare it with the agent's model as written."""
         models: list[dict[str, Any]] = []
         try:
             answer = await client.get(f"{config.ollama}/api/tags")
@@ -224,10 +226,10 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
                 except (httpx.HTTPError, ValueError) as error:
                     logger.warning("%s (%s) not reachable for /api/tags: %s", route.name, route.url, error)
                     found = []
-                models += [{**m, "name": _tag_name(route.name), "model": _tag_name(route.name)} for m in found[:1]]
+                models += [{**m, "name": route.name, "model": route.name} for m in found[:1]]
             else:
                 models.append({
-                    "name": _tag_name(route.name), "model": _tag_name(route.name),
+                    "name": route.name, "model": route.name,
                     "modified_at": from_openai.now(), "size": 0, "digest": "",
                     "details": {"format": "", "family": route.family,
                                 "families": [route.family] if route.family else [],
