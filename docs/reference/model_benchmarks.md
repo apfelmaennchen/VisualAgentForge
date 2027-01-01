@@ -1037,6 +1037,31 @@ A draft length given with `--option draft_num_predict` does not reach
 Gufo (the router leaves Ollama's loading options out; Gufo sets its draft
 at its start).
 
+Two more models, the local Gufo started by the router (its load time the
+container's start) against the same model on Ollama, `vaf bench` with
+cold starts:
+
+| Metric | Inkling 2 Mini: Gufo (UD-Q4_K_XL) | Ollama (IQ4_NL) | Qwen3.8 27B: Gufo (UD-Q4_K_XL) | Ollama (Q4_K_M) |
+|---|---|---|---|---|
+| Reading, new tokens per call | 1,766–2,377 tok/s | 668–744 tok/s | 418–467 tok/s | 265–300 tok/s |
+| Writing | 71–76 tok/s | 44–48 tok/s | 35 tok/s | 25–28 tok/s |
+| Prompt 1 (cold) | **42.9 s** (7.3 s loading) | 120.4 s (12.8 s) | **79.4 s** (8.4 s) | 112.7 s (11.3 s) |
+| Prompt 2 | **24.8 s** | 30.2 s | **55.5 s** | 93.9 s |
+| Tool calls and answers | ✔ 2/2, ✔ warmest city | ✔ 2/2, ✔ warmest city | ✔ 2/2, ✔ warmest city | ✔ 2/2, ✔ warmest city |
+
+- Gufo gains most with a mixture of experts (Qwen4 35B-A3B: reading about
+  three times, writing about twice as fast); with the dense Qwen3.8 27B
+  about 1.5 and 1.3 times: each token goes through all weights, and the
+  memory bandwidth bounds both servers.
+- Inkling thinks much (2,142 tokens written in prompt 1), so writing sets
+  its time and prompt 2 gains little.
+- `qwen3.8:27b` on Ollama read prompt 2's start again (14,034 tokens in
+  26.3 s, Gufo 0.5 s from its cache), unlike `qwen4` with the same rule for
+  earlier thinking; why is open.
+- Not quite the same files: Gufo's quantizations differ from Ollama's (in
+  the header). Both models downloaded in about 3 minutes at first (18.6 and
+  19.7 GB); since then `vaf router --pull` does that.
+
 - Through Lemonade a request with tools was not streamed (Lemonade runs
   it without streaming on the backend and sends two lines: the whole
   message, the end), and its Gufo wrote far below Gufo's own pace.
@@ -1054,7 +1079,7 @@ at its start).
 - Both side by side: Gufo 28.8 GB, Ollama's `gemma4:26b` 16.3 GB of GTT;
   54.6 of 60.9 GiB RAM in use, about 6 GB left (the embeddings model on
   top gets tight).
-- Reports: `~/VisualAgentForge/bench/2027-01-01_213927.md`, `…_214153.md`, `…_214256.md` (not committed).
+- Reports: `~/VisualAgentForge/bench/2027-01-01_213927.md`, `…_214153.md`, `…_214256.md`, `…_225939.md`, `…_231416.md` (not committed).
 
 ### ROCm against Vulkan (2026-11-06)
 

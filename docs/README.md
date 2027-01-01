@@ -57,6 +57,7 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   `gemma4:26b` and against the same Gufo behind Lemonade (a turn of
   2.9 s against 16.6 s) ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).
 - `vaf bench --warm`: the report no longer calls prompt 1 a cold start.
+- Measured: Inkling 2 Mini and Qwen3.8 27B on the local Gufo against Ollama (Gufo gains most with a mixture of experts, little with the dense 27B) ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).
 - VAF Router: a local Gufo started on demand. A `gufo` model with
   `gufo_model` and without `url` is started by the router at its first
   request, replaced by another local Gufo model when one is asked for,
