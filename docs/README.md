@@ -68,6 +68,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   with a `url` and the local Gufo apart, with where the local Gufo still
   differs from Ollama.
 - VAF Router: a model name neither in its file nor in Ollama is reported with the file and its names; VAF says to check the name, not only to pull it.
+- `vaf router --pull NAME` downloads a local Gufo model with Gufo's
+  progress; the router starts a local Gufo with `--no-download`, so a model
+  not downloaded yet is refused at once with the command named, not after
+  a download nobody saw ([cli](reference/cli.md#the-router)).
 - `scripts/gufoctl`: start and stop Gufo models in podman containers, one per model and port ([router](reference/router.md#gufo-in-a-container)).
 
 ### 2026-12-31

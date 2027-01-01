@@ -125,7 +125,7 @@ Two ways to use the router, kept apart:
 [gufo]                      # all optional: the defaults
 port = 8090                 # the local Gufo's port (127.0.0.1 only)
 idle_stop = 900             # seconds without a request until it is stopped; 0: never
-ready_timeout = 600         # seconds a start may take (a first download takes long)
+ready_timeout = 600         # seconds a start may take
 data = "~/.local/share/gufo"
 image = "ghcr.io/gufo-org/toolboxes/gufo-runtime:latest"
 devices = ["/dev/kfd", "/dev/dri", "/dev/accel/accel0"]
@@ -145,7 +145,13 @@ gufo_options = ["--sessions", "2"]  # more options for gufo serve llm
 
 - The first request for such a model starts Gufo's container and waits
   until it is ready; VAF sees the wait as the load time, as with Ollama.
-  A model not downloaded yet is downloaded then (18.6 GB took 3 minutes).
+- **Downloading is a step of its own**, as `ollama pull` is:
+  `vaf router --pull qwen3.8-gufo` downloads the model with Gufo's
+  progress (19.7 GB took 3 minutes) and stops before Gufo loads it. The
+  router starts Gufo with `--no-download`: a model not downloaded yet is
+  refused at once ("not downloaded yet; download it with 'vaf router
+  --pull qwen3.8-gufo'") instead of a request waiting for a download
+  nobody sees. `--pull` is only for a local Gufo.
 - **The context comes from the agent's `num_ctx`**, as with Ollama: Gufo
   starts with the first request's. A request asking for more waits for the
   running requests and restarts it with that (about 5 to 7 s, its cache
@@ -187,7 +193,7 @@ Gufo's model names: `podman run --rm ghcr.io/gufo-org/toolboxes/gufo-runtime:lat
 | `/api/generate` with a prompt | yes | no, chat only (VAF uses chat) |
 | Sampling defaults | the model file's | Gufo's own (Inkling 2 Mini: `top_k` 0, `top_p` 1); set them under the agent's `options:` if needed |
 | `/api/show`, `/api/ps` | size, quantization, memory | what the router's file says; memory 0 |
-| Getting a model | `ollama pull`, `vaf setup` | downloaded at its first start; a download longer than `ready_timeout` is stopped |
+| Getting a model | `ollama pull`, `vaf setup` | `vaf router --pull NAME` (not `vaf setup`) |
 | An unknown option | ignored | refused with an error |
 
 ### Gufo in a container, by hand

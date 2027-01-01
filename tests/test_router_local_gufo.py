@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from vaf_router import __main__ as router_main
 from vaf_router.config import ConfigError, parse
-from vaf_router.local_gufo import CONTAINER, LocalGufo, run_args, run_command
+from vaf_router.local_gufo import CONTAINER, LocalGufo, pull, run_args, run_command
 from vaf_router.server import create_app
 
 CONFIG = """
@@ -138,7 +138,10 @@ def test_podman_gets_the_devices_the_context_and_the_models_options():
     args = run_args(config.gufo, config.routes["qwen27-gufo"], 98304)
     assert args[:6] == ["podman", "run", "-d", "--replace", "--name", CONTAINER]
     assert "/dev/accel/accel0" in args and "127.0.0.1:8090:8090" in args
-    assert args[-6:] == ["--context", "98304", "--model", "qwen27-q4", "--sessions", "2"]
+    assert args[-7:] == ["--context", "98304", "--model", "qwen27-q4", "--no-download", "--sessions", "2"]
+    pulling = run_args(config.gufo, config.routes["qwen27-gufo"], 32768, pull=True)
+    assert "-d" not in pulling and "-p" not in pulling and "--no-download" not in pulling
+    assert pulling[pulling.index("--name") + 1] == "vaf-router-gufo-pull"
 
 
 def test_the_first_request_starts_it_after_unloading_ollamas_chat_models():
@@ -284,3 +287,60 @@ def test_loading_through_ollamas_api_takes_num_ctx():
     test_client, gufo = router(machine)
     test_client.post("/api/generate", json={"model": "qwen4-gufo", "options": {"num_ctx": 65536}})
     assert contexts(machine) == [65536] and gufo.context == 65536
+
+
+def test_a_model_not_downloaded_is_refused_at_once_with_how_to_pull_it():
+    machine = Machine(starts=False)
+
+    async def not_installed(args):
+        if args[:2] == ["podman", "logs"]:
+            machine.commands.append(args)
+            return 0, "Model qwen27-q4 is not installed; --no-download given"
+        return await machine.podman(args)
+
+    test_client, gufo = router(machine)
+    gufo.runner = not_installed
+    answer = test_client.post("/api/chat", json={"model": "qwen27-gufo", "messages": [], "stream": False})
+    assert answer.status_code == 503
+    assert "qwen27-q4 is not downloaded yet; download it with 'vaf router --pull qwen27-gufo'" in answer.json()["error"]
+
+
+class Pulling:
+    """podman run in the foreground: Gufo's lines, then it would load."""
+
+    def __init__(self, lines):
+        import io
+        self.stdout = io.StringIO("".join(line + "\n" for line in lines))
+        self.waited = False
+
+    def wait(self):
+        self.waited = True
+
+
+def test_pull_shows_gufos_progress_and_stops_before_loading():
+    config = parse(CONFIG)
+    shown, stopped = [], []
+    started = {}
+
+    def popen(args, **_):
+        started["args"] = args
+        return Pulling(["Downloading 19.73 GB over 16 connections", "19.73 GB / 19.73 GB  109 MB/s",
+                        "Installed qwen27-q4", "[INFO] [loader] event=load_started kind=text",
+                        "[INFO] [server] event=listening"])
+
+    assert pull(config.gufo, config.routes["qwen27-gufo"], shown.append, popen=popen, stop=stopped.append)
+    assert "Installed qwen27-q4" in shown and "event=listening" not in "\n".join(shown)
+    assert shown[-1] == "✔ qwen27-gufo: qwen27-q4 downloaded"
+    assert stopped == [["podman", "rm", "-f", "-t", "5", "vaf-router-gufo-pull"]]
+    # Gufo ended without loading (e.g. the name unknown to it): not downloaded
+    failed = pull(config.gufo, config.routes["qwen27-gufo"], shown.append,
+                  popen=lambda *a, **k: Pulling(["error: unknown model"]), stop=stopped.append)
+    assert not failed and shown[-1].startswith("✘")
+
+
+def test_pull_is_only_for_a_local_gufo(capsys):
+    config = parse(CONFIG + '\n[models.remote]\nurl = "http://gpu-box:8081"\nkind = "gufo"\n', "router.toml")
+    lines = []
+    assert router_main.pull_model(config, "remote", lines.append) == 2
+    assert "only for a local Gufo" in lines[0] and "qwen4-gufo, qwen27-gufo" in lines[0]
+    assert router_main.pull_model(config, "nothing", lines.append) == 2

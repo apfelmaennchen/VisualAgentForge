@@ -4127,6 +4127,12 @@ started by hand stopped first (`gufoctl stop`).
 - [ ] A model that does not fit (context far too large): the error names
   Gufo's words, no container left.
 - [ ] VAF ended: the container stopped.
+- [ ] A local model not downloaded yet (a new `gufo_model`): a chat with it
+  is refused within seconds, naming `vaf router --pull …`; `vaf router
+  --pull` shows Gufo's progress, ends with "✔ … downloaded" and leaves no
+  container (`podman ps -a`); the chat then starts it in seconds.
+- [ ] `vaf router --pull` with a model that has a `url`: refused, naming the
+  local ones.
 - [ ] Context from `num_ctx`: a builder run (98304) starts Gufo with 98304
   (`podman inspect vaf-router-gufo` shows `--context 98304`), Trico
   afterwards (131072) restarts it with 131072, the builder again runs

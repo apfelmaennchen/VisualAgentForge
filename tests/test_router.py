@@ -370,3 +370,10 @@ def test_a_name_neither_ollama_nor_the_file_knows_names_the_file():
         ollama_client(test_client).chat(model="inkling-mini-gufo", messages=[{"role": "user", "content": "Hi"}])
     assert raised.value.status_code == 404
     assert "nor in the router's file router.toml (its models: qwen4-gufo, cloud, other-gemma)" in str(raised.value)
+
+
+def test_vaf_router_passes_pull():
+    from pathlib import Path
+
+    from visual_agent_forge import cli_router
+    assert cli_router.router_command(Path("r.toml"), pull="qwen4-gufo")[-3:] == ["r.toml", "--pull", "qwen4-gufo"]

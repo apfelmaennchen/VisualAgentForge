@@ -95,7 +95,7 @@ class GufoSettings:
     data: str = "~/.local/share/gufo"  # its models; downloaded on a model's first start
     port: int = DEFAULT_GUFO_PORT
     idle_stop: float = 900.0  # seconds without a request until it is stopped; 0: never
-    ready_timeout: float = 600.0  # seconds a start may take (a first download takes long)
+    ready_timeout: float = 600.0  # seconds a start may take (no download: vaf router --pull does that)
     devices: tuple[str, ...] = DEFAULT_GUFO_DEVICES
 
     @property
@@ -195,9 +195,9 @@ def _route(name: str, raw: object, where: str, gufo: GufoSettings) -> Route:
         raise ConfigError(f"{where}: [models.{name}] needs url (or, for a local Gufo, gufo_model).")
     options = raw.get("gufo_options", [])
     if not isinstance(options, list) or not all(isinstance(o, str) for o in options) or any(
-            o.startswith(("--context", "--model", "--port", "--host")) for o in options):
+            o.startswith(("--context", "--model", "--port", "--host", "--no-download")) for o in options):
         raise ConfigError(f"{where}: [models.{name}] gufo_options must be a list of strings, "
-                          "without --context, --model, --port and --host (the router sets them).")
+                          "without --context, --model, --port, --host and --no-download (the router sets them).")
     context = raw.get("context", 0)
     if not isinstance(context, int) or context < 0:
         raise ConfigError(f"{where}: [models.{name}] context must be a whole number of tokens.")

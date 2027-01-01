@@ -2,7 +2,8 @@
 VAF Router - Start and check
 ============================
 `python -m vaf_router router.toml` serves; `--check` asks every server
-of the file whether it answers and which context it reports, and ends.
+of the file whether it answers and which context it reports, and ends;
+`--pull NAME` downloads a local Gufo model.
 
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
@@ -81,16 +82,31 @@ def check(config: RouterConfig, out=print) -> bool:
     return check_local(config, out) and ok
 
 
+def pull_model(config: RouterConfig, name: str, out=print) -> int:
+    route = config.route(name)
+    if route is None or not route.local:
+        local = ", ".join(r.name for r in config.local_routes) or "none"
+        out(f"'{name}': --pull downloads only for a local Gufo (a gufo model with gufo_model and without url); "
+            f"the local ones in {config.source}: {local}.")
+        return 2
+    from vaf_router.local_gufo import pull
+
+    return 0 if pull(config.gufo, route, out) else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="vaf_router", description="Ollama's API in front of other servers.")
     parser.add_argument("config", type=Path, help="the router's TOML file")
     parser.add_argument("--check", action="store_true", help="ask each server whether it answers, then end")
+    parser.add_argument("--pull", metavar="NAME", help="download a local Gufo model of the file, then end")
     args = parser.parse_args(argv)
     try:
         config = load(args.config)
     except ConfigError as error:
         print(error, file=sys.stderr)
         return 2
+    if args.pull:
+        return pull_model(config, args.pull)
     if args.check:
         return 0 if check(config) else 1
     serve(config)

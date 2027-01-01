@@ -139,6 +139,20 @@ asks each server of the file whether it answers and ends (exit code 1 if
 one does not). With `VAF_ROUTER_CONFIG` set, starting VAF starts the router
 too; run it on its own for `vaf` commands without the UI.
 
+`vaf router --pull NAME` downloads a local Gufo model of the file (a `gufo`
+model with `gufo_model` and without `url`) with Gufo's own progress, and
+ends once it is there. The router starts a local Gufo without downloading,
+so a model not downloaded yet is refused at once with this command named:
+
+```console
+$ vaf router --pull qwen3.8-gufo
+Model qwen27-q4 is not installed; downloading it to /home/gufo/.local/share/gufo/models
+Downloading 19.73 GB over 16 connections
+…
+Installed qwen27-q4
+✔ qwen3.8-gufo: qwen27-q4 downloaded
+```
+
 ### Setting up models
 
 `vaf setup` checks that Ollama answers (at `OLLAMA_HOST`) and that the

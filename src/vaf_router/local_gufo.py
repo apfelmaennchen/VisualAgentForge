@@ -16,7 +16,10 @@ about 5 GB of 61). For the same reason Ollama's chat models are unloaded
 before a start (its embedding models stay: the knowledge base needs them).
 
 The container is the router's own (one name, replaced at each start);
-containers started by hand (scripts/gufoctl) are left alone.
+containers started by hand (scripts/gufoctl) are left alone. It starts
+with --no-download: a model not downloaded yet is refused at once, as
+Ollama refuses one not pulled, instead of a request waiting minutes for a
+download nobody sees; `vaf router --pull NAME` downloads it (pull()).
 
 License:        SPDX-License-Identifier: AGPL-3.0-or-later
 Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
@@ -27,6 +30,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import subprocess
 import tempfile
 import time
 from collections.abc import Awaitable, Callable
@@ -65,20 +69,55 @@ async def run_command(args: list[str]) -> tuple[int, str]:
         return code or 0, output.read().decode("utf-8", "replace")
 
 
-def run_args(settings: GufoSettings, route: Route, context: int) -> list[str]:
+PULL_CONTAINER = "vaf-router-gufo-pull"
+
+
+def run_args(settings: GufoSettings, route: Route, context: int, pull: bool = False) -> list[str]:
     """podman run for one model: the devices of the machine, its models
-    folder, Gufo's port on 127.0.0.1 only, the context asked for."""
+    folder, Gufo's port on 127.0.0.1 only, the context asked for, no
+    download. `pull`: in the foreground, a container of its own without a
+    port (the router's may run beside it), downloading."""
     data = os.path.expanduser(settings.data)
     port = str(settings.port)
-    args = ["podman", "run", "-d", "--replace", "--name", CONTAINER, "--label", f"vaf-router.model={route.name}",
-            "--userns=keep-id:uid=1000,gid=1000"]
+    name = PULL_CONTAINER if pull else CONTAINER
+    args = ["podman", "run", *([] if pull else ["-d"]), "--replace", "--name", name,
+            "--label", f"vaf-router.model={route.name}", "--userns=keep-id:uid=1000,gid=1000"]
     for device in settings.devices:
         args += ["--device", device]
     args += ["--group-add", "keep-groups", "--ulimit", "memlock=-1",
-             "-p", f"127.0.0.1:{port}:{port}", "-v", f"{data}:/home/gufo/.local/share/gufo",
+             *([] if pull else ["-p", f"127.0.0.1:{port}:{port}"]), "-v", f"{data}:/home/gufo/.local/share/gufo",
              settings.image, "gufo", "serve", "--host", "0.0.0.0", "--port", port, "llm",
-             "--context", str(context), "--model", route.gufo_model, *route.gufo_options]
+             "--context", str(context), "--model", route.gufo_model, *([] if pull else ["--no-download"]),
+             *route.gufo_options]
     return args
+
+
+def pull(settings: GufoSettings, route: Route, out: Callable[[str], None] = print,
+         popen: Callable[..., subprocess.Popen] = subprocess.Popen,
+         stop: Callable[[list[str]], object] = subprocess.run) -> bool:
+    """Downloads one model with Gufo's own progress, in the foreground, and
+    stops Gufo once it starts loading it (the download done, before it
+    takes memory). True if the model is there."""
+    os.makedirs(os.path.expanduser(settings.data), exist_ok=True)
+    args = run_args(settings, route, DEFAULT_LOCAL_CONTEXT, pull=True)
+    process = popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                    text=True, bufsize=1)
+    there = False
+    try:
+        for line in process.stdout or ():
+            out(line.rstrip())
+            if "event=load_started" in line:
+                there = True
+                break
+    except KeyboardInterrupt:
+        out("Stopped; a download broken off starts again next time.")
+    finally:
+        stop(["podman", "rm", "-f", "-t", "5", PULL_CONTAINER])
+        if process.stdout:
+            process.stdout.close()
+        process.wait()
+    out(f"✔ {route.name}: {route.gufo_model} downloaded" if there else f"✘ {route.name}: {route.gufo_model} not downloaded")
+    return there
 
 
 @dataclass
@@ -213,6 +252,9 @@ class LocalGufo:
             if code != 0 or running.strip() != "true":
                 _, log = await self.runner(["podman", "logs", "--tail", "15", CONTAINER])
                 await self.runner(["podman", "rm", "-f", CONTAINER])
+                if "not installed" in log:
+                    raise LocalGufoError(f"{route.gufo_model} is not downloaded yet; download it with "
+                                         f"'vaf router --pull {route.name}'. Gufo: {log.strip()[-500:]}")
                 raise LocalGufoError(f"Gufo stopped while loading {route.gufo_model}: {log.strip()[-1500:]}")
             await asyncio.sleep(self.poll)
         _, log = await self.runner(["podman", "logs", "--tail", "15", CONTAINER])
