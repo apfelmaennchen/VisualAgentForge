@@ -3993,7 +3993,7 @@ facts belong to the session, shared ones to the project.
 
 ## 2026-12-31 (c): Move a knowledge file
 
-- [ ] *Knowledge › Files*, an indexed PDF with a URL: folder icon, another
+- [x] *Knowledge › Files*, an indexed PDF with a URL: folder icon, another
       folder, *Move*: it is there, still "indexed", with its URL; *Update
       index* indexes nothing; a search limited to the new folder finds it.
 - [ ] Move onto a file of the same name: refused, both stay. During an
@@ -4040,7 +4040,7 @@ facts belong to the session, shared ones to the project.
 
 ## 2026-12-31 (g): A PDF behind a page URL
 
-- [ ] Globe icon with `https://arxiv.org/pdf/2507.15917`: saved as
+- [x] Globe icon with `https://arxiv.org/pdf/2507.15917`: saved as
       `2507.15917.pdf` with its URL, indexed with the paper's text.
 - [ ] *Collect sources* keeping an arXiv `/pdf/` link: a `.pdf` in the
       folder, not `arxiv.org.md`.
@@ -4076,6 +4076,32 @@ facts belong to the session, shared ones to the project.
 - [ ] Move the file, delete another: the data moves along / is gone.
 - [ ] Trico: "which files in knowledge/ontology need attention?" →
       `knowledge_list_files` names them with the reasons.
+
+## 2027-01-01: The VAF Router
+
+Needs Gufo (or llama-server) running, best on another machine than VAF.
+
+- [ ] `router.toml` with Gufo's Qwen4 as `qwen4-gufo` (`kind = "gufo"`,
+      `family = "qwen35"`); `vaf router --check`: Ollama and Gufo ✔, Gufo
+      with its context.
+- [ ] `VAF_ROUTER_CONFIG` and `OLLAMA_HOST=http://127.0.0.1:11435` in the
+      `.env`, start VAF: the router starts first, the model check lists
+      Ollama's models and `qwen4-gufo`; the knowledge search still works
+      (embeddings go to Ollama).
+- [ ] Trico with `model: qwen4-gufo`, a question with a tool: thinking and
+      text run along while they are written (not one block at the end);
+      the telemetry shows the whole prompt (over 6,000 tokens), times that
+      are not negative, a writing speed near Gufo's own (164 tok/s with its
+      draft on 2026-12-30).
+- [ ] The same question to `gemma4:12b`: still Ollama, unchanged.
+- [ ] An agent with `num_ctx` above Gufo's context: the error names both
+      numbers; with a smaller one it runs.
+- [ ] A flow with a JSON step (`data_extractor`) on `qwen4-gufo`: valid JSON.
+- [ ] Gufo stopped: the chat's error names `qwen4-gufo` and its URL;
+      Gufo starting: the error says how far it loaded.
+- [ ] Record a real stream for the tests: `curl -N` to Gufo's
+      `/v1/chat/completions` with `stream` and `tools`, the output into
+      `tests/data/` (without private content).
 
 ## Worth writing down while testing
 

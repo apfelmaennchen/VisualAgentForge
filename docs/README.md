@@ -42,6 +42,18 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2027-01-01
+
+- The [VAF Router](reference/router.md): a small server speaking Ollama's
+  API that sends each model name to its server: Ollama, another Ollama, or
+  an OpenAI server (Gufo, llama-server, vLLM, a cloud provider), also on
+  other machines, translated with tool calls streamed and the whole prompt
+  counted. An agent picks its server by its model name (`model:
+  qwen4-gufo`). `vaf router`, `vaf router --check`; `VAF_ROUTER_CONFIG`
+  starts it with VAF ([configuration](reference/configuration.md)).
+  Lemonade, tried first, streamed no answer with tools and counted only
+  the prompt tokens not cached.
+
 ### 2026-12-31
 
 - *Restart from here* was greyed out on a step added to a flow after the

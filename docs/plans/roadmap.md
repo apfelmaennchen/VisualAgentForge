@@ -703,6 +703,13 @@ What VAF needs:
 
 ### D4c. The OpenAI API as a second backend, chosen per agent (2026-12-30: first after the release)
 
+**2027-01-01: built outside VAF instead, as the [VAF Router](../reference/router.md)** ✅
+(a server speaking Ollama's API in front of OpenAI servers and other Ollamas,
+chosen by the model name; the orchestrator unchanged). What follows was the
+plan for a translator inside VAF; most of it is what the router does. Still
+open: a recorded stream of a real Gufo for the tests, `/api/ps` for routed
+models, reranking with `/v1/rerank`.
+
 Today every agent talks to Ollama. Many engines speak only the OpenAI API
 (llama-server, LM Studio, vLLM, Gufo, cloud providers), and some are much
 faster on a given machine: on the Ryzen AI Max, Gufo read the same agent

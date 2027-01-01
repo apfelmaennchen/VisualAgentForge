@@ -129,6 +129,16 @@ $ echo $?
 | `--json`, `--no-save` | `bench` | The results as JSON; do not keep the report in `~/VisualAgentForge/bench/` |
 | `-v`, `--verbose` | all (before the command) | Log info messages to stderr: `vaf -v flow run …` |
 
+### The router
+
+`vaf router` runs the [VAF Router](router.md) in the foreground: Ollama's
+API in front of OpenAI servers (Gufo, llama-server, a cloud provider) and
+other Ollamas, chosen by the model name. It reads `VAF_ROUTER_CONFIG`, else
+`~/VisualAgentForge/router.toml`, or the file given. `vaf router --check`
+asks each server of the file whether it answers and ends (exit code 1 if
+one does not). With `VAF_ROUTER_CONFIG` set, starting VAF starts the router
+too; run it on its own for `vaf` commands without the UI.
+
 ### Setting up models
 
 `vaf setup` checks that Ollama answers (at `OLLAMA_HOST`) and that the

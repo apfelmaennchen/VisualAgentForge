@@ -1,0 +1,184 @@
+"""
+VAF Router - Its configuration
+==============================
+One TOML file says where the router listens, where Ollama is and which
+model names go to another server. A model not listed goes to Ollama
+unchanged, so the file lists only what lives elsewhere. Every mistake in
+the file stops the start with a message naming the key: a router that
+guessed would send an agent's calls to the wrong machine, unseen.
+
+License:        SPDX-License-Identifier: AGPL-3.0-or-later
+Author:         Stefan Förster (apfelmaennchen) <sof@gmx.de>
+"""
+
+from __future__ import annotations
+
+import os
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+from urllib.parse import urlsplit
+
+# ollama: another Ollama, passed through; openai: any server of the OpenAI
+# API; llama-server and gufo: the same API plus /props (the context size)
+KINDS = ("ollama", "openai", "llama-server", "gufo")
+OPENAI_KINDS = ("openai", "llama-server", "gufo")
+
+DEFAULT_LISTEN = "127.0.0.1:11435"
+DEFAULT_OLLAMA = "http://localhost:11434"
+DEFAULT_CAPABILITIES = ("completion", "tools")
+CAPABILITIES = ("completion", "tools", "thinking", "vision", "embedding", "insert")
+
+_TOP_KEYS = {"listen", "ollama", "models"}
+_MODEL_KEYS = {"url", "kind", "model", "api_key_env", "context", "family", "capabilities", "timeout"}
+
+
+class ConfigError(ValueError):
+    """The router's file is wrong; the message names the file and the key."""
+
+
+@dataclass(frozen=True)
+class Route:
+    """Where one model name goes."""
+    name: str
+    url: str
+    kind: str
+    model: str = ""  # its name on that server; empty: gufo and llama-server serve one model, ollama the same name
+    api_key_env: str = ""  # the environment variable holding a key, sent as 'Authorization: Bearer'
+    context: int = 0  # the server's context size; 0: read from /props (llama-server, gufo)
+    family: str = ""  # what /api/show reports as family (VAF decides by it, e.g. gemma4)
+    capabilities: tuple[str, ...] = DEFAULT_CAPABILITIES
+    timeout: float = 0.0  # seconds without a byte from the server; 0: wait as long as it takes
+
+    @property
+    def translated(self) -> bool:
+        return self.kind in OPENAI_KINDS
+
+    def headers(self) -> dict[str, str]:
+        """The key from the environment, read per request (a key set after
+        the start counts), never logged or put into an error."""
+        if not self.api_key_env:
+            return {}
+        key = os.environ.get(self.api_key_env, "")
+        if not key:
+            raise ConfigError(f"Model '{self.name}': the environment variable {self.api_key_env} "
+                              "(api_key_env) is not set.")
+        return {"Authorization": f"Bearer {key}"}
+
+    def upstream_model(self) -> str:
+        return self.model or (self.name if self.kind == "ollama" else "")
+
+
+@dataclass(frozen=True)
+class RouterConfig:
+    host: str = "127.0.0.1"
+    port: int = 11435
+    ollama: str = DEFAULT_OLLAMA
+    routes: dict[str, Route] = field(default_factory=dict)
+    source: str = ""
+
+    def route(self, model: str) -> Route | None:
+        """The route of a model name as clients send it ('name' or
+        'name:latest'); None: it goes to Ollama as it is."""
+        name = (model or "").strip()
+        found = self.routes.get(name)
+        if found is None and name.endswith(":latest"):
+            found = self.routes.get(name[: -len(":latest")])
+        return found
+
+    @property
+    def listen_url(self) -> str:
+        host = f"[{self.host}]" if ":" in self.host else self.host
+        return f"http://{host}:{self.port}"
+
+
+def _url(value: object, where: str) -> str:
+    text = str(value or "").strip().rstrip("/")
+    parts = urlsplit(text)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ConfigError(f"{where}: '{value}' is no http(s) URL, e.g. 'http://gpu-box:8081'.")
+    return text
+
+
+def _listen(value: object, where: str) -> tuple[str, int]:
+    text = str(value).strip()
+    host, _, port = text.rpartition(":")
+    host = host.strip("[]")
+    if not host or not port.isdigit() or not 0 < int(port) < 65536:
+        raise ConfigError(f"{where}: '{value}' is no host:port, e.g. '{DEFAULT_LISTEN}'.")
+    return host, int(port)
+
+
+def _route(name: str, raw: object, where: str) -> Route:
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{where}: [models.{name}] must be a table with url and kind.")
+    unknown = sorted(set(raw) - _MODEL_KEYS)
+    if unknown:
+        raise ConfigError(f"{where}: [models.{name}] has unknown keys {unknown}; "
+                          f"valid: {', '.join(sorted(_MODEL_KEYS))}.")
+    kind = str(raw.get("kind") or "")
+    if kind not in KINDS:
+        raise ConfigError(f"{where}: [models.{name}] kind '{kind}' is unknown; one of {', '.join(KINDS)}.")
+    if "url" not in raw:
+        raise ConfigError(f"{where}: [models.{name}] needs url.")
+    context = raw.get("context", 0)
+    if not isinstance(context, int) or context < 0:
+        raise ConfigError(f"{where}: [models.{name}] context must be a whole number of tokens.")
+    timeout = raw.get("timeout", 0)
+    if not isinstance(timeout, (int, float)) or timeout < 0:
+        raise ConfigError(f"{where}: [models.{name}] timeout must be seconds (0: no limit).")
+    if kind == "openai":
+        # No /props on such a server: without these the router could neither
+        # name the model nor check an agent's num_ctx
+        missing = [k for k in ("model", "context") if not raw.get(k)]
+        if missing:
+            raise ConfigError(f"{where}: [models.{name}] (kind openai) needs {' and '.join(missing)}.")
+    capabilities = raw.get("capabilities", list(DEFAULT_CAPABILITIES))
+    if not isinstance(capabilities, list) or any(c not in CAPABILITIES for c in capabilities):
+        raise ConfigError(f"{where}: [models.{name}] capabilities must be a list of {', '.join(CAPABILITIES)}.")
+    return Route(
+        name=name,
+        url=_url(raw["url"], f"{where}: [models.{name}] url"),
+        kind=kind,
+        model=str(raw.get("model") or ""),
+        api_key_env=str(raw.get("api_key_env") or ""),
+        context=context,
+        family=str(raw.get("family") or ""),
+        capabilities=tuple(str(c) for c in capabilities),
+        timeout=float(timeout),
+    )
+
+
+def parse(text: str, source: str = "router.toml") -> RouterConfig:
+    try:
+        raw = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise ConfigError(f"{source}: not valid TOML ({error}).") from error
+    unknown = sorted(set(raw) - _TOP_KEYS)
+    if unknown:
+        raise ConfigError(f"{source}: unknown keys {unknown}; valid: listen, ollama, [models.<name>].")
+    host, port = _listen(raw.get("listen", DEFAULT_LISTEN), f"{source}: listen")
+    ollama = _url(raw.get("ollama", DEFAULT_OLLAMA), f"{source}: ollama")
+    models = raw.get("models") or {}
+    if not isinstance(models, dict):
+        raise ConfigError(f"{source}: models must be tables, [models.<name>].")
+    config = RouterConfig(host=host, port=port, ollama=ollama,
+                          routes={name: _route(name, value, source) for name, value in models.items()},
+                          source=source)
+    own = urlsplit(config.listen_url)
+    for url in [ollama, *(r.url for r in config.routes.values())]:
+        target = urlsplit(url)
+        # OLLAMA_HOST pointing at the router is how clients use it: the router
+        # itself must not follow it back to itself
+        if target.port == own.port and target.hostname in (host, "localhost", "127.0.0.1", "::1"):
+            raise ConfigError(f"{source}: {url} is the router's own address (listen = '{host}:{port}'); "
+                              "name the server behind it.")
+    return config
+
+
+def load(path: Path) -> RouterConfig:
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as error:
+        raise ConfigError(f"Cannot read the router's file {path}: {error.strerror or error}.") from error
+    return parse(text, str(path))

@@ -1,0 +1,168 @@
+# The VAF Router
+
+VAF talks to Ollama. The VAF Router is a small server that speaks Ollama's
+API and sends each model name where that model lives: to Ollama, to another
+Ollama, or to a server of the OpenAI API (llama-server, Gufo, vLLM, LM
+Studio, a cloud provider), translated. VAF then reaches all of them through
+one address, and an agent picks its server with its model name alone:
+`model: qwen4-gufo` goes to Gufo, `model: gemma4:12b` to Ollama as before.
+
+It is its own program (`src/vaf_router`, nothing of VAF imported), so other
+clients of Ollama can use it too.
+
+## Why not Lemonade?
+
+Lemonade also speaks Ollama's API in front of other engines, Gufo among
+them. Measured on 2027-01-01 with Qwen4 35B-A3B on Gufo behind it:
+
+- A request with tools was not streamed: the first piece of text arrived
+  with the end of the answer (16.1 of 16.1 s). VAF sends tools with every
+  agent turn, so a chat showed nothing until a turn was done.
+- It reported only the prompt tokens not taken from the cache (47 for a
+  prompt of over 6,000), so the context looked nearly empty, and negative
+  durations.
+- Gufo wrote about 65 tokens a second behind it, against 164 on its own
+  with its draft model (2026-12-30).
+
+The router streams text, thinking and tool calls as they come, reports the
+whole prompt (read now plus from the cache) and leaves out what a server
+does not send.
+
+## The file
+
+One TOML file, e.g. `~/VisualAgentForge/router.toml`. It lists only the
+models that live elsewhere; every other name goes to Ollama unchanged.
+
+```toml
+listen = "127.0.0.1:11435"          # where the router listens (this computer only)
+ollama = "http://localhost:11434"   # every model not listed below
+
+[models.qwen4-gufo]                 # the name agents use
+url = "http://gpu-box:8081"         # Gufo on another machine
+kind = "gufo"
+family = "qwen35"                   # what VAF decides the thinking history by
+capabilities = ["completion", "tools", "thinking"]
+
+[models.nemochonk-gufo]
+url = "http://gpu-box:8082"         # one model per Gufo process: one port each
+kind = "gufo"
+timeout = 600                       # seconds without a byte before the call fails
+
+[models.big-cloud]
+url = "https://api.example.com"
+kind = "openai"
+model = "provider-model-name"       # its name on that server
+context = 128000                    # no /props there: the router must be told
+api_key_env = "EXAMPLE_API_KEY"     # the variable holding the key
+
+[models.gemma-laptop]
+url = "http://laptop:11434"         # a second Ollama, passed through
+kind = "ollama"
+model = "gemma4:12b"
+```
+
+| Key | Meaning |
+|---|---|
+| `listen` | `host:port` the router listens on; default `127.0.0.1:11435` |
+| `ollama` | The Ollama for every model not listed; default `http://localhost:11434`. Not `OLLAMA_HOST`: that points at the router |
+| `url` | The server of this model, `http://` or `https://`, on this or another machine |
+| `kind` | `ollama` (passed through), `openai` (any OpenAI server), `llama-server`, `gufo` (the same API plus `/props`, where they report their context size) |
+| `model` | The model's name on that server. Gufo and llama-server serve one model and need none; `openai` needs it; for `ollama` it defaults to the listed name |
+| `context` | The server's context size in tokens. Read from `/props` for `llama-server` and `gufo`; `openai` needs it |
+| `api_key_env` | An environment variable whose value is sent as `Authorization: Bearer`. Read per request, never logged or put into an error |
+| `family` | What `/api/show` reports as the family: VAF leaves the thinking of earlier turns out for `gemma4` and keeps it for every other family |
+| `capabilities` | What `/api/show` reports: `completion`, `tools`, `thinking`, `vision`, `embedding`; default `completion` and `tools`. VAF shows them when you choose models (`vaf setup --models`) |
+| `timeout` | Seconds without a byte from the server before the call fails; default none (a long prefill on a slow machine can take minutes) |
+
+A mistake in the file (an unknown key or kind, a URL without `http://`, an
+`openai` model without `model` or `context`, the router's own address as a
+server) stops the router's start with a message naming the key.
+
+## Starting it
+
+With VAF: set both in `~/VisualAgentForge/.env` and start VAF as always.
+
+```
+VAF_ROUTER_CONFIG=~/VisualAgentForge/router.toml
+OLLAMA_HOST=http://127.0.0.1:11435
+```
+
+VAF starts the router before its own check of the models and stops it at the
+end. If `OLLAMA_HOST` does not point at the router, VAF says so at the start.
+Use `127.0.0.1`, not `localhost`: the router listens on IPv4 only.
+
+On its own, e.g. for `vaf` commands without the UI, in a terminal of its own:
+
+```console
+$ vaf router                  # VAF_ROUTER_CONFIG, else ~/VisualAgentForge/router.toml
+$ vaf router --check
+  ✔ (Ollama, every other model) ollama        http://localhost:11434  Ollama 0.40.26
+  ✔ qwen4-gufo                   gufo          http://gpu-box:8081  context 32768
+  ✘ big-cloud                    openai        https://api.example.com  not reachable (…)
+```
+
+`--check` asks each server whether it answers (and Gufo and llama-server for
+their context) and ends; its exit code is 1 if one does not answer.
+
+## What goes through
+
+For a model on an OpenAI server:
+
+| Ollama | OpenAI server |
+|---|---|
+| `/api/chat`, streamed or not | `/v1/chat/completions`; the stream passed on piece by piece |
+| `tools`, the model's `tool_calls` | the same schema; calls handed on whole, the arguments as an object |
+| the history's tool results (no call ids) | ids given to each call, each result paired with the open call of its name |
+| `thinking` (answer and history) | `reasoning_content` (or `reasoning`); earlier thinking goes back only to `llama-server` and `gufo`, which read it (other servers may refuse the field) |
+| `think`: `true`, `false`, `low` … | `reasoning_effort`: `medium`, `none`, `low` … |
+| `format`: `json` or a schema | `response_format`: `json_object` or `json_schema` |
+| `images` | `image_url` parts (data URLs) |
+| options `temperature`, `top_p`, `top_k`, `min_p`, `seed`, `stop`, `repeat_penalty`, `repeat_last_n`, `presence_penalty`, `frequency_penalty`, `num_predict` | the same fields, `num_predict` as `max_tokens` |
+| `/api/embed` | `/v1/embeddings`, in order |
+| `/api/show` | from the file (family, capabilities) and the server's context |
+| `/api/tags` | Ollama's list plus the routed names (a routed name hides Ollama's model of the same name) |
+
+What is refused with an error instead of dropped:
+
+- `num_ctx` above the server's context: the server sets its context at its
+  start, and an agent would count on room it does not have. A smaller one
+  is fine.
+- An option with no counterpart (e.g. `mirostat`) or a field the router does
+  not know.
+- Other paths for such a model: `/api/generate`, `/api/pull`, unloading with
+  `keep_alive: 0`.
+- A call of a tool the request did not offer, or arguments that are no JSON:
+  the same errors Ollama gives (`tool 'x' not found`, `invalid arguments in
+  call to tool "x"`), so VAF tells the model and lets it answer again.
+
+Left out on purpose: the options that say how Ollama loads a model on its
+own machine (`num_gpu`, `num_thread`, `num_batch`, `draft_num_predict` …).
+A server of the OpenAI API sets those at its own start, and they change no
+answer.
+
+Errors name the model and the server (`qwen4-gufo (http://gpu-box:8081): not
+reachable`), never a key. While Gufo loads, the error says how far it is
+(`Loading model: Loading weights (5%)`).
+
+## What the telemetry shows
+
+| Ollama's field | From |
+|---|---|
+| `prompt_eval_count` | `timings.prompt_n + cache_n` (llama-server, Gufo): the whole prompt; else `usage.prompt_tokens` |
+| `eval_count` | `timings.predicted_n`, else `usage.completion_tokens` |
+| `prompt_eval_duration`, `eval_duration` | `timings.prompt_ms`, `predicted_ms`, where a server sends them; a cloud server sends none, and the telemetry shows no times rather than made-up ones |
+| `total_duration` | measured by the router |
+| `load_duration` | 0: the model is loaded at the server's start |
+
+The prefill rate VAF shows counts the whole prompt against the time of the
+part read now, so with a large cached part it is higher than the server's
+real reading speed.
+
+## Not yet
+
+- `/api/ps` lists Ollama's loaded models only.
+- Reranking with Gufo's `/v1/rerank`, prefill progress and the exact prompt
+  length (`input_tokens`) are not passed on: Ollama's API has no place for
+  them.
+- Tested against the shapes Gufo's and llama-server's documentation gives;
+  a recorded stream of a real Gufo is still to come (test plan, 2027-01-01).
