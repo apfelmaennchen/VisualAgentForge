@@ -1019,6 +1019,24 @@ its start, so a cold start does not exist for it):
 | Prompt 1 | 13.1 s | 42.7 s (23.4 s of it loading) |
 | Tool calls and answers | ✔ 2/2, ✔ warmest city | ✔ 2/2, ✔ warmest city |
 
+The same model on both servers, `think=low` for both (`vaf bench
+qwen4-gufo --warm --option think=low` and `vaf bench qwen4 --option
+think=low --option draft_num_predict=2`):
+
+| Metric | Gufo, Qwen4 (router, its own draft) | Ollama `qwen4`, draft 2 |
+|---|---|---|
+| Reading, new tokens per call | 2,828–3,083 tok/s | 831–950 tok/s |
+| Writing | 125–129 tok/s | 68–72 tok/s |
+| Prompt 2 (loaded, cached) | **6.4 s** | 9.2 s |
+| Prompt 1 | 9.9 s | 51.2 s (22.3 s of it loading) |
+| Tool calls and answers | ✔ 2/2, ✔ warmest city | ✔ 2/2, ✔ warmest city |
+
+Close to the measurement of 2026-12-30 without VAF (reading about three
+times, writing about twice as fast): the router costs nothing measurable.
+A draft length given with `--option draft_num_predict` does not reach
+Gufo (the router leaves Ollama's loading options out; Gufo sets its draft
+at its start).
+
 - Through Lemonade a request with tools was not streamed (Lemonade runs
   it without streaming on the backend and sends two lines: the whole
   message, the end), and its Gufo wrote far below Gufo's own pace.
@@ -1036,7 +1054,7 @@ its start, so a cold start does not exist for it):
 - Both side by side: Gufo 28.8 GB, Ollama's `gemma4:26b` 16.3 GB of GTT;
   54.6 of 60.9 GiB RAM in use, about 6 GB left (the embeddings model on
   top gets tight).
-- Report: `~/VisualAgentForge/bench/2027-01-01_213927.md` (not committed).
+- Reports: `~/VisualAgentForge/bench/2027-01-01_213927.md`, `…_214153.md`, `…_214256.md` (not committed).
 
 ### ROCm against Vulkan (2026-11-06)
 
