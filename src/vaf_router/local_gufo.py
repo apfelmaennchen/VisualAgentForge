@@ -5,7 +5,11 @@ A `gufo` model without `url` in the router's file is one the router runs
 itself in a podman container, so a local Gufo behaves nearly like Ollama:
 the first request starts it, a request for another local Gufo model waits
 for the running requests, stops it and starts the other, and after an
-idle time it is stopped. One at a time: Gufo is made for the Ryzen AI Max,
+idle time it is stopped. Its context comes from the agents' num_ctx, as
+with Ollama: it starts with the first request's, and a request asking
+for more restarts it with that (a smaller one runs as it is, so agents
+with different sizes on one model do not make it reload back and forth).
+One at a time: Gufo is made for the Ryzen AI Max,
 one GPU and its memory shared with the system; two heavyweights side by
 side filled it (Gufo's Qwen4 with 28.8 GB, Ollama's qwen4 with 22 GB left
 about 5 GB of 61). For the same reason Ollama's chat models are unloaded
@@ -31,7 +35,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from vaf_router.config import GufoSettings, Route
+from vaf_router.config import DEFAULT_LOCAL_CONTEXT, GufoSettings, Route
 
 logger = logging.getLogger("vaf_router")
 
@@ -61,9 +65,9 @@ async def run_command(args: list[str]) -> tuple[int, str]:
         return code or 0, output.read().decode("utf-8", "replace")
 
 
-def run_args(settings: GufoSettings, route: Route) -> list[str]:
+def run_args(settings: GufoSettings, route: Route, context: int) -> list[str]:
     """podman run for one model: the devices of the machine, its models
-    folder, Gufo's port on 127.0.0.1 only, the context from the file."""
+    folder, Gufo's port on 127.0.0.1 only, the context asked for."""
     data = os.path.expanduser(settings.data)
     port = str(settings.port)
     args = ["podman", "run", "-d", "--replace", "--name", CONTAINER, "--label", f"vaf-router.model={route.name}",
@@ -73,7 +77,7 @@ def run_args(settings: GufoSettings, route: Route) -> list[str]:
     args += ["--group-add", "keep-groups", "--ulimit", "memlock=-1",
              "-p", f"127.0.0.1:{port}:{port}", "-v", f"{data}:/home/gufo/.local/share/gufo",
              settings.image, "gufo", "serve", "--host", "0.0.0.0", "--port", port, "llm",
-             "--context", str(route.context), "--model", route.gufo_model, *route.gufo_options]
+             "--context", str(context), "--model", route.gufo_model, *route.gufo_options]
     return args
 
 
@@ -102,24 +106,35 @@ class LocalGufo:
         self.runner = runner
         self.poll = poll
         self.loaded: str | None = None
+        self.context = 0  # the loaded one's context
         self.last_used = time.monotonic()
         self._active = 0
         self._switch = asyncio.Lock()
         self._idle = asyncio.Condition()
 
-    async def acquire(self, route: Route) -> Lease:
-        """The model loaded for one request: started if it is not, after
-        the requests of another model ended."""
+    @staticmethod
+    def needed(route: Route, num_ctx: int | None) -> int:
+        """The context a request needs: its num_ctx, else the limit of the
+        file (if smaller), else DEFAULT_LOCAL_CONTEXT."""
+        if num_ctx:
+            return num_ctx
+        return min(route.context, DEFAULT_LOCAL_CONTEXT) if route.context else DEFAULT_LOCAL_CONTEXT
+
+    async def acquire(self, route: Route, num_ctx: int | None = None) -> Lease:
+        """The model loaded for one request: started if it is not, or with
+        a larger context if it needs one, after the running requests ended."""
+        needed = self.needed(route, num_ctx)
         async with self._switch:
-            if self.loaded == route.name and await self._ready():
+            if self.loaded == route.name and self.context >= needed and await self._ready():
                 await self._hold()
                 return Lease(self, 0.0)
+            context = max(needed, self.context) if self.loaded == route.name else needed
             started = time.monotonic()
             async with self._idle:
                 await self._idle.wait_for(lambda: self._active == 0)
             await self._stop()
             await self._unload_ollama()
-            await self._start(route)
+            await self._start(route, context)
             await self._hold()
             return Lease(self, time.monotonic() - started)
 
@@ -180,17 +195,18 @@ class LocalGufo:
             logger.info("Stopping local Gufo %s", self.loaded)
         await self.runner(["podman", "rm", "-f", "-t", "10", CONTAINER])
         self.loaded = None
+        self.context = 0
 
-    async def _start(self, route: Route) -> None:
+    async def _start(self, route: Route, context: int) -> None:
         os.makedirs(os.path.expanduser(self.settings.data), exist_ok=True)
-        logger.info("Starting local Gufo %s (%s, context %d)", route.name, route.gufo_model, route.context)
-        code, output = await self.runner(run_args(self.settings, route))
+        logger.info("Starting local Gufo %s (%s, context %d)", route.name, route.gufo_model, context)
+        code, output = await self.runner(run_args(self.settings, route, context))
         if code != 0:
             raise LocalGufoError(f"podman run failed: {output.strip()[-500:]}")
         deadline = time.monotonic() + self.settings.ready_timeout
         while time.monotonic() < deadline:
             if await self._ready():
-                self.loaded = route.name
+                self.loaded, self.context = route.name, context
                 logger.info("Local Gufo %s ready", route.name)
                 return
             code, running = await self.runner(["podman", "inspect", "-f", "{{.State.Running}}", CONTAINER])

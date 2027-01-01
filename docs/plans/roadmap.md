@@ -638,7 +638,7 @@ the dashboard. All get their server from one module.
   - Worth it only with a second machine serving the same model; until then
     one line per model in `router.toml` is the clearer setup.
 - **A local Gufo started on demand by the VAF Router** ✅ (idea 2027-01-01,
-  built the same day; [router](../reference/router.md#a-local-gufo-started-on-demand)): a `gufo` model without `url` is one the router runs
+  built the same day; [router](../reference/router.md#a-local-gufo-ollamas-feel-gufos-speed)): a `gufo` model without `url` is one the router runs
   itself, so a local Gufo behaves nearly like Ollama:
   ```toml
   [models.qwen4-gufo]

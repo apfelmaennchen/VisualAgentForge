@@ -4107,7 +4107,7 @@ Needs Gufo (or llama-server) running, best on another machine than VAF.
 
 On the Ryzen AI Max with podman; `router.toml` with two local models
 (`qwen4-gufo`: `gufo_model = "qwen4-35b-a3b-q4"`, `context = 131072`;
-`qwen3.8-gufo`: `gufo_model = "qwen27-q4"`, `context = 98304`), containers
+`"qwen3.8-gufo"`: `gufo_model = "qwen27-q4"`), containers
 started by hand stopped first (`gufoctl stop`).
 
 - [ ] `vaf router --check`: both lines "started on demand", the image there.
@@ -4127,6 +4127,10 @@ started by hand stopped first (`gufoctl stop`).
 - [ ] A model that does not fit (context far too large): the error names
   Gufo's words, no container left.
 - [ ] VAF ended: the container stopped.
+- [ ] Context from `num_ctx`: a builder run (98304) starts Gufo with 98304
+  (`podman inspect vaf-router-gufo` shows `--context 98304`), Trico
+  afterwards (131072) restarts it with 131072, the builder again runs
+  without a restart.
 
 ## Worth writing down while testing
 

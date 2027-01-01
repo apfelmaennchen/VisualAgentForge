@@ -39,6 +39,9 @@ _GUFO_KEYS = {"image", "data", "port", "idle_stop", "ready_timeout", "devices"}
 
 DEFAULT_GUFO_IMAGE = "ghcr.io/gufo-org/toolboxes/gufo-runtime:latest"
 DEFAULT_GUFO_PORT = 8090
+# A local Gufo's context when a request names none (an agent with num_ctx
+# default); never the model's own: Qwen4's 1M tokens took 31 GB of cache
+DEFAULT_LOCAL_CONTEXT = 32768
 # The Ryzen AI Max's GPU and NPU, the machine Gufo is made for
 DEFAULT_GUFO_DEVICES = ("/dev/kfd", "/dev/dri", "/dev/accel/accel0")
 
@@ -55,7 +58,7 @@ class Route:
     kind: str
     model: str = ""  # its name on that server; empty: gufo and llama-server serve one model, ollama the same name
     api_key_env: str = ""  # the environment variable holding a key, sent as 'Authorization: Bearer'
-    context: int = 0  # the server's context size; 0: read from /props (llama-server, gufo)
+    context: int = 0  # the server's context size; 0: read from /props. A local Gufo: the largest num_ctx it is started with (0: no limit)
     family: str = ""  # what /api/show reports as family (VAF decides by it, e.g. gemma4)
     capabilities: tuple[str, ...] = DEFAULT_CAPABILITIES
     timeout: float = 0.0  # seconds without a byte from the server; 0: wait as long as it takes
@@ -190,10 +193,6 @@ def _route(name: str, raw: object, where: str, gufo: GufoSettings) -> Route:
         raise ConfigError(f"{where}: [models.{name}] gufo_options needs gufo_model.")
     if "url" not in raw and not local:
         raise ConfigError(f"{where}: [models.{name}] needs url (or, for a local Gufo, gufo_model).")
-    if local and not raw.get("context"):
-        # The router starts Gufo with it; without it Gufo would take the
-        # model's whole context (1M tokens for Qwen4, 31 GB of cache)
-        raise ConfigError(f"{where}: [models.{name}] (a local Gufo) needs context, e.g. 32768.")
     options = raw.get("gufo_options", [])
     if not isinstance(options, list) or not all(isinstance(o, str) for o in options) or any(
             o.startswith(("--context", "--model", "--port", "--host")) for o in options):

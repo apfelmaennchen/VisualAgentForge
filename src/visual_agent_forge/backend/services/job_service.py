@@ -100,6 +100,8 @@ def explain_error(err: Exception) -> str | None:
     if status == 400 and "does not support chat" in text:
         return (f"{text}: it is no chat model (probably an embeddings model). Give the agent a chat "
                 "model in the inspector, or choose the default models again with 'vaf setup --models'.")
+    if status == 404 and "not found" in text and "router's file" in text:
+        return f"{text}: check the agent's model against the router's file, or pull it into Ollama."
     if status == 404 and "not found" in text:
         return f"{text}: pull it ('ollama pull <model>' or the Pull button in the UI) or choose another model."
     return None

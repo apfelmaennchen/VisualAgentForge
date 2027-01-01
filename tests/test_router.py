@@ -359,3 +359,14 @@ def test_vaf_router_command_passes_the_file(monkeypatch, tmp_path):
     assert cli_router.router_file() == tmp_path / "router.toml"
     assert cli_router.router_command(tmp_path / "r.toml", check=True)[-3:] == ["vaf_router", str(tmp_path / "r.toml"),
                                                                               "--check"]
+
+
+def test_a_name_neither_ollama_nor_the_file_knows_names_the_file():
+    def backends(request):
+        return httpx.Response(404, json={"error": "model 'inkling-mini-gufo' not found"})
+
+    test_client = TestClient(create_app(parse(CONFIG, "router.toml"), transport=httpx.MockTransport(backends)))
+    with pytest.raises(ollama.ResponseError) as raised:
+        ollama_client(test_client).chat(model="inkling-mini-gufo", messages=[{"role": "user", "content": "Hi"}])
+    assert raised.value.status_code == 404
+    assert "nor in the router's file router.toml (its models: qwen4-gufo, cloud, other-gemma)" in str(raised.value)

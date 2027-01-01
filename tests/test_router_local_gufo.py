@@ -106,9 +106,11 @@ def router(machine, config=CONFIG):
     return TestClient(create_app(parsed, transport=httpx.MockTransport(machine.http), gufo=gufo)), gufo
 
 
-def chat(test_client, model):
+def chat(test_client, model, num_ctx=None):
     client = ollama.Client(host="http://testserver", transport=test_client._transport)
-    chunks = list(client.chat(model=model, messages=[{"role": "user", "content": "Hi"}], stream=True))
+    options = {"num_ctx": num_ctx} if num_ctx else None
+    chunks = list(client.chat(model=model, messages=[{"role": "user", "content": "Hi"}], stream=True,
+                              options=options))
     return "".join(c.message.content or "" for c in chunks), chunks[-1]
 
 
@@ -116,9 +118,9 @@ def test_a_local_gufo_needs_its_model_and_context_and_no_url():
     config = parse(CONFIG)
     route = config.routes["qwen4-gufo"]
     assert route.local and route.url == "http://127.0.0.1:8090" and route.context == 131072
+    assert parse('[models.a]\nkind = "gufo"\ngufo_model = "x"\n').routes["a"].context == 0  # no limit
     assert [r.name for r in config.local_routes] == ["qwen4-gufo", "qwen27-gufo"]
     for bad, says in [
-        ('[models.a]\nkind = "gufo"\ngufo_model = "x"\n', "needs context"),
         ('[models.a]\nkind = "gufo"\nurl = "http://h:1"\ngufo_model = "x"\ncontext = 1\n', "without url"),
         ('[models.a]\nkind = "openai"\ngufo_model = "x"\ncontext = 1\n', "kind gufo"),
         ('[models.a]\nkind = "gufo"\ngufo_model = "x"\ncontext = 1\ngufo_options = ["--context", "9"]\n',
@@ -133,7 +135,7 @@ def test_a_local_gufo_needs_its_model_and_context_and_no_url():
 
 def test_podman_gets_the_devices_the_context_and_the_models_options():
     config = parse(CONFIG)
-    args = run_args(config.gufo, config.routes["qwen27-gufo"])
+    args = run_args(config.gufo, config.routes["qwen27-gufo"], 98304)
     assert args[:6] == ["podman", "run", "-d", "--replace", "--name", CONTAINER]
     assert "/dev/accel/accel0" in args and "127.0.0.1:8090:8090" in args
     assert args[-6:] == ["--context", "98304", "--model", "qwen27-q4", "--sessions", "2"]
@@ -161,7 +163,7 @@ def test_another_local_model_replaces_the_loaded_one_and_ps_shows_it():
     assert text == "hi from qwen27-q4" and machine.runs() == ["qwen4-35b-a3b-q4", "qwen27-q4"]
     loaded = test_client.get("/api/ps").json()["models"]
     assert [m["name"] for m in loaded] == ["gemma4:26b", "qwen3-embedding:4b", "qwen27-gufo"]
-    assert loaded[-1]["context_length"] == 98304
+    assert loaded[-1]["context_length"] == 32768  # no num_ctx asked: the default
 
 
 def test_ollamas_load_and_unload_start_and_stop_it():
@@ -232,7 +234,7 @@ def test_check_shows_a_local_model_as_started_on_demand():
         return (0, "") if args[0] == "image" else (0, "qwen27-gufo")
 
     assert router_main.check_local(parse(CONFIG), lines.append, podman=podman)
-    assert "qwen4-35b-a3b-q4, context 131072, started on demand; image there" in lines[0]
+    assert "qwen4-35b-a3b-q4, context from num_ctx (up to 131072), started on demand; image there" in lines[0]
     assert "running now" in lines[1]
 
 
@@ -245,3 +247,40 @@ def test_a_command_that_leaves_a_child_behind_does_not_hang_the_router():
     code, output = asyncio.run(asyncio.wait_for(run_command(leaves_child), 3))
     assert code == 0 and output.strip() == "abc123"
     assert asyncio.run(run_command(["no-such-podman-here"]))[0] == 127
+
+
+def contexts(machine):
+    return [int(c[c.index("--context") + 1]) for c in machine.commands if c[:2] == ["podman", "run"]]
+
+
+def test_the_context_comes_from_num_ctx_and_only_a_larger_one_restarts():
+    machine = Machine()
+    test_client, gufo = router(machine)
+    chat(test_client, "qwen4-gufo", num_ctx=98304)        # a builder
+    chat(test_client, "qwen4-gufo", num_ctx=65536)        # smaller: runs as it is
+    assert contexts(machine) == [98304]
+    _, last = chat(test_client, "qwen4-gufo", num_ctx=131072)  # Trico: restarted with more
+    assert contexts(machine) == [98304, 131072] and last.load_duration > 0
+    chat(test_client, "qwen4-gufo", num_ctx=98304)        # the builder again: no reload back
+    assert contexts(machine) == [98304, 131072] and gufo.context == 131072
+    # A request without num_ctx: the default, or the file's limit if smaller
+    chat(test_client, "qwen27-gufo")
+    assert contexts(machine)[-1] == 32768
+
+
+def test_a_num_ctx_above_the_files_limit_is_refused_before_any_start():
+    machine = Machine()
+    test_client, _ = router(machine)
+    answer = test_client.post("/api/chat", json={"model": "qwen4-gufo", "messages": [], "stream": False,
+                                                 "options": {"num_ctx": 262144}})
+    assert answer.status_code == 400 and "limit in the router's file (context = 131072)" in answer.json()["error"]
+    assert machine.runs() == []
+    show = test_client.post("/api/show", json={"model": "qwen4-gufo"}).json()
+    assert show["model_info"]["qwen35.context_length"] == 131072
+
+
+def test_loading_through_ollamas_api_takes_num_ctx():
+    machine = Machine()
+    test_client, gufo = router(machine)
+    test_client.post("/api/generate", json={"model": "qwen4-gufo", "options": {"num_ctx": 65536}})
+    assert contexts(machine) == [65536] and gufo.context == 65536

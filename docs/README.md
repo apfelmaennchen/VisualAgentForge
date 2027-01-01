@@ -61,7 +61,13 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   `gufo_model` and without `url` is started by the router at its first
   request, replaced by another local Gufo model when one is asked for,
   stopped when idle; Ollama's chat models are unloaded before, so one
-  heavyweight at a time holds ([router](reference/router.md#a-local-gufo-started-on-demand)).
+  heavyweight at a time holds ([router](reference/router.md#a-local-gufo-ollamas-feel-gufos-speed)).
+- Local Gufo: its context comes from the agents' `num_ctx` as with Ollama
+  (a larger one restarts it, a smaller one runs as it is); `context` in the
+  router's file is now an optional limit. The router's page keeps servers
+  with a `url` and the local Gufo apart, with where the local Gufo still
+  differs from Ollama.
+- VAF Router: a model name neither in its file nor in Ollama is reported with the file and its names; VAF says to check the name, not only to pull it.
 - `scripts/gufoctl`: start and stop Gufo models in podman containers, one per model and port ([router](reference/router.md#gufo-in-a-container)).
 
 ### 2026-12-31

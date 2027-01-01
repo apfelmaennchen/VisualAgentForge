@@ -105,7 +105,10 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
 
     async def context_of(route: Route) -> int | None:
         """The server's context size: from the file, else from /props
-        (llama-server and Gufo report it there), kept once known."""
+        (llama-server and Gufo report it there), kept once known. A local
+        Gufo's is the one it runs with (it is loaded while a request holds it)."""
+        if route.local:
+            return gufo.context if gufo and gufo.loaded == route.name else (route.context or None)
         if route.context:
             return route.context
         if route.name in contexts:
@@ -135,9 +138,25 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
                 client.build_request(request.method, url, content=content, headers=headers), stream=True)
         except httpx.HTTPError as error:
             return _unreachable("Ollama", base, error)
+        if upstream.status_code == 404 and base == config.ollama and request.url.path in _MODEL_PATHS:
+            return await _not_found(upstream)
         kept = {k: v for k, v in upstream.headers.items() if k.lower() in ("content-type",)}
         return StreamingResponse(upstream.aiter_bytes(), status_code=upstream.status_code, headers=kept,
                                  background=BackgroundTask(upstream.aclose))
+
+    async def _not_found(upstream: httpx.Response) -> Response:
+        """Ollama does not know the name: with a router in front it may be a
+        name mistyped from the router's file, so the error names the file and
+        its models (else a client only says 'pull it')."""
+        raw = await upstream.aread()
+        await upstream.aclose()
+        try:
+            text = str(json.loads(raw).get("error") or "")
+        except (ValueError, AttributeError):
+            text = raw.decode("utf-8", "replace").strip()
+        names = ", ".join(config.routes) or "none"
+        return _error(404, f"{text or 'model not found'}; not in Ollama ({config.ollama}) nor in the router's "
+                           f"file {config.source} (its models: {names})")
 
     async def translated_chat(route: Route, body: dict[str, Any], lease: Lease | None = None) -> Response:
         """`lease`: a local Gufo's, released when the answer is through."""
@@ -232,7 +251,9 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
     async def translated_show(route: Route) -> Response:
         family = route.family or route.kind
         info: dict[str, Any] = {"general.architecture": family}
-        context = await context_of(route)
+        # A local Gufo: its limit, as Ollama reports the model's; the context
+        # it runs with now is in /api/ps, as with Ollama
+        context = (route.context or None) if route.local else await context_of(route)
         if context:
             info[f"{family}.context_length"] = context
         return JSONResponse({
@@ -248,6 +269,14 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
         """A local Gufo: started for the request if another or none is loaded."""
         assert gufo is not None
         where = f"{route.name} (local Gufo, {route.gufo_model})"
+        raw_options = body.get("options")
+        options: dict[str, Any] = raw_options if isinstance(raw_options, dict) else {}
+        num_ctx = options.get("num_ctx")
+        if num_ctx is not None and (not isinstance(num_ctx, int) or num_ctx <= 0):
+            return _error(400, f"{where}: num_ctx must be a whole number of tokens.")
+        if num_ctx and route.context and num_ctx > route.context:
+            return _error(400, f"{where}: num_ctx {num_ctx} is more than its limit in the router's file "
+                               f"(context = {route.context}): lower the agent's num_ctx or raise the limit.")
         loads = path == "/api/generate" and not body.get("prompt") and not body.get("images")
         if path == "/api/generate" and not loads:
             return _error(400, f"'{route.name}' is served by a local Gufo: /api/generate with a prompt is not "
@@ -257,7 +286,7 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
             return JSONResponse({"model": route.name, "created_at": from_openai.now(), "response": "",
                                  "done": True, "done_reason": "unload"})
         try:
-            lease = await gufo.acquire(route)
+            lease = await gufo.acquire(route, num_ctx)
         except LocalGufoError as error:
             return _error(503, f"{where}: {error}")
         if loads:
@@ -289,7 +318,7 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
                 "details": {"format": "", "family": route.family, "families": [route.family] if route.family else [],
                             "parameter_size": "", "quantization_level": ""},
                 "expires_at": (datetime.now(UTC) + timedelta(seconds=left)).isoformat(),
-                "context_length": route.context, "remote_host": route.url,
+                "context_length": gufo.context, "remote_host": route.url,
             })
         return JSONResponse({"models": models})
 

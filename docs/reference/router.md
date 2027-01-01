@@ -7,6 +7,10 @@ Studio, a cloud provider), translated. VAF then reaches all of them through
 one address, and an agent picks its server with its model name alone:
 `model: qwen4-gufo` goes to Gufo, `model: gemma4:12b` to Ollama as before.
 
+On the Ryzen AI Max it can also run a local Gufo itself, started and
+switched on demand like Ollama's models
+([A local Gufo](#a-local-gufo-ollamas-feel-gufos-speed)).
+
 It is its own program (`src/vaf_router`, nothing of VAF imported), so other
 clients of Ollama can use it too.
 
@@ -68,7 +72,7 @@ model = "gemma4:12b"
 | `url` | The server of this model, `http://` or `https://`, on this or another machine |
 | `kind` | `ollama` (passed through), `openai` (any OpenAI server), `llama-server`, `gufo` (the same API plus `/props`, where they report their context size) |
 | `model` | The model's name on that server. Gufo and llama-server serve one model and need none; `openai` needs it; for `ollama` it defaults to the listed name |
-| `context` | The server's context size in tokens. Read from `/props` for `llama-server` and `gufo`; `openai` needs it |
+| `context` | The server's context size in tokens. Read from `/props` for `llama-server` and `gufo`; `openai` needs it. For a local Gufo: the limit of `num_ctx` |
 | `api_key_env` | An environment variable whose value is sent as `Authorization: Bearer`. Read per request, never logged or put into an error |
 | `family` | What `/api/show` reports as the family: VAF leaves the thinking of earlier turns out for `gemma4` and keeps it for every other family |
 | `capabilities` | What `/api/show` reports: `completion`, `tools`, `thinking`, `vision`, `embedding`; default `completion` and `tools`. VAF shows them when you choose models (`vaf setup --models`) |
@@ -104,11 +108,18 @@ $ vaf router --check
 `--check` asks each server whether it answers (and Gufo and llama-server for
 their context) and ends; its exit code is 1 if one does not answer.
 
-### A local Gufo, started on demand
+## A local Gufo: Ollama's feel, Gufo's speed
 
-On the machine Gufo is made for (a Ryzen AI Max on Linux, with podman), the
-router can run Gufo itself, so that it behaves nearly like Ollama: a
-`gufo` model with `gufo_model` and without `url`.
+Two ways to use the router, kept apart:
+
+- **Servers with a `url`** (everything above): the router forwards and
+  translates. It cannot start or restart them; their context is what they
+  were started with (`/props`), on any system.
+- **A local Gufo** (a `gufo` model with `gufo_model` and without `url`):
+  the router runs Gufo itself, so that it feels like Ollama, with Gufo's
+  speed (reading about three times, writing about twice as fast as Ollama
+  with the same model, 2027-01-01). Only on the machine Gufo is made for:
+  a Ryzen AI Max (Strix Halo) on Linux, with podman.
 
 ```toml
 [gufo]                      # all optional: the defaults
@@ -122,19 +133,27 @@ devices = ["/dev/kfd", "/dev/dri", "/dev/accel/accel0"]
 [models.qwen4-gufo]
 kind = "gufo"
 gufo_model = "qwen4-35b-a3b-q4"   # Gufo's name of the model
-context = 131072                  # required: Gufo starts with it
+context = 131072                  # optional: the largest num_ctx it is started with
 family = "qwen35"
-capabilities = ["completion", "tools", "thinking"]
+capabilities = ["completion", "tools", "thinking", "vision"]
 
-[models."qwen3.8-gufo"]   # a name with a dot in quotes
+[models."qwen3.8-gufo"]             # a name with a dot in quotes
 kind = "gufo"
 gufo_model = "qwen27-q4"
-context = 98304
-gufo_options = ["--sessions", "2"]   # more options for gufo serve llm
+gufo_options = ["--sessions", "2"]  # more options for gufo serve llm
 ```
 
 - The first request for such a model starts Gufo's container and waits
   until it is ready; VAF sees the wait as the load time, as with Ollama.
+  A model not downloaded yet is downloaded then (18.6 GB took 3 minutes).
+- **The context comes from the agent's `num_ctx`**, as with Ollama: Gufo
+  starts with the first request's. A request asking for more waits for the
+  running requests and restarts it with that (about 5 to 7 s, its cache
+  lost); a smaller one runs as it is, so agents with different sizes on one
+  model (Trico 131072, the builders 98304) do not make it reload back and
+  forth. Without `num_ctx` in the request: 32768, or `context` if smaller.
+  `context` in the file is a limit: a larger `num_ctx` is refused before
+  anything starts (without it, whether the cache fits is Gufo's call).
 - A request for another local Gufo model waits until the running requests
   end, stops the loaded one and starts the other. One local Gufo at a time.
 - Before a start, Ollama's chat models are unloaded (when Ollama runs on
@@ -144,17 +163,32 @@ gufo_options = ["--sessions", "2"]   # more options for gufo serve llm
 - After `idle_stop` seconds without a request, and when the router ends,
   the container is stopped.
 - Ollama's way to load and unload works for it (`/api/generate` without a
-  prompt, with `keep_alive: 0` to unload); `vaf bench` measures a cold start
-  this way. `/api/ps` lists it beside Ollama's loaded models.
+  prompt, with `keep_alive: 0` to unload, `num_ctx` in its options);
+  `vaf bench` measures a cold start this way. `/api/ps` lists it with the
+  context it runs with, `/api/show` reports the limit.
 - A failed start answers with the end of Gufo's log (e.g. not enough
   memory) and removes the container.
-- `context` must cover the agents' `num_ctx` (Trico 131072, the builders
-  98304); a larger one costs memory for Gufo's cache.
 - The container is the router's own (`vaf-router-gufo`); containers
   started by hand with `scripts/gufoctl` are left alone and still count
   in memory.
 
 Gufo's model names: `podman run --rm ghcr.io/gufo-org/toolboxes/gufo-runtime:latest gufo serve llm --help`.
+
+### Where it still differs from Ollama
+
+| Point | Ollama | A local Gufo |
+|---|---|---|
+| Context | per request; any other `num_ctx` reloads | from `num_ctx`; only a larger one restarts |
+| Loading options (`num_gpu`, `draft_num_predict`, …) | take effect | left out: Gufo sets its draft and GPU use itself |
+| Models loaded at once | as many as fit | one local Gufo; a switch takes about 5 to 7 s |
+| Ollama beside it | – | its chat models unloaded before each start, whether or not they would fit |
+| `keep_alive` | per request | only `0` counts; otherwise `idle_stop` |
+| Embeddings | yes | no: the knowledge base stays on Ollama |
+| `/api/generate` with a prompt | yes | no, chat only (VAF uses chat) |
+| Sampling defaults | the model file's | Gufo's own (Inkling 2 Mini: `top_k` 0, `top_p` 1); set them under the agent's `options:` if needed |
+| `/api/show`, `/api/ps` | size, quantization, memory | what the router's file says; memory 0 |
+| Getting a model | `ollama pull`, `vaf setup` | downloaded at its first start; a download longer than `ready_timeout` is stopped |
+| An unknown option | ignored | refused with an error |
 
 ### Gufo in a container, by hand
 
@@ -216,6 +250,11 @@ answer.
 Errors name the model and the server (`qwen4-gufo (http://gpu-box:8081): not
 reachable`), never a key. While Gufo loads, the error says how far it is
 (`Loading model: Loading weights (5%)`).
+
+A name neither in the file nor in Ollama gets Ollama's "not found" with
+the router's file and its model names added, so a name mistyped from the
+file shows as such (VAF then says to check it against the file, not only
+to pull it).
 
 ## What the telemetry shows
 

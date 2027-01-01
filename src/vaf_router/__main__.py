@@ -46,7 +46,8 @@ def check_local(config: RouterConfig, out=print, podman=_podman) -> bool:
                             '{{index .Labels "vaf-router.model"}}'])
     for route in routes:
         state = "running now" if code == 0 and running == route.name else "started on demand"
-        out(f"  ✔ {route.name:<28} {'gufo (local)':<13} {route.gufo_model}, context {route.context}, "
+        limit = f"up to {route.context}" if route.context else "no limit"
+        out(f"  ✔ {route.name:<28} {'gufo (local)':<13} {route.gufo_model}, context from num_ctx ({limit}), "
             f"{state}; {image}")
     return True
 
