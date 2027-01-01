@@ -165,10 +165,12 @@ Either way the router:
 With `--max-loaded-models 2` in `options` an NPU and a GPU model stay
 loaded side by side. The router does not stop the local Gufo for
 FastFlowLM, nor Ollama's models: the NPU model is small, and running
-beside the GPU is its point. Gufo uses the NPU as a helper (its container
-gets `/dev/accel/accel0`, `[gufo] devices`); if FastFlowLM finds the NPU
-busy while Gufo runs, take that device out of the list, and Gufo runs
-without it.
+beside the GPU is its point. Gufo's container gets `/dev/accel/accel0`
+(`[gufo] devices`), but Gufo itself does not use the NPU; only an
+extension of it (a fork) uses it to help with reading the prompt. Tried
+2027-01-01: Gufo and FastFlowLM side by side, no conflict. With such an
+extension the NPU may be taken; then take the device out of the list for
+one of them.
 
 ## A local Gufo: Ollama's feel, Gufo's speed
 

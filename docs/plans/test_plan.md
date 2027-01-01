@@ -4149,8 +4149,8 @@ started by hand stopped first (`gufoctl stop`).
 - [ ] A tool call (weekday question): the call arrives whole, the turn ends
   with the answer.
 - [ ] `num_ctx` 65536: refused, naming 32768.
-- [ ] While the local Gufo runs: does FastFlowLM still get the NPU? If not,
-  `/dev/accel/accel0` out of `[gufo] devices`, and write down which.
+- [x] While the local Gufo runs: FastFlowLM still gets the NPU (2027-01-01;
+  Gufo uses it only with an extension).
 - [ ] `vaf bench gemma4-npu gemma4:e4b`.
 
 Local (the model without `url`, `flm serve` not started by hand):
