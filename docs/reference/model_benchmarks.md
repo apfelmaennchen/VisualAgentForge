@@ -1062,6 +1062,29 @@ cold starts:
   the header). Both models downloaded in about 3 minutes at first (18.6 and
   19.7 GB); since then `vaf router --pull` does that.
 
+The NPU: Gemma 4 E4B on FastFlowLM (`kind = "flm"`, `flm serve` restarted
+before for a cold start) against the same model on Ollama's GPU:
+
+| Gemma 4 E4B | FastFlowLM, NPU (`gemma4-mtp:e4b`) | Ollama, GPU (`gemma4:e4b`, Q4_K_M) |
+|---|---|---|
+| Reading, new tokens per call | 885–1,242 tok/s | 2,046–2,565 tok/s |
+| Writing | 10.1–10.6 tok/s | 94–108 tok/s |
+| Prompt 1 (cold) | 45.4 s (3.3 s loading) | **13.3 s** (3.2 s) |
+| Prompt 2 | 24.0 s | **14.2 s** |
+| Tool calls and answers | ✔ 2/2, ✔ warmest city | ✔ 2/2, ✔ warmest city |
+
+- The NPU reads at about half and writes at about a tenth of the GPU's
+  pace: not for Trico or the builders, but for small work beside them (it
+  computes apart from the GPU, at low power). Whether it slows a model on
+  the GPU at the same time is not measured yet.
+- Its cache works (later calls read only their new tokens). A first bench
+  without restarting `flm serve` found the prompt's start still cached from
+  a chat before (9,395 tok/s "all read") and then flagged the later calls
+  as read again: a false alarm of the bench; the router cannot unload a
+  FastFlowLM model it does not run.
+- In a chat Gemma 4 E4B on the NPU called the calculator with "Friday" and
+  checked the time twice: a turn of 14.5 s for the weekday.
+
 - Through Lemonade a request with tools was not streamed (Lemonade runs
   it without streaming on the backend and sends two lines: the whole
   message, the end), and its Gufo wrote far below Gufo's own pace.
@@ -1079,7 +1102,7 @@ cold starts:
 - Both side by side: Gufo 28.8 GB, Ollama's `gemma4:26b` 16.3 GB of GTT;
   54.6 of 60.9 GiB RAM in use, about 6 GB left (the embeddings model on
   top gets tight).
-- Reports: `~/VisualAgentForge/bench/2027-01-01_213927.md`, `…_214153.md`, `…_214256.md`, `…_225939.md`, `…_231416.md` (not committed).
+- Reports: `~/VisualAgentForge/bench/2027-01-01_213927.md`, `…_214153.md`, `…_214256.md`, `…_225939.md`, `…_231416.md`, `…_235313.md` (not committed).
 
 ### ROCm against Vulkan (2026-11-06)
 
