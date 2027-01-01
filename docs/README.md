@@ -57,6 +57,7 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   `gemma4:26b` and against the same Gufo behind Lemonade (a turn of
   2.9 s against 16.6 s) ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).
 - `vaf bench --warm`: the report no longer calls prompt 1 a cold start.
+- Measured: Qwen4 35B-A3B on the NPU (FastFlowLM) against the local Gufo: 17–24 against 145 tok/s writing ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).
 - Measured: NemoChonk Nano 95B-A7B on the local Gufo (experts partly from the SSD) against Ollama: about five times the reading, over twice the writing pace ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).
 - Measured: Gemma 4 E4B on the NPU (FastFlowLM) against Ollama's GPU: half the reading, a tenth of the writing pace ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).
 - Measured: Inkling 2 Mini and Qwen3.8 27B on the local Gufo against Ollama (Gufo gains most with a mixture of experts, little with the dense 27B) ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).

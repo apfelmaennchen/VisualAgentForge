@@ -1111,6 +1111,26 @@ before for a cold start) against the same model on Ollama's GPU:
 - In a chat Gemma 4 E4B on the NPU called the calculator with "Friday" and
   checked the time twice: a turn of 14.5 s for the weekday.
 
+Qwen4 35B-A3B on the NPU (2027-01-02): FastFlowLM's `qwen4-dflash2:35b-a3b`
+(on the NPU by `vaf router --check`, context 131,072) against the local
+Gufo's `qwen4-35b-a3b-q4` on the GPU:
+
+| Qwen4 35B-A3B | FastFlowLM, NPU | Local Gufo, GPU |
+|---|---|---|
+| Reading, new tokens per call | 757–813 tok/s | 3,024–3,110 tok/s |
+| Writing | 17–24 tok/s | **145 tok/s** |
+| Prompt 1 (cold) | 82.8 s (10.5 s loading) | **21.4 s** (9.6 s) |
+| Prompt 2 | 84.6 s | **11.5 s** |
+| Tool calls and answers | ✔ 2/2, ✔ warmest city | ✔ 2/2, ✔ warmest city |
+
+- On the NPU the 35B MoE writes about twice as fast as Gemma 4 E4B there
+  (10 tok/s): 3B active per token, and DFlash's drafts. Against Gufo on the
+  GPU it reads at a quarter and writes at a sixth to an eighth of the pace.
+- FastFlowLM read the whole session again at the start of prompt 2 (13,153
+  tokens in 8.2 s, Gufo 0.1 s): within a turn its cache worked, between
+  turns not for this model. Why is not known (its docs name prefix slots).
+- Set `family = "qwen35"` in the router's file, as for the Gufo one.
+
 - Through Lemonade a request with tools was not streamed (Lemonade runs
   it without streaming on the backend and sends two lines: the whole
   message, the end), and its Gufo wrote far below Gufo's own pace.
@@ -1128,7 +1148,7 @@ before for a cold start) against the same model on Ollama's GPU:
 - Both side by side: Gufo 28.8 GB, Ollama's `gemma4:26b` 16.3 GB of GTT;
   54.6 of 60.9 GiB RAM in use, about 6 GB left (the embeddings model on
   top gets tight).
-- Reports: `~/VisualAgentForge/bench/2027-01-01_213927.md`, `…_214153.md`, `…_214256.md`, `…_225939.md`, `…_231416.md`, `…_235313.md`, `2027-01-02_003638.md` (not committed).
+- Reports: `~/VisualAgentForge/bench/2027-01-01_213927.md`, `…_214153.md`, `…_214256.md`, `…_225939.md`, `…_231416.md`, `…_235313.md`, `2027-01-02_003638.md`, `…_004125.md` (not committed).
 
 ### ROCm against Vulkan (2026-11-06)
 
