@@ -621,6 +621,22 @@ the dashboard. All get their server from one module.
     log-probabilities (the yes/no reranker), the System One API (decision
     steps)?
   - its licence, its source, how it is installed (`curl … | sh`?).
+- **Model pools in the [VAF Router](../reference/router.md)** (idea
+  2027-01-01): one model name on several servers, e.g. `qwen4-gufo` on two
+  machines, and the router spreads parallel runs across them. The router
+  would be the balancer of the point above, with no code in VAF.
+  - Not in turn: by the start of the conversation. A hash of the messages
+    up to the first one that differs between conversations (the system
+    prompt alone is the same for every step of a flow) chooses the server;
+    every later round of the same conversation starts alike and lands on
+    the same server and its cache. VAF sends no session id, and needs none.
+    vLLM's router does something similar (prefix-aware routing).
+  - A server down: its conversations move to another and are read there
+    once more (the failover above); marked down, checked again later.
+  - Chat only: embeddings stay on one server (vectors of different builds
+    must not mix, see below).
+  - Worth it only with a second machine serving the same model; until then
+    one line per model in `router.toml` is the clearer setup.
 - **`VAF_EMBEDDINGS_HOST`** (small, after the release unless needed
   sooner): the embeddings model on a server of its own, by default
   `OLLAMA_HOST`, e.g. the local Ollama while chat models go through a
