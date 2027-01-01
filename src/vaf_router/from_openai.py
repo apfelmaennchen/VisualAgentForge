@@ -90,8 +90,15 @@ def final_counts(usage: dict[str, Any] | None, timings: dict[str, Any] | None,
         out["eval_count"] = int(usage["completion_tokens"] or 0)
     if "prompt_ms" in timings:
         out["prompt_eval_duration"] = int(float(timings["prompt_ms"] or 0) * 1e6)
+    elif "prefill_duration_ttft" in usage:  # FastFlowLM: seconds, in usage
+        out["prompt_eval_duration"] = int(float(usage["prefill_duration_ttft"] or 0) * 1e9)
     if "predicted_ms" in timings:
         out["eval_duration"] = int(float(timings["predicted_ms"] or 0) * 1e6)
+    elif "decoding_duration" in usage:
+        out["eval_duration"] = int(float(usage["decoding_duration"] or 0) * 1e9)
+    if not load and usage.get("load_duration"):
+        # FastFlowLM loads a model on demand and says how long it took
+        out["load_duration"] = int(float(usage["load_duration"]) * 1e9)
     return out
 
 

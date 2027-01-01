@@ -666,11 +666,12 @@ the dashboard. All get their server from one module.
     download far longer); several requests while it starts trigger one
     start only; parallel runs with two local Gufo models would switch
     back and forth (as Ollama with one model at a time).
-  - The NPU through the router: FastFlowLM has an OpenAI API of its own
-    (`kind = "openai"` with `model` and `context`). First check whether
-    it passes tool calls, and streams them (`curl -N` with `stream` and
-    `tools`): in November only Lemonade got tools through, FastFlowLM's
-    own Ollama endpoint dropped them
+  - The NPU through the router ✅ (2027-01-01): `kind = "flm"`, FastFlowLM's
+    OpenAI API with context and capabilities from `/v1/models/{id}` and its
+    times from `usage`; `flm serve` without a model loads on demand itself.
+    Tool calls stream by index per its docs, still to check for real: in
+    November only Lemonade got tools through, FastFlowLM's own Ollama
+    endpoint dropped them
     ([model benchmarks](../reference/model_benchmarks.md#the-npu-fastflowlm-through-lemonade-2026-11-21)).
 - **`VAF_EMBEDDINGS_HOST`** (small, after the release unless needed
   sooner): the embeddings model on a server of its own, by default

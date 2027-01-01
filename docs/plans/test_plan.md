@@ -4138,6 +4138,21 @@ started by hand stopped first (`gufoctl stop`).
   afterwards (131072) restarts it with 131072, the builder again runs
   without a restart.
 
+## 2027-01-01: FastFlowLM through the VAF Router
+
+`flm serve` without a model (port 52625), `router.toml` with
+`[models.gemma4-npu]`, `kind = "flm"`, `model = "gemma4-mtp:e4b"`.
+
+- [ ] `vaf router --check`: "gemma4-mtp:e4b on the npu, context 32768, installed".
+- [ ] Trico on `gemma4-npu` with `num_ctx: 32768`: the answer streams, the
+  telemetry shows prefill, generation and (first turn) load times.
+- [ ] A tool call (weekday question): the call arrives whole, the turn ends
+  with the answer.
+- [ ] `num_ctx` 65536: refused, naming 32768.
+- [ ] While the local Gufo runs: does FastFlowLM still get the NPU? If not,
+  `/dev/accel/accel0` out of `[gufo] devices`, and write down which.
+- [ ] `vaf bench gemma4-npu gemma4:e4b`.
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

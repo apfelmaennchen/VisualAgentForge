@@ -23,9 +23,11 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 # ollama: another Ollama, passed through; openai: any server of the OpenAI
-# API; llama-server and gufo: the same API plus /props (the context size)
-KINDS = ("ollama", "openai", "llama-server", "gufo")
-OPENAI_KINDS = ("openai", "llama-server", "gufo")
+# API; llama-server and gufo: the same API plus /props (the context size);
+# flm: FastFlowLM, the same API plus /v1/models/{id} (context, capabilities)
+# and its own names for some fields and times
+KINDS = ("ollama", "openai", "llama-server", "gufo", "flm")
+OPENAI_KINDS = ("openai", "llama-server", "gufo", "flm")
 
 DEFAULT_LISTEN = "127.0.0.1:11435"
 DEFAULT_OLLAMA = "http://localhost:11434"
@@ -210,7 +212,11 @@ def _route(name: str, raw: object, where: str, gufo: GufoSettings) -> Route:
         missing = [k for k in ("model", "context") if not raw.get(k)]
         if missing:
             raise ConfigError(f"{where}: [models.{name}] (kind openai) needs {' and '.join(missing)}.")
-    capabilities = raw.get("capabilities", list(DEFAULT_CAPABILITIES))
+    if kind == "flm" and not raw.get("model"):
+        # One FastFlowLM server holds several models: the name picks one
+        raise ConfigError(f"{where}: [models.{name}] (kind flm) needs model, e.g. 'gemma4-mtp:e4b'.")
+    # FastFlowLM reports them itself (/v1/models/{id}): empty means ask it
+    capabilities = raw.get("capabilities", [] if kind == "flm" else list(DEFAULT_CAPABILITIES))
     if not isinstance(capabilities, list) or any(c not in CAPABILITIES for c in capabilities):
         raise ConfigError(f"{where}: [models.{name}] capabilities must be a list of {', '.join(CAPABILITIES)}.")
     return Route(

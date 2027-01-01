@@ -37,6 +37,10 @@ SAMPLING = {
     "presence_penalty": "presence_penalty",
     "frequency_penalty": "frequency_penalty",
 }
+# FastFlowLM's own names, and what it drops without a word (its docs:
+# unknown fields and `stop` are ignored): refused here instead
+FLM_NAMES = {"repeat_penalty": "repetition_penalty"}
+FLM_IGNORED = {"stop"}
 # How Ollama loads and runs a model on its own machine
 LOADING = {"num_gpu", "num_thread", "num_batch", "main_gpu", "use_mmap", "use_mlock", "low_vram",
            "numa", "num_keep", "f16_kv", "vocab_only", "draft_num_predict"}
@@ -121,11 +125,13 @@ def messages(history: list[dict[str, Any]], thinking: bool = True) -> list[dict[
     return out
 
 
-def _options(options: dict[str, Any], context: int | None) -> dict[str, Any]:
+def _options(options: dict[str, Any], context: int | None, flm: bool = False) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for key, value in (options or {}).items():
+        if flm and key in FLM_IGNORED:
+            raise RequestError(f"Option '{key}' is not applied by FastFlowLM (it would be ignored there).")
         if key in SAMPLING:
-            out[SAMPLING[key]] = value
+            out[FLM_NAMES.get(key, SAMPLING[key]) if flm else SAMPLING[key]] = value
         elif key == "num_predict":
             if isinstance(value, int) and value > 0:
                 out["max_tokens"] = value
@@ -160,10 +166,11 @@ def _format(value: Any) -> dict[str, Any]:
     raise RequestError("format must be 'json' or a JSON schema.")
 
 
-def chat(body: dict[str, Any], model: str, context: int | None, thinking_history: bool = True) -> dict[str, Any]:
+def chat(body: dict[str, Any], model: str, context: int | None, thinking_history: bool = True,
+         flm: bool = False) -> dict[str, Any]:
     """The /v1/chat/completions body for Ollama's /api/chat body. `model`:
     the name on the server (empty: its only model); `context`: its context
-    size if known, to check num_ctx against."""
+    size if known, to check num_ctx against; `flm`: FastFlowLM's names."""
     _unknown(body, CHAT_FIELDS, "/api/chat")
     out: dict[str, Any] = {"messages": messages(list(body.get("messages") or []), thinking_history)}
     if model:
@@ -174,7 +181,7 @@ def chat(body: dict[str, Any], model: str, context: int | None, thinking_history
         out["stream_options"] = {"include_usage": True}
     if body.get("tools"):
         out["tools"] = body["tools"]
-    out.update(_options(dict(body.get("options") or {}), context))
+    out.update(_options(dict(body.get("options") or {}), context, flm))
     out.update(_think(body.get("think")))
     out.update(_format(body.get("format")))
     return out

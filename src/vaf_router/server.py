@@ -83,6 +83,7 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
     """The router for one configuration; `transport` and `gufo` for tests."""
     client = httpx.AsyncClient(timeout=httpx.Timeout(10.0, read=None), transport=transport)
     contexts: dict[str, int] = {}
+    flm_models: dict[str, dict[str, Any]] = {}
     if gufo is None and config.local_routes:
         gufo = LocalGufo(config.gufo, config.ollama, client)
 
@@ -113,6 +114,12 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
             return route.context
         if route.name in contexts:
             return contexts[route.name]
+        if route.kind == "flm":
+            found = (await flm_model(route)).get("context_length")
+            if isinstance(found, int) and found > 0:
+                contexts[route.name] = found
+                return found
+            return None
         if route.kind not in ("llama-server", "gufo"):
             return None
         try:
@@ -126,6 +133,22 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
             contexts[route.name] = found
             return found
         return None
+
+    async def flm_model(route: Route) -> dict[str, Any]:
+        """FastFlowLM's record of the model (context, capabilities), kept
+        once read; {} if it does not answer."""
+        if route.name in flm_models:
+            return flm_models[route.name]
+        try:
+            answer = await client.get(f"{route.url}/v1/models/{route.upstream_model()}", headers=route.headers(),
+                                      timeout=_timeout(route))
+            record = answer.json() if answer.status_code == 200 else {}
+        except (httpx.HTTPError, ValueError):
+            return {}
+        if isinstance(record, dict) and record:
+            flm_models[route.name] = record
+            return record
+        return {}
 
     async def forward(request: Request, base: str, body: bytes | None = None) -> Response:
         """A request passed on to an Ollama as it is (the body changed only
@@ -177,7 +200,8 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
                     lease: Lease | None) -> Response:
         try:
             payload = to_openai.chat(body, route.upstream_model(), await context_of(route),
-                                      thinking_history=route.kind in ("llama-server", "gufo"))
+                                      thinking_history=route.kind in ("llama-server", "gufo", "flm"),
+                                      flm=route.kind == "flm")
             headers = route.headers()
         except (to_openai.RequestError, ConfigError) as error:
             return _error(400, f"{route.name}: {error}")
@@ -256,12 +280,15 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
         context = (route.context or None) if route.local else await context_of(route)
         if context:
             info[f"{family}.context_length"] = context
+        capabilities = list(route.capabilities)
+        if route.kind == "flm" and not capabilities:
+            capabilities = [str(c) for c in (await flm_model(route)).get("capabilities") or ["completion"]]
         return JSONResponse({
             "modelfile": "", "parameters": "", "template": "",
             "details": {"format": "", "family": route.family, "families": [route.family] if route.family else [],
                         "parameter_size": "", "quantization_level": ""},
             "model_info": info,
-            "capabilities": list(route.capabilities),
+            "capabilities": capabilities,
             "remote_host": route.url,
         })
 

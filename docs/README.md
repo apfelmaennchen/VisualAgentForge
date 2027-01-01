@@ -73,6 +73,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   progress; the router starts a local Gufo with `--no-download`, so a model
   not downloaded yet is refused at once with the command named, not after
   a download nobody saw ([cli](reference/cli.md#the-router)).
+- VAF Router: `kind = "flm"` for FastFlowLM (the NPU): context and
+  capabilities read from it, its reading, writing and load times in the
+  telemetry, `repeat_penalty` under its name, `stop` refused (it would be
+  ignored) ([router](reference/router.md#fastflowlm-kind--flm)).
 - `scripts/gufoctl`: start and stop Gufo models in podman containers, one per model and port ([router](reference/router.md#gufo-in-a-container)).
 
 ### 2026-12-31

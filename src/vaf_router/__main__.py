@@ -62,6 +62,8 @@ def check(config: RouterConfig, out=print) -> bool:
         for name, url, kind, route in targets:
             path = "/api/version" if kind == "ollama" else ("/props" if kind in ("llama-server", "gufo")
                                                            else "/v1/models")
+            if kind == "flm" and route:
+                path = f"/v1/models/{route.upstream_model()}"
             try:
                 headers = route.headers() if route else {}
                 answer = client.get(url + path, headers=headers)
@@ -72,9 +74,16 @@ def check(config: RouterConfig, out=print) -> bool:
                     data = answer.json()
                     n_ctx = (data.get("default_generation_settings") or {}).get("n_ctx") or data.get("n_ctx")
                     detail = f"context {n_ctx or '?'}"
+                elif answer.status_code == 200 and kind == "flm":
+                    data = answer.json()
+                    detail = (f"{data.get('id')} on the {data.get('device', '?')}, context "
+                              f"{data.get('context_length', '?')}, "
+                              f"{'installed' if data.get('installed') else 'NOT installed (flm pull)'}")
                 elif answer.status_code == 200:
                     detail = "answers"
-                good = answer.status_code == 200
+                elif answer.status_code == 404 and kind == "flm":
+                    detail = "FastFlowLM does not know this model"
+                good = answer.status_code == 200 and not (kind == "flm" and not answer.json().get("installed"))
             except (httpx.HTTPError, ValueError, ConfigError) as error:
                 detail, good = f"not reachable ({error})", False
             ok = ok and good

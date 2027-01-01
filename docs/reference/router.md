@@ -63,6 +63,12 @@ api_key_env = "EXAMPLE_API_KEY"     # the variable holding the key
 url = "http://laptop:11434"         # a second Ollama, passed through
 kind = "ollama"
 model = "gemma4:12b"
+
+[models.gemma4-npu]
+url = "http://127.0.0.1:52625"      # FastFlowLM (flm serve), e.g. on the NPU
+kind = "flm"
+model = "gemma4-mtp:e4b"            # one flm serve holds several: the name picks one
+family = "gemma4"
 ```
 
 | Key | Meaning |
@@ -70,7 +76,7 @@ model = "gemma4:12b"
 | `listen` | `host:port` the router listens on; default `127.0.0.1:11435` |
 | `ollama` | The Ollama for every model not listed; default `http://localhost:11434`. Not `OLLAMA_HOST`: that points at the router |
 | `url` | The server of this model, `http://` or `https://`, on this or another machine |
-| `kind` | `ollama` (passed through), `openai` (any OpenAI server), `llama-server`, `gufo` (the same API plus `/props`, where they report their context size) |
+| `kind` | `ollama` (passed through), `openai` (any OpenAI server), `llama-server`, `gufo` (the same API plus `/props`, where they report their context size), `flm` (FastFlowLM; below) |
 | `model` | The model's name on that server. Gufo and llama-server serve one model and need none; `openai` needs it; for `ollama` it defaults to the listed name |
 | `context` | The server's context size in tokens. Read from `/props` for `llama-server` and `gufo`; `openai` needs it. For a local Gufo: the limit of `num_ctx` |
 | `api_key_env` | An environment variable whose value is sent as `Authorization: Bearer`. Read per request, never logged or put into an error |
@@ -107,6 +113,30 @@ $ vaf router --check
 
 `--check` asks each server whether it answers (and Gufo and llama-server for
 their context) and ends; its exit code is 1 if one does not answer.
+
+### FastFlowLM (`kind = "flm"`)
+
+FastFlowLM runs models on the Ryzen AI NPU (and some on the GPU). A plain
+`flm serve` without a model loads on demand whatever a request names, so
+it needs no handling like the local Gufo below: start it once (like
+Ollama, e.g. as a service) and list its models with `kind = "flm"` and
+`model`. The router then:
+
+- reads each model's context and capabilities from FastFlowLM
+  (`/v1/models/{id}`); `context` and `capabilities` in the file are not
+  needed;
+- takes FastFlowLM's times from its `usage` (`prefill_duration_ttft`,
+  `decoding_duration`, `load_duration`), so the telemetry shows reading,
+  writing and loading as with Ollama;
+- sends `repeat_penalty` under FastFlowLM's name (`repetition_penalty`) and
+  refuses `stop`, which FastFlowLM would ignore without a word;
+- checks with `--check` whether the model is installed (`flm pull`
+  downloads it) and on which device it runs.
+
+With `flm serve --max-loaded-models 2` an NPU and a GPU model stay loaded
+side by side. The local Gufo's container gets the NPU device too
+(`[gufo] devices`); if FastFlowLM finds the NPU busy while Gufo runs, take
+`/dev/accel/accel0` out of that list.
 
 ## A local Gufo: Ollama's feel, Gufo's speed
 
