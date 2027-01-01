@@ -23,6 +23,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import tempfile
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -45,14 +46,19 @@ class LocalGufoError(RuntimeError):
 
 
 async def run_command(args: list[str]) -> tuple[int, str]:
-    """A command's exit code and its output (stdout and stderr together)."""
-    try:
-        process = await asyncio.create_subprocess_exec(
-            *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
-    except OSError as error:
-        return 127, f"{args[0]}: {error.strerror or error}"
-    output, _ = await process.communicate()
-    return process.returncode or 0, output.decode("utf-8", "replace")
+    """A command's exit code and its output (stdout and stderr together).
+    The output goes to a file, not a pipe: `podman run -d` leaves conmon
+    behind with its output, so a pipe never ends and reading it to the end
+    waited forever (seen with Gufo ready and the router still waiting)."""
+    with tempfile.TemporaryFile() as output:
+        try:
+            process = await asyncio.create_subprocess_exec(*args, stdin=asyncio.subprocess.DEVNULL,
+                                                           stdout=output, stderr=output)
+        except OSError as error:
+            return 127, f"{args[0]}: {error.strerror or error}"
+        code = await process.wait()
+        output.seek(0)
+        return code or 0, output.read().decode("utf-8", "replace")
 
 
 def run_args(settings: GufoSettings, route: Route) -> list[str]:

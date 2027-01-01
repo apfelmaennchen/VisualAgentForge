@@ -5,6 +5,7 @@ side is httpx.MockTransport, the client the ollama library VAF uses."""
 
 import asyncio
 import json
+import sys
 import time
 
 import httpx
@@ -14,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from vaf_router import __main__ as router_main
 from vaf_router.config import ConfigError, parse
-from vaf_router.local_gufo import CONTAINER, LocalGufo, run_args
+from vaf_router.local_gufo import CONTAINER, LocalGufo, run_args, run_command
 from vaf_router.server import create_app
 
 CONFIG = """
@@ -233,3 +234,14 @@ def test_check_shows_a_local_model_as_started_on_demand():
     assert router_main.check_local(parse(CONFIG), lines.append, podman=podman)
     assert "qwen4-35b-a3b-q4, context 131072, started on demand; image there" in lines[0]
     assert "running now" in lines[1]
+
+
+def test_a_command_that_leaves_a_child_behind_does_not_hang_the_router():
+    # As podman run -d: prints the container's id, conmon keeps running
+    # with the output; reading a pipe to its end waited forever
+    leaves_child = [sys.executable, "-c",
+                    "import subprocess, sys; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(5)']);"
+                    " print('abc123')"]
+    code, output = asyncio.run(asyncio.wait_for(run_command(leaves_child), 3))
+    assert code == 0 and output.strip() == "abc123"
+    assert asyncio.run(run_command(["no-such-podman-here"]))[0] == 127
