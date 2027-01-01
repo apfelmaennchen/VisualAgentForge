@@ -104,6 +104,24 @@ $ vaf router --check
 `--check` asks each server whether it answers (and Gufo and llama-server for
 their context) and ends; its exit code is 1 if one does not answer.
 
+### Gufo in a container
+
+`scripts/gufoctl` starts and stops Gufo models with podman, one container
+per model (written for a Ryzen AI Max on Linux; the devices are in the
+script):
+
+```console
+$ scripts/gufoctl models
+$ scripts/gufoctl start qwen4-35b-a3b-q4              # port 8081, waits until ready
+$ scripts/gufoctl start nemochonk-nano-95b-a7b-q4 8082 --stream-experts
+$ scripts/gufoctl status
+$ scripts/gufoctl stop                                # all
+```
+
+The context is `GUFO_CONTEXT` (default 32768); a failed start shows the
+end of Gufo's log and removes its container. Each model's port goes into
+`router.toml` as its `url`.
+
 ## What goes through
 
 For a model on an OpenAI server:

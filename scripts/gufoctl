@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# gufoctl: Gufo models in podman containers, one container per model, e.g.
+# behind the VAF Router (docs/reference/router.md).
+#
+#   gufoctl start MODEL [PORT] [gufo options]   start MODEL on PORT (default 8081), wait until ready
+#   gufoctl stop [MODEL]                        stop MODEL (without a name: all)
+#   gufoctl status | logs MODEL | models
+#
+# Written for an AMD Ryzen AI Max (Strix Halo) on Linux: the devices below
+# (/dev/kfd, /dev/dri, /dev/accel/accel0) are its GPU and NPU. The models
+# live in ~/.local/share/gufo (downloaded on a model's first start). The
+# container listens on 127.0.0.1 only; another machine reaches it through
+# the router of that machine, or change -p below. A failed start shows the
+# end of the log and removes its container, so the next start is clean.
+set -euo pipefail
+IMAGE="ghcr.io/gufo-org/toolboxes/gufo-runtime:latest"
+DATA="$HOME/.local/share/gufo"
+CONTEXT="${GUFO_CONTEXT:-32768}"
+
+usage() {
+  cat <<EOF
+gufoctl start MODEL [PORT] [gufo options]  start MODEL on PORT (default 8081), wait until ready
+gufoctl stop [MODEL]                       stop MODEL (without a name: all)
+gufoctl status                             running models with their port
+gufoctl logs MODEL                         follow the log (Ctrl-C ends it)
+gufoctl models                             installed models
+Context: GUFO_CONTEXT (default 32768), e.g. GUFO_CONTEXT=65536 gufoctl start ...
+Options a model needs go after the port, e.g. --stream-experts for one larger than the GPU memory.
+EOF
+}
+
+cname() { echo "gufo-$1"; }
+
+start() {
+  local model="${1:?which model? see: gufoctl models}"; shift
+  local port=8081
+  if [[ "${1:-}" =~ ^[0-9]+$ ]]; then port="$1"; shift; fi
+  local name; name="$(cname "$model")"
+  podman run -d --replace --name "$name" --label gufoctl.port="$port" \
+    --userns=keep-id:uid=1000,gid=1000 \
+    --device /dev/kfd --device /dev/dri --device /dev/accel/accel0 \
+    --group-add keep-groups --ulimit memlock=-1 \
+    -p "127.0.0.1:$port:$port" \
+    -v "$DATA:/home/gufo/.local/share/gufo" \
+    "$IMAGE" gufo serve --host 0.0.0.0 --port "$port" llm \
+    --context "$CONTEXT" --model "$model" "$@" >/dev/null
+  echo "Starting $model on http://127.0.0.1:$port ..."
+  for _ in $(seq 1 600); do
+    if [ "$(podman inspect -f '{{.State.Running}}' "$name" 2>/dev/null)" != "true" ]; then
+      echo "✘ $model stopped while loading:"
+      podman logs --tail 15 "$name" 2>&1 || true
+      podman rm -f "$name" >/dev/null 2>&1 || true
+      exit 1
+    fi
+    if [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/ready")" = "200" ]; then
+      echo "✔ $model ready on http://127.0.0.1:$port"
+      return
+    fi
+    sleep 1
+  done
+  echo "Still loading after 10 minutes: gufoctl logs $model"
+}
+
+stop() {
+  if [ -n "${1:-}" ]; then
+    podman rm -f -t 10 "$(cname "$1")" >/dev/null && echo "Stopped $1"
+  else
+    podman ps -a --filter name='^gufo-' -q | xargs -r podman rm -f -t 10 >/dev/null
+    echo "Stopped all Gufo models"
+  fi
+}
+
+case "${1:-}" in
+  start) shift; start "$@" ;;
+  stop) shift; stop "$@" ;;
+  status) podman ps -a --filter name='^gufo-' \
+            --format '{{.Names}}  port {{index .Labels "gufoctl.port"}}  {{.Status}}' ;;
+  logs) podman logs -f "$(cname "${2:?which model?}")" ;;
+  models) find "$DATA/models" -mindepth 1 -maxdepth 1 -type d ! -name blobs ! -name downloads \
+            -printf '%f\n' | sort ;;
+  *) usage ;;
+esac

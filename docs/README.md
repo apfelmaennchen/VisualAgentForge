@@ -57,6 +57,7 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   `gemma4:26b` and against the same Gufo behind Lemonade (a turn of
   2.9 s against 16.6 s) ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).
 - `vaf bench --warm`: the report no longer calls prompt 1 a cold start.
+- `scripts/gufoctl`: start and stop Gufo models in podman containers, one per model and port ([router](reference/router.md#gufo-in-a-container)).
 
 ### 2026-12-31
 
