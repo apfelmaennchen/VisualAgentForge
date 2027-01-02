@@ -1211,10 +1211,10 @@ own quantization from BF16, 16.9 GB plus 1.3 GB vision; by its model card
   fields per page, about 9 s for a page of 5,000 tokens), perhaps
   `text_summarizer`. Not tried yet in a flow.
 
-Qwen4 on the NPU with less memory (2027-01-02): FastFlowLM's low-memory
-variant against the normal one (both context 32,768):
+Qwen4 on the NPU with less memory (2027-01-02): FastFlowLM's
+`qwen4-lowmem:35b-a3b` against `qwen4-dflash2:35b-a3b` (both context 32,768):
 
-| Qwen4 35B-A3B, FastFlowLM, NPU | lowmem | normal |
+| Qwen4 35B-A3B, FastFlowLM, NPU | lowmem | DFlash2 |
 |---|---|---|
 | RAM (FastFlowLM's view) | **14.7 GiB** | 30.4 GiB |
 | Loading | **3.3 s** | 12.2 s |
@@ -1224,11 +1224,19 @@ variant against the normal one (both context 32,768):
 | Prompt 2 | 86.0 s | **31.7 s** |
 | Tool calls and answers | ✔ 2/2, ✔ warmest city | ✔ 2/2, ✔ warmest city |
 
-- Half the memory for a third of the reading pace and about 60% of the
-  writing. The fans ran loud with the low-memory variant, though no GPU
-  was used: probably the CPU at work, e.g. experts loaded or computed on
-  demand instead of held; what the variant does is not checked (its
-  model card would say).
+- What the low-memory variant is (FastFlowLM's notes on its new models):
+  the routed experts run on the CPU, read from disk through the file
+  cache, in IQ3_XXS (GSQ-RCO from ISTA-DASLab, about 3.25 bits per
+  weight); everything else on the NPU, with the same weights as
+  `qwen4:35b-a3b`. The NPU pins 4.0 GB instead of 22.2 GB; full speed
+  with 16 GB free, slower with 10–12 GB. Its notes on a Ryzen AI MAX+
+  PRO 395: writing 15.3 tok/s at 2k and 14.3 at 32k (about as
+  `qwen4:35b-a3b`), reading 373 and 344 tok/s (about half). The experts
+  use all CPU cores: that was the loud fans.
+- Here the variant wrote as in those notes (14 tok/s); the comparison
+  model wrote faster because of its DFlash2 drafter, not the memory.
+  It read at about three quarters of the notes' pace, probably because
+  the Max 385 has 8 CPU cores and the 395 16 (not measured).
 - So it suits a computer with little RAM, or a large model on the GPU
   beside it; with the memory, the normal variant.
 - The normal one read and wrote as the night before (757–813 and
