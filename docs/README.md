@@ -77,6 +77,7 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   progress; the router starts a local Gufo with `--no-download`, so a model
   not downloaded yet is refused at once with the command named, not after
   a download nobody saw ([cli](reference/cli.md#the-router)).
+- VAF Router: when podman's start of the local Gufo is refused over D-Bus (an old tmux session), the error says you may have to restart your terminal session ([router](reference/router.md#when-podman-refuses-crun-sd-bus-call-operation-not-permitted)).
 - VAF Router: a local FastFlowLM, started on demand: an `flm` model
   without `url` is served by one `flm serve` the router starts at the
   first request and stops after an idle time, with the router and on

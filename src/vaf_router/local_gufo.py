@@ -125,6 +125,16 @@ class _Holder(Protocol):
     async def _release(self) -> None: ...
 
 
+def _hint(output: str) -> str:
+    """What to do about a refusal that is not podman's or Gufo's own: an
+    old terminal session's D-Bus address (see the router docs)."""
+    if "sd-bus call" in output:
+        return (" — systemd refused podman over D-Bus: you may have to restart your terminal session "
+                "(an old tmux or screen session keeps an outdated DBUS_SESSION_BUS_ADDRESS; start VAF in a "
+                "new one, see docs/reference/router.md)")
+    return ""
+
+
 @dataclass
 class Lease:
     """One request's hold on the loaded model (a local Gufo's or the local
@@ -247,7 +257,7 @@ class LocalGufo:
         logger.info("Starting local Gufo %s (%s, context %d)", route.name, route.gufo_model, context)
         code, output = await self.runner(run_args(self.settings, route, context))
         if code != 0:
-            raise LocalGufoError(f"podman run failed: {output.strip()[-500:]}")
+            raise LocalGufoError(f"podman run failed: {output.strip()[-500:]}{_hint(output)}")
         deadline = time.monotonic() + self.settings.ready_timeout
         while time.monotonic() < deadline:
             if await self._ready():

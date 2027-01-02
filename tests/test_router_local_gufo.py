@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from vaf_router import __main__ as router_main
 from vaf_router.config import ConfigError, parse
-from vaf_router.local_gufo import CONTAINER, LocalGufo, pull, run_args, run_command
+from vaf_router.local_gufo import CONTAINER, LocalGufo, LocalGufoError, pull, run_args, run_command
 from vaf_router.server import create_app
 
 CONFIG = """
@@ -344,3 +344,15 @@ def test_pull_is_only_for_a_local_gufo(capsys):
     assert router_main.pull_model(config, "remote", lines.append) == 2
     assert "only for a local Gufo" in lines[0] and "qwen4-gufo, qwen27-gufo" in lines[0]
     assert router_main.pull_model(config, "nothing", lines.append) == 2
+
+
+def test_a_d_bus_refusal_says_to_restart_the_terminal_session():
+    async def runner(args):
+        if args[:2] == ["podman", "run"]:
+            return 126, "Error: crun: sd-bus call: Operation not permitted: Permission denied: OCI permission denied"
+        return 0, ""
+
+    config = parse(CONFIG)
+    gufo = LocalGufo(config.gufo, "http://127.0.0.1:1", httpx.AsyncClient(), runner=runner)
+    with pytest.raises(LocalGufoError, match="restart your terminal session"):
+        asyncio.run(gufo._start(config.routes["qwen4-gufo"], 32768))
