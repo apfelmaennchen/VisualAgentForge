@@ -49,10 +49,12 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   together, with how long each ran beside the others: e.g. how much the
   NPU slows the GPU on a computer where both share the memory
   ([CLI](reference/cli.md#models-at-the-same-time---together)).
-- [Model benchmarks](reference/model_benchmarks.md): Gemma 4 26B on the NPU
-  and the GPU at once (`vaf bench --together`): the GPU writes about 9%
-  slower beside the NPU, the NPU as fast as alone. The report of
-  `--together` lists the run's model calls too.
+- [Model benchmarks](reference/model_benchmarks.md): two models at once
+  (`vaf bench --together`): beside the NPU the GPU writes 9–13% slower, the
+  NPU as fast as alone; two models on the GPU lose up to two thirds. The
+  report of `--together` lists the run's model calls too, and the models
+  are loaded one after the other before the prompts start together (a
+  model loading beside the NPU slowed its first reading by a third).
 - [Model benchmarks](reference/model_benchmarks.md): Qwen4 on the NPU in
   FastFlowLM's low-memory variant, half the RAM (14.7 against 30.4 GiB) for
   a third of the reading pace; the cache between turns held this time.

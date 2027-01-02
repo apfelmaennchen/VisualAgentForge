@@ -31,9 +31,15 @@ def test_together_runs_the_models_at_once_and_compares(monkeypatch, ollama_serve
     assert len(rows) == 1 and "| +0% |" in rows[0] and " of " in rows[0]
     calls = table.split("Model calls per prompt, together:")[1]
     assert "- gemma4:26b (vaf_default), prompt 1: 1,000 · 1.0 s (1,000 T/s, all read) · 40;" in calls
-    # Unloaded together before the run together, and after it
-    unloads = [body["model"] for path, body in ollama_server if path == "/api/generate"]
-    assert unloads[-4:] == ["gemma4-26b-flm", "gemma4:26b", "gemma4-26b-flm", "gemma4:26b"]
+    # Unloaded before the run together, then loaded one by one with the
+    # agent's context (no model reads while another one loads), unloaded after
+    tail = [(path, body["model"]) for path, body in ollama_server if path in ("/api/generate", "/api/chat")][-6:]
+    assert tail == [("/api/generate", "gemma4-26b-flm"), ("/api/generate", "gemma4:26b"),
+                    ("/api/chat", "gemma4-26b-flm"), ("/api/chat", "gemma4:26b"),
+                    ("/api/generate", "gemma4-26b-flm"), ("/api/generate", "gemma4:26b")]
+    loads = [body for path, body in ollama_server if path == "/api/chat"]
+    assert loads[0]["options"] == {"num_ctx": 32768, "num_gpu": 99, "num_predict": 1}
+    assert "loaded one after the other" in table
 
 
 @pytest.mark.parametrize("argv, message", [
@@ -85,3 +91,14 @@ def test_the_json_has_the_together_runs():
     bench = model_bench.Bench(started="now", ollama_version="1", system="s", note="",
                               together=[ModelResult(model="m", span=(0.0, 1.0))])
     assert bench.to_json()["together"][0]["span"] == (0.0, 1.0)
+
+
+def test_the_local_gufo_is_loaded_first(monkeypatch, ollama_server, capsys):  # noqa: F811
+    async def router():
+        return RouterStatus(listen="x", file="f", ollama="o", gufo=RouterLocal(url="u", models=["qwen4-gufo"]))
+
+    monkeypatch.setattr(router_status, "fetch", router)
+    code = run_cli(monkeypatch, Script(), ["gemma4:12b", "qwen4-gufo", "--together", "--no-save"])
+    assert code == cli.EXIT_OK, capsys.readouterr().out
+    # Its start unloads Ollama's chat models: first the Gufo, then the others
+    assert [body["model"] for path, body in ollama_server if path == "/api/chat"] == ["qwen4-gufo", "gemma4:12b"]

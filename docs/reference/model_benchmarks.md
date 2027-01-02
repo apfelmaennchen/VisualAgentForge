@@ -1190,29 +1190,42 @@ own quantization from BF16, 16.9 GB plus 1.3 GB vision; by its model card
   fields per page, about 9 s for a page of 5,000 tokens), perhaps
   `text_summarizer`. Not tried yet in a flow.
 
-Both at once (2027-01-02, `vaf bench gemma4-26b-flm gemma4:26b
---together`): the same model on the NPU and on the GPU, each in its own
-session, started together after a cold start:
+Both at once (2027-01-02, `vaf bench … --together`): two models, each in
+its own session, started together after a cold start, against each alone.
+These runs loaded both models at the same moment; `--together` now loads
+them one after the other first.
 
-| Gemma 4 26B-A4B | alone | together | change |
-|---|---|---|---|
-| GPU writing (Ollama) | 72.0 tok/s | 65.7 tok/s | **−9%** (ran beside the NPU all the time) |
-| NPU writing (FastFlowLM) | 15.4 tok/s | 15.2 tok/s | −1% (prompt 1, all beside the GPU: 15.1) |
-| GPU reading, first call | 1,469 tok/s | 1,361 tok/s | −7% |
-| NPU reading, first call | 1,227 tok/s | 723 tok/s | −41% (one call, see below) |
+| Together against alone | GPU writing | NPU writing | GPU reading (1st call) | NPU reading (1st call) |
+|---|---|---|---|---|
+| `gemma4:26b` (GPU) + `gemma4-26b-flm` (NPU), two runs | −9%, −10% (72–75 → 66–68 tok/s) | −1%, −2% | −7%, −5% | −41%, −42% |
+| `qwen4-gufo` (GPU) + `gemma4-26b-flm` (NPU) | **−13%** (143.6 → 124.9 tok/s) | +1% | −6% | −34% |
+| `qwen4-gufo` + `gemma4:12b`, both on the GPU | **−65%** (142.6 → 50.1), −22% (52.2 → 40.7) | – | −24%, −1% | – |
 
-- The GPU writes about a tenth slower beside the NPU, the NPU's writing
-  does not change: about as the rough count of the memory bandwidth above
-  says (36 and 180 GB/s near what the bus gives in practice).
-- The NPU's slow reading is one call, its first, at the very start, while
-  Ollama loaded its 17 GB model (7.2 s) and read its own first prompt:
-  copying and reading weigh most on the memory. In prompt 2 the NPU read
-  as alone (3.9 s against 4.0 s).
-- Not comparable: the totals (Ollama's Gemma wrote 629 instead of about
-  1,000 tokens per prompt together) and Ollama's load (7.2 s against
-  15.8 s, the file probably still in the page cache).
+- Beside the NPU the GPU writes a tenth to an eighth slower, the NPU as
+  fast as alone: they share the memory's bandwidth, not the compute. The
+  faster writer loses more (Qwen4 at 143 tok/s needs more bandwidth than
+  Gemma at 72), about as the rough count above says (36 and 180 GB/s near
+  what the bus gives in practice).
+- Two models on the GPU share its compute as well: Qwen4 lost two thirds
+  of its writing pace, Gemma 12B a fifth. Why so unevenly is not measured;
+  Gemma's long reading phases (about 22 s per prompt) may have held the GPU
+  while Qwen4 wrote in the gaps.
+- The NPU's slow first reading (−34 to −42%, three runs) is one call at the
+  very start, while the GPU model loaded (7–9 s) and FastFlowLM loaded
+  longer too (19–24 s against 15–17 s): copying weights weighs most on the
+  memory. In prompt 2 the NPU read as alone (3.9 s against 4.0 s). So
+  `--together` now loads the models one after the other before the
+  prompts start.
+- Not comparable: the totals (the models wrote different amounts together)
+  and Ollama's load times (the file often still in the page cache).
+- Memory: `qwen4-gufo` with `gemma4-26b-flm` used 56.6 of 60.9 GiB RAM
+  (29.0 GB GTT); with `gemma4:12b` 50.4 GiB (40.0 GB GTT). A run with Qwen4
+  on both froze the desktop (Qwen4 takes 30 GiB on FastFlowLM, 29 GB on the
+  local Gufo: too much for 64 GB, and the GPU's memory cannot be swapped
+  out); `earlyoom` at 5% ends the largest process before that.
 - So an agent on the NPU in the background (a rater, a summarizer) costs
-  the GPU about a tenth of its writing pace and runs at its own.
+  the chat on the GPU a tenth of its writing pace and runs at its own; a
+  second model on the GPU costs up to two thirds.
 
 Qwen4 on the NPU with less memory (2027-01-02): FastFlowLM's low-memory
 variant against the normal one (both context 32,768):
@@ -1256,7 +1269,7 @@ variant against the normal one (both context 32,768):
 - Both side by side: Gufo 28.8 GB, Ollama's `gemma4:26b` 16.3 GB of GTT;
   54.6 of 60.9 GiB RAM in use, about 6 GB left (the embeddings model on
   top gets tight).
-- Reports: `~/VisualAgentForge/bench/2027-01-01_213927.md`, `…_214153.md`, `…_214256.md`, `…_225939.md`, `…_231416.md`, `…_235313.md`, `2027-01-02_003638.md`, `…_004125.md`, `…_004432.md`, `…_110611.md`, `…_113801.md`, `…_114257.md` (not committed).
+- Reports: `~/VisualAgentForge/bench/2027-01-01_213927.md`, `…_214153.md`, `…_214256.md`, `…_225939.md`, `…_231416.md`, `…_235313.md`, `2027-01-02_003638.md`, `…_004125.md`, `…_004432.md`, `…_110611.md`, `…_113801.md`, `…_114257.md`, `…_114926.md`, `…_122932.md`, `…_123503.md` (not committed).
 
 ### ROCm against Vulkan (2026-11-06)
 

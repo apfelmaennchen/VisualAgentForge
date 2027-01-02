@@ -7,8 +7,13 @@ down. On a computer whose GPU and NPU share one memory (a Ryzen AI Max),
 the NPU takes no compute from the GPU but memory bandwidth; only a run
 side by side shows how much.
 
-- Unloaded together first (with a cold start), so no model writes while
-  another one still loads; started together.
+- Unloaded first (with a cold start), then loaded one after the other,
+  the router's local Gufo first (its start unloads Ollama's chat models),
+  each with its agent's context; only then the prompts start together. So
+  no model reads or writes while another one loads (copying a model's
+  weights weighs most on the memory: an NPU's first reading beside a
+  starting GPU model came out 34-42% slower). The load times are the
+  runs alone's.
 - The report compares each model alone and together: writing (tokens per
   second over both prompts), reading (the first call, which reads the
   whole prompt) and the total, and says how long each ran beside the
@@ -29,10 +34,14 @@ from typing import Any
 import httpx
 
 from visual_agent_forge.backend.schemas.project import ProjectContext
+from visual_agent_forge.config import settings
 from visual_agent_forge.backend.services import model_bench, router_status
 from visual_agent_forge.backend.services.job_slots import job_slots
 from visual_agent_forge.backend.services.model_bench import Bench, ModelResult
 from visual_agent_forge.schemas.models import is_cloud_model
+
+LOAD_TIMEOUT = 900.0  # a large model from disk, or the router's local Gufo starting
+LOAD_OPTIONS = ("num_ctx", "num_gpu")  # what Ollama and the local Gufo load a model with
 
 
 async def check(models: list[str], agents: list[str]) -> None:
@@ -60,6 +69,15 @@ async def run_together(project: ProjectContext, agent: str, models: list[str], o
     if cold:
         for model in local:
             model_bench.unload(client, model)
+    status = await router_status.fetch()
+    gufo = set(status.gufo.models) if status and status.gufo else set()
+    for number, model in sorted(enumerate(models), key=lambda item: item[1] not in gufo):
+        if model in local:
+            if progress:
+                progress(f"together: loading {model}")
+            agent_id = f"{model_bench.AGENT_ID}_{number + 1}"
+            model_bench.write_agent(project, agent, model, options, thinking_history, agent_id)
+            load(client, model, model_bench.agent_options(project, agent_id))
     started = time.perf_counter()
 
     def note(text: str) -> None:
@@ -79,6 +97,20 @@ async def run_together(project: ProjectContext, agent: str, models: list[str], o
         for model in local:
             model_bench.unload(client, model)
     return list(results)
+
+
+def load(client: httpx.Client, model: str, options: dict[str, Any]) -> None:
+    """Into memory with the context the agent will ask for (another one
+    would load it again): one token of a short chat, as Ollama, the
+    router's local Gufo and FastFlowLM (which loads at the first chat) all
+    take it. A failure shows in the model's first prompt."""
+    wanted = {key: options[key] for key in LOAD_OPTIONS if key in options}
+    try:
+        client.post(f"{settings.OLLAMA_URL}/api/chat", timeout=LOAD_TIMEOUT, json={
+            "model": model, "messages": [{"role": "user", "content": "Hi"}], "stream": False,
+            "options": {**wanted, "num_predict": 1}})
+    except httpx.HTTPError:
+        pass
 
 
 # --- the numbers -------------------------------------------------------------------
@@ -132,7 +164,9 @@ def section(bench: Bench) -> list[str]:
     """The together run's table, then alone against together per model."""
     lines = ["", "## Together", "",
              "The same models at once, each in its own session with the same prompts"
-             + (", unloaded together first." if bench.cold else "."), "",
+             + (", unloaded first" if bench.cold else "")
+             + ", then loaded one after the other (the router's local Gufo first) and started together: no "
+             "model read or wrote while another one loaded (load times: the runs alone).", "",
              "| Model | Agent | Prompt | Load | Prefill | Generation | Tools | Total | Context | Cities | Warmest |",
              "|---|---|---|---|---|---|---|---|---|---|---|"]
     for result in bench.together:

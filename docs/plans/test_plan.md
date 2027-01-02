@@ -4188,6 +4188,10 @@ Local (the model without `url`, `flm serve` not started by hand):
   third table with the writing of both alone and together; *Beside the
   others* near 100% for the one that ends first. FastFlowLM and Ollama
   both loaded during the run together (`ollama ps`, FastFlowLM's memory).
+- [ ] `--together` loads first: "together: loading qwen4-gufo", then the
+  others, before the prompts; the together table's Load column near 0 s;
+  the NPU's first reading about as alone (was −34 to −42% when loaded at
+  once).
 - [ ] `vaf bench qwen4-gufo nemochonk-gufo --together`: refused at once
   ("local Gufo"); `qwen4-gufo gemma4-26b-flm --together` runs.
 

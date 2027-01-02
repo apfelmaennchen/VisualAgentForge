@@ -247,7 +247,10 @@ $ vaf bench gemma4-26b-flm gemma4:26b --together
 ```
 
 After each model's run alone, the models run again all at once, each in
-its own session with the same prompts, unloaded together first. A second
+its own session with the same prompts: unloaded first, then loaded one
+after the other (the router's local Gufo first, whose start unloads
+Ollama's chat models) with the agent's context, and only then started
+together, so no model reads or writes while another one loads. A second
 table shows that run; a third compares each model alone and together:
 writing (tokens per second over both prompts), reading (the first call,
 which reads the whole prompt), the total, and *Beside the others*: the
