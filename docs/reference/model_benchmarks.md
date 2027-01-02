@@ -1235,6 +1235,13 @@ Qwen4 on the NPU with less memory (2027-01-02): FastFlowLM's
   use all CPU cores: that was the loud fans.
 - Here the variant wrote as in those notes (14 tok/s); the comparison
   model wrote faster because of its DFlash2 drafter, not the memory.
+  FastFlowLM's notes on `qwen4-dflash2:35b-a3b`: the same model with
+  RadixArk's DFlash 2 draft (about 0.5B, on the CPU, 0.5 GB more memory),
+  which guesses 7 tokens that the NPU checks in one pass; 1.6× in open
+  chat, 1.9× for code, 3.0–3.7× for math (thinking on), and normal
+  decoding where the draft does not help (`FLM_DFLASH_GUARD=0` turns
+  that off, `FLM_DISABLE_SPECULATION=1` decodes without the draft). The
+  tool turns here: 22–25 against 14 tok/s, 1.6–1.8×.
   It read at about three quarters of the notes' pace, probably because
   the Max 385 has 8 CPU cores and the 395 16 (not measured).
 - So it suits a computer with little RAM, or a large model on the GPU
