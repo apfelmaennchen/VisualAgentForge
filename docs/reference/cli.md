@@ -253,7 +253,8 @@ writing (tokens per second over both prompts), reading (the first call,
 which reads the whole prompt), the total, and *Beside the others*: the
 share of its run while another model ran. A model that finishes early
 leaves the other one alone for the rest, so its slowdown looks smaller
-than it is; the share tells.
+than it is; the share tells. Below, each model call of the run together,
+as for the runs alone: which call was slow.
 
 For what it answers: on a Ryzen AI Max the GPU and the NPU (FastFlowLM
 through the [VAF Router](router.md)) share one memory; the NPU takes no

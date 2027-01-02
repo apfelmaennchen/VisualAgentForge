@@ -29,6 +29,8 @@ def test_together_runs_the_models_at_once_and_compares(monkeypatch, ollama_serve
     assert sum(1 for line in table.splitlines() if line.startswith("| gemma4-26b-flm | vaf_default |")) == 2
     rows = [line for line in table.splitlines() if line.startswith("| gemma4:26b | 60.0 |")]
     assert len(rows) == 1 and "| +0% |" in rows[0] and " of " in rows[0]
+    calls = table.split("Model calls per prompt, together:")[1]
+    assert "- gemma4:26b (vaf_default), prompt 1: 1,000 · 1.0 s (1,000 T/s, all read) · 40;" in calls
     # Unloaded together before the run together, and after it
     unloads = [body["model"] for path, body in ollama_server if path == "/api/generate"]
     assert unloads[-4:] == ["gemma4-26b-flm", "gemma4:26b", "gemma4-26b-flm", "gemma4:26b"]

@@ -156,4 +156,18 @@ def section(bench: Bench) -> list[str]:
         side = f"{share:.0%} of {result.span[1] - result.span[0]:.0f} s" if share is not None and result.span else "–"
         lines.append(f"| {result.model} | {_rate(w0, 1)} | {_rate(w1, 1)} | {_change(w0, w1)} | {_rate(r0, 0)} | "
                      f"{_rate(r1, 0)} | {_change(r0, r1)} | {total(before):.1f} s | {total(result):.1f} s | {side} |")
-    return lines
+    return lines + calls_section(bench)
+
+
+def calls_section(bench: Bench) -> list[str]:
+    """Each model call of the run together, as above for the runs alone:
+    which call was slow beside the others (the first reading is one call,
+    which may have met the other model's loading)."""
+    lines = []
+    for result in bench.together:
+        for prompt in result.prompts:
+            if prompt.rounds:
+                calls = "; ".join(model_bench.call_text(prompt.rounds, i, prompt.prompt == 1 and bench.cold)
+                                  for i in range(len(prompt.rounds)))
+                lines.append(f"- {result.model} ({result.agent}), prompt {prompt.prompt}: {calls}")
+    return ["", "Model calls per prompt, together:", "", *lines] if lines else []

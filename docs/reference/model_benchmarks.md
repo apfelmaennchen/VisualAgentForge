@@ -1184,11 +1184,35 @@ own quantization from BF16, 16.9 GB plus 1.3 GB vision; by its model card
   the GPU, but its memory bandwidth. Rough count for writing: about 2 GB of
   weights per token, about 36 GB/s on the NPU at 15.7 tok/s against
   180 GB/s on the GPU at 78 tok/s, of some 256 GB/s in theory. So the GPU
-  would write somewhat slower beside it; not measured.
+  would write somewhat slower beside it: measured with `--together`, below.
 - So it suits agents that read much and write little, at the default
   model's quality, in the background or at night: `source_rater` (four short
   fields per page, about 9 s for a page of 5,000 tokens), perhaps
   `text_summarizer`. Not tried yet in a flow.
+
+Both at once (2027-01-02, `vaf bench gemma4-26b-flm gemma4:26b
+--together`): the same model on the NPU and on the GPU, each in its own
+session, started together after a cold start:
+
+| Gemma 4 26B-A4B | alone | together | change |
+|---|---|---|---|
+| GPU writing (Ollama) | 72.0 tok/s | 65.7 tok/s | **−9%** (ran beside the NPU all the time) |
+| NPU writing (FastFlowLM) | 15.4 tok/s | 15.2 tok/s | −1% (prompt 1, all beside the GPU: 15.1) |
+| GPU reading, first call | 1,469 tok/s | 1,361 tok/s | −7% |
+| NPU reading, first call | 1,227 tok/s | 723 tok/s | −41% (one call, see below) |
+
+- The GPU writes about a tenth slower beside the NPU, the NPU's writing
+  does not change: about as the rough count of the memory bandwidth above
+  says (36 and 180 GB/s near what the bus gives in practice).
+- The NPU's slow reading is one call, its first, at the very start, while
+  Ollama loaded its 17 GB model (7.2 s) and read its own first prompt:
+  copying and reading weigh most on the memory. In prompt 2 the NPU read
+  as alone (3.9 s against 4.0 s).
+- Not comparable: the totals (Ollama's Gemma wrote 629 instead of about
+  1,000 tokens per prompt together) and Ollama's load (7.2 s against
+  15.8 s, the file probably still in the page cache).
+- So an agent on the NPU in the background (a rater, a summarizer) costs
+  the GPU about a tenth of its writing pace and runs at its own.
 
 Qwen4 on the NPU with less memory (2027-01-02): FastFlowLM's low-memory
 variant against the normal one (both context 32,768):
@@ -1232,7 +1256,7 @@ variant against the normal one (both context 32,768):
 - Both side by side: Gufo 28.8 GB, Ollama's `gemma4:26b` 16.3 GB of GTT;
   54.6 of 60.9 GiB RAM in use, about 6 GB left (the embeddings model on
   top gets tight).
-- Reports: `~/VisualAgentForge/bench/2027-01-01_213927.md`, `…_214153.md`, `…_214256.md`, `…_225939.md`, `…_231416.md`, `…_235313.md`, `2027-01-02_003638.md`, `…_004125.md`, `…_004432.md`, `…_110611.md`, `…_113801.md` (not committed).
+- Reports: `~/VisualAgentForge/bench/2027-01-01_213927.md`, `…_214153.md`, `…_214256.md`, `…_225939.md`, `…_231416.md`, `…_235313.md`, `2027-01-02_003638.md`, `…_004125.md`, `…_004432.md`, `…_110611.md`, `…_113801.md`, `…_114257.md` (not committed).
 
 ### ROCm against Vulkan (2026-11-06)
 
