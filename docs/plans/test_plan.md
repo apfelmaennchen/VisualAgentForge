@@ -4184,6 +4184,12 @@ Local (the model without `url`, `flm serve` not started by hand):
   the same pages useful, time per page about 9 s; `vaf bench gemma4:26b`
   while it runs, against one alone: how much slower the GPU writes beside
   the NPU.
+- [ ] `vaf bench gemma4-26b-flm gemma4:26b --together`: four sessions, the
+  third table with the writing of both alone and together; *Beside the
+  others* near 100% for the one that ends first. FastFlowLM and Ollama
+  both loaded during the run together (`ollama ps`, FastFlowLM's memory).
+- [ ] `vaf bench qwen4-gufo nemochonk-gufo --together`: refused at once
+  ("local Gufo"); `qwen4-gufo gemma4-26b-flm --together` runs.
 
 ## Worth writing down while testing
 

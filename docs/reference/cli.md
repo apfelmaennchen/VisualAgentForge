@@ -121,6 +121,7 @@ $ echo $?
 | `--with-decisions` | `setup` | Also pull `VAF_DECISION_MODEL`, the model of [decision steps](../concepts/flows.md#decisions-decision) (optional, several GB) |
 | `--agent A,A` | `bench` | The project template's agents to run each model as, e.g. `vaf_slim,vaf_default,vaf_max` (default `vaf_default`) |
 | `--thinking-history`, `--no-thinking-history` | `bench` | `include_thinking_history` for the agents: keep the thinking of earlier turns or leave it out, whatever the model (default: the agent's, `auto`: left out for gemma4, kept for other models; the report's model lines say which). The *Model calls* lines show the effect on the cache: prompt 2's first call |
+| `--together` | `bench` | After each model alone, run the models again all at once (each its own session) and compare |
 | `--warm` | `bench` | Do not unload a model before its first prompt (no cold start) |
 | `--num-ctx N`, `--option KEY=VALUE` | `bench`, `bench-flow` | Ollama options for all models and agents, over the agent's own (`num_ctx`, e.g. `think=false`, `draft_num_predict=4`; repeatable) |
 | `--transcript NAME,NAME` | `bench-flow` | The meeting transcripts to run the flow on (default all): `besprechung`, `besprechung_lang`, `strategie_meeting`, `crm_meeting` |
@@ -238,6 +239,29 @@ than the weights take (the report says so). Measuring graphics memory
 the same way on every system and vendor is not simple, so the bench does
 not try: check with your system's tools (`nvidia-smi`, `amdgpu_top`,
 Activity Monitor) if it matters.
+
+#### Models at the same time: `--together`
+
+```console
+$ vaf bench gemma4-26b-flm gemma4:26b --together
+```
+
+After each model's run alone, the models run again all at once, each in
+its own session with the same prompts, unloaded together first. A second
+table shows that run; a third compares each model alone and together:
+writing (tokens per second over both prompts), reading (the first call,
+which reads the whole prompt), the total, and *Beside the others*: the
+share of its run while another model ran. A model that finishes early
+leaves the other one alone for the rest, so its slowdown looks smaller
+than it is; the share tells.
+
+For what it answers: on a Ryzen AI Max the GPU and the NPU (FastFlowLM
+through the [VAF Router](router.md)) share one memory; the NPU takes no
+compute from the GPU, but memory bandwidth. Two Ollama models together
+need room for both (`OLLAMA_MAX_LOADED_MODELS`, the memory). Refused: one
+model, the same model twice, several `--agent`s, more models than
+`VAF_MAX_PARALLEL_JOBS`, and two models of the router's local Gufo (it
+serves one at a time); one of them beside FastFlowLM or Ollama works.
 
 `scripts/bench_table.sh` runs `vaf bench` for several models and puts
 them side by side in one Markdown table: load time, writing and reading

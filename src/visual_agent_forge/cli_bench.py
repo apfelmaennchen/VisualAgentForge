@@ -34,6 +34,9 @@ def add_parsers(sub: Any) -> None:
                        help="include_thinking_history for the agents: --thinking-history (keep the thinking of "
                        "earlier turns) or --no-thinking-history (default: the agent's, auto: left out for gemma4, "
                        "kept for other models)")
+    bench.add_argument("--together", action="store_true",
+                       help="then run the models again all at once, each in its own session: how much one slows "
+                       "the other (e.g. the NPU beside the GPU, which share the memory)")
     bench.add_argument("--warm", action="store_true",
                        help="do not unload a model first (its first prompt then is no cold start)")
     bench.add_argument("--num-ctx", type=int, metavar="N",
@@ -119,7 +122,7 @@ async def cmd_bench(args) -> int:
         try:
             bench = await model_bench.run(models, Path(folder), options, cold=not args.warm,
                                           note=args.note or "", progress=progress, agents=args.agent,
-                                          thinking_history=args.thinking_history)
+                                          thinking_history=args.thinking_history, together=args.together)
         except ValueError as err:
             raise CliError(str(err)) from None
         finally:
@@ -132,7 +135,7 @@ async def cmd_bench(args) -> int:
         print(model_bench.markdown(bench))
         if bench.path:
             print(f"Saved: {bench.path}")
-    return EXIT_FAILED if any(r.error for r in bench.results) else EXIT_OK
+    return EXIT_FAILED if any(r.error for r in [*bench.results, *bench.together]) else EXIT_OK
 
 
 async def cmd_bench_build(args) -> int:

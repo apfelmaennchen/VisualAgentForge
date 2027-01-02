@@ -156,6 +156,8 @@ class ModelResult:
     # The least the first call's prompt holds if the model gets the agent's
     # system prompt and tool descriptions (a text-length estimate, halved)
     expected_prompt: int = 0
+    # Seconds from the start of a --together run to this model's start and end
+    span: tuple[float, float] | None = None
 
 
 @dataclass
@@ -167,6 +169,7 @@ class Bench:
     results: list[ModelResult] = field(default_factory=list)
     path: Path | None = None
     cold: bool = True  # models unloaded before their first prompt (not with --warm)
+    together: list[ModelResult] = field(default_factory=list)  # --together: the same models at once
 
     def to_json(self) -> dict[str, Any]:
         data = asdict(self)
@@ -199,29 +202,29 @@ def template_agent(agent: str) -> Path:
 
 
 def write_agent(project: ProjectContext, agent: str, model: str, options: dict[str, Any],
-                thinking_history: bool | None = None) -> Path:
+                thinking_history: bool | None = None, agent_id: str = AGENT_ID) -> Path:
     """The template's agent with the model, the options given and the
     weather stand-in instead of the weather skill; `thinking_history` sets
     include_thinking_history (None: the template's, auto by the model)."""
     frontmatter, body = read_frontmatter(template_agent(agent))
     if thinking_history is not None:
         frontmatter["include_thinking_history"] = thinking_history
-    frontmatter["name"] = AGENT_ID
+    frontmatter["name"] = agent_id
     frontmatter["model"] = model
     frontmatter["tools"] = [*(frontmatter.get("tools") or []), bench_weather_tool.NAME]
     frontmatter["skills"] = [s for s in frontmatter.get("skills") or [] if s != WEATHER_SKILL]
     frontmatter["options"] = {**(frontmatter.get("options") or {}), **options}
-    path = Path(project.agents_dir) / f"{AGENT_ID}.md"
+    path = Path(project.agents_dir) / f"{agent_id}.md"
     text = yaml.safe_dump(frontmatter, sort_keys=False, allow_unicode=True)
     path.write_text(f"---\n{text}---\n{body.rstrip()}{AGENT_NOTE}", encoding="utf-8")
     return path
 
 
-def agent_options(project: ProjectContext) -> dict[str, Any]:
+def agent_options(project: ProjectContext, agent_id: str = AGENT_ID) -> dict[str, Any]:
     """As the agent runs with them (num_ctx: default as its number)."""
     from visual_agent_forge.backend.core import agent_loader
 
-    agent = agent_loader.load_from_file(Path(project.agents_dir) / f"{AGENT_ID}.md")
+    agent = agent_loader.load_from_file(Path(project.agents_dir) / f"{agent_id}.md")
     return agent.options.model_dump(exclude_none=True)
 
 
@@ -367,12 +370,14 @@ def _calls(project: ProjectContext, job_id: str) -> list[dict[str, Any]]:
 async def bench_model(project: ProjectContext, agent: str, model: str, index: int, options: dict[str, Any],
                       cold: bool, client: httpx.Client,
                       progress: Callable[[str], None] | None = None,
-                      thinking_history: bool | None = None) -> ModelResult:
+                      thinking_history: bool | None = None, agent_id: str = AGENT_ID) -> ModelResult:
+    """One model's two prompts; `agent_id` its own agent file, so that
+    several run at once (--together)."""
     from visual_agent_forge.backend.core import agent_loader
 
     result = ModelResult(model=model, agent=agent, info=show(client, model))
-    path = write_agent(project, agent, model, options, thinking_history)
-    result.options = agent_options(project)
+    path = write_agent(project, agent, model, options, thinking_history, agent_id)
+    result.options = agent_options(project, agent_id)
     config = agent_loader.load_from_file(path)
     result.thinking_history = thinking_history_rule.resolve(config.include_thinking_history, model)[1]
     result.expected_prompt = _expected_prompt(project, config)
@@ -384,7 +389,7 @@ async def bench_model(project: ProjectContext, agent: str, model: str, index: in
             progress(f"{model} as {agent}: prompt {number}/{len(PROMPTS)}")
         outcome = PromptResult(prompt=number)
         result.prompts.append(outcome)
-        job = resolve_job(project, session_id, AGENT_ID, prompt=prompt.text)
+        job = resolve_job(project, session_id, agent_id, prompt=prompt.text)
         try:
             answer = await job_service.run_agent_worker(job)
         except Exception as err:
@@ -430,12 +435,18 @@ def system_line() -> str:
 
 async def run(models: list[str], folder: Path, options: dict[str, Any] | None = None, cold: bool = True,
               note: str = "", progress: Callable[[str], None] | None = None,
-              agents: list[str] | None = None, thinking_history: bool | None = None) -> Bench:
-    """Every model as every agent (default: vaf_default), one session each.
-    ValueError for an agent the template does not have."""
+              agents: list[str] | None = None, thinking_history: bool | None = None,
+              together: bool = False) -> Bench:
+    """Every model as every agent (default: vaf_default), one session each;
+    with `together` then all models at once as well. ValueError for an
+    agent the template does not have, or models that cannot run together."""
+    from visual_agent_forge.backend.services import model_bench_together
+
     agents = agents or [DEFAULT_AGENT]
     for agent in agents:
         template_agent(agent)
+    if together:
+        await model_bench_together.check(models, agents)
     project = make_project(folder)
     with ollama_client() as client:
         bench = Bench(started=datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -444,6 +455,10 @@ async def run(models: list[str], folder: Path, options: dict[str, Any] | None = 
         for index, (agent, model) in enumerate(runs, start=1):
             bench.results.append(await bench_model(project, agent, model, index, options or {}, cold, client,
                                                    progress, thinking_history))
+        if together:
+            bench.together = await model_bench_together.run_together(
+                project, agents[0], models, options or {}, cold, client, progress, thinking_history,
+                first_index=len(runs) + 1)
     return bench
 
 
@@ -520,6 +535,10 @@ def markdown(bench: Bench) -> str:
         lines.append(f"- {who}: " + ("; ".join(parts) or "no details from Ollama"))
     lines += rounds_section(bench)
     lines += notes_section(bench)
+    if bench.together:
+        from visual_agent_forge.backend.services import model_bench_together
+
+        lines += model_bench_together.section(bench)
     return "\n".join(lines) + "\n"
 
 
