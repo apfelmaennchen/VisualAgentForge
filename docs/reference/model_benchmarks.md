@@ -1088,6 +1088,27 @@ Ollama's `mistral-5-nano:95b-a7b-gguf-bf16` (58.7 GB by `ollama ps`):
   "nemochonk"` and `capabilities = ["completion", "tools", "thinking"]` in
   the router's file.
 
+- Through Lemonade a request with tools was not streamed (Lemonade runs
+  it without streaming on the backend and sends two lines: the whole
+  message, the end), and its Gufo wrote far below Gufo's own pace.
+- The bench table's prefill column divides the whole prompt, cache
+  included, by the time of the part read now (7,905 and 26,917 T/s for
+  Gufo); the reading pace per call below the table ("new T/s") is the
+  real one.
+- `gemma4:26b` read its whole prompt again in prompt 2 (12,170 tokens in
+  5.0 s, Gufo 0.1 s): its earlier thinking is left out (the gemma4 rule),
+  so the start of the history changes and Ollama's cache misses.
+- A long German answer (1,172 tokens) came at 81 tok/s, the draft helping
+  less than in the bench's English answers. Qwen4 mixed languages as it
+  does on Ollama (Russian and English words in German text); Gufo's
+  sampling defaults are Ollama's (temperature 1, top_k 20, top_p 0.95).
+- Both side by side: Gufo 28.8 GB, Ollama's `gemma4:26b` 16.3 GB of GTT;
+  54.6 of 60.9 GiB RAM in use, about 6 GB left (the embeddings model on
+  top gets tight).
+- Reports: `~/VisualAgentForge/bench/2027-01-01_213927.md`, `…_214153.md`, `…_214256.md`, `…_225939.md`, `…_231416.md`, `…_235313.md`, `2027-01-02_003638.md`, `…_004125.md`, `…_004432.md`, `…_110611.md`, `…_113801.md`, `…_114257.md`, `…_114926.md`, `…_122932.md`, `…_123503.md`, `…_123914.md`, `…_124442.md`, `…_124827.md`, `…_125352.md`, `…_130033.md`, `…_131358.md` (not committed here; six of them in the blog's evidence, above).
+
+### The NPU through the VAF Router: FastFlowLM (2027-01-01)
+
 The NPU: Gemma 4 E4B on FastFlowLM (`kind = "flm"`, `flm serve` restarted
 before for a cold start) against the same model on Ollama's GPU:
 
@@ -1190,43 +1211,6 @@ own quantization from BF16, 16.9 GB plus 1.3 GB vision; by its model card
   fields per page, about 9 s for a page of 5,000 tokens), perhaps
   `text_summarizer`. Not tried yet in a flow.
 
-Both at once (2027-01-02, `vaf bench … --together`): two models, each in
-its own session, started together after a cold start, against each alone.
-These runs loaded both models at the same moment; `--together` now loads
-them one after the other first.
-
-| Together against alone | GPU writing | NPU writing | GPU reading (1st call) | NPU reading (1st call) |
-|---|---|---|---|---|
-| `gemma4:26b` (GPU) + `gemma4-26b-flm` (NPU), two runs | −9%, −10% (72–75 → 66–68 tok/s) | −1%, −2% | −7%, −5% | −41%, −42% |
-| `qwen4-gufo` (GPU) + `gemma4-26b-flm` (NPU) | **−13%** (143.6 → 124.9 tok/s) | +1% | −6% | −34% |
-| `qwen4-gufo` + `gemma4:12b`, both on the GPU | **−65%** (142.6 → 50.1), −22% (52.2 → 40.7) | – | −24%, −1% | – |
-
-- Beside the NPU the GPU writes a tenth to an eighth slower, the NPU as
-  fast as alone: they share the memory's bandwidth, not the compute. The
-  faster writer loses more (Qwen4 at 143 tok/s needs more bandwidth than
-  Gemma at 72), about as the rough count above says (36 and 180 GB/s near
-  what the bus gives in practice).
-- Two models on the GPU share its compute as well: Qwen4 lost two thirds
-  of its writing pace, Gemma 12B a fifth. Why so unevenly is not measured;
-  Gemma's long reading phases (about 22 s per prompt) may have held the GPU
-  while Qwen4 wrote in the gaps.
-- The NPU's slow first reading (−34 to −42%, three runs) is one call at the
-  very start, while the GPU model loaded (7–9 s) and FastFlowLM loaded
-  longer too (19–24 s against 15–17 s): copying weights weighs most on the
-  memory. In prompt 2 the NPU read as alone (3.9 s against 4.0 s). So
-  `--together` now loads the models one after the other before the
-  prompts start.
-- Not comparable: the totals (the models wrote different amounts together)
-  and Ollama's load times (the file often still in the page cache).
-- Memory: `qwen4-gufo` with `gemma4-26b-flm` used 56.6 of 60.9 GiB RAM
-  (29.0 GB GTT); with `gemma4:12b` 50.4 GiB (40.0 GB GTT). A run with Qwen4
-  on both froze the desktop (Qwen4 takes 30 GiB on FastFlowLM, 29 GB on the
-  local Gufo: too much for 64 GB, and the GPU's memory cannot be swapped
-  out); `earlyoom` at 5% ends the largest process before that.
-- So an agent on the NPU in the background (a rater, a summarizer) costs
-  the chat on the GPU a tenth of its writing pace and runs at its own; a
-  second model on the GPU costs up to two thirds.
-
 Qwen4 on the NPU with less memory (2027-01-02): FastFlowLM's low-memory
 variant against the normal one (both context 32,768):
 
@@ -1252,24 +1236,69 @@ variant against the normal one (both context 32,768):
 - Both showed the route's name as family: set `family = "qwen35"` in the
   router's file.
 
-- Through Lemonade a request with tools was not streamed (Lemonade runs
-  it without streaming on the backend and sends two lines: the whole
-  message, the end), and its Gufo wrote far below Gufo's own pace.
-- The bench table's prefill column divides the whole prompt, cache
-  included, by the time of the part read now (7,905 and 26,917 T/s for
-  Gufo); the reading pace per call below the table ("new T/s") is the
-  real one.
-- `gemma4:26b` read its whole prompt again in prompt 2 (12,170 tokens in
-  5.0 s, Gufo 0.1 s): its earlier thinking is left out (the gemma4 rule),
-  so the start of the history changes and Ollama's cache misses.
-- A long German answer (1,172 tokens) came at 81 tok/s, the draft helping
-  less than in the bench's English answers. Qwen4 mixed languages as it
-  does on Ollama (Russian and English words in German text); Gufo's
-  sampling defaults are Ollama's (temperature 1, top_k 20, top_p 0.95).
-- Both side by side: Gufo 28.8 GB, Ollama's `gemma4:26b` 16.3 GB of GTT;
-  54.6 of 60.9 GiB RAM in use, about 6 GB left (the embeddings model on
-  top gets tight).
-- Reports: `~/VisualAgentForge/bench/2027-01-01_213927.md`, `…_214153.md`, `…_214256.md`, `…_225939.md`, `…_231416.md`, `…_235313.md`, `2027-01-02_003638.md`, `…_004125.md`, `…_004432.md`, `…_110611.md`, `…_113801.md`, `…_114257.md`, `…_114926.md`, `…_122932.md`, `…_123503.md` (not committed).
+### The NPU beside the GPU: two models at once (2027-01-02)
+
+Both at once (2027-01-02, `vaf bench … --together`): two models, each in
+its own session, given the same prompts at the same time, against each
+alone. Writing: tokens per second over both prompts; reading: the first
+call, which reads the whole prompt.
+
+Loaded one after the other before the prompts started (as `--together`
+does now):
+
+| Together against alone | First model writing | Second model writing | First reading | Second reading |
+|---|---|---|---|---|
+| `qwen4-gufo` (GPU) + `gemma4-26b-flm` (NPU) | **−12%** (147.4 → 130.2 tok/s) | −5% | −8% | −22% |
+| `qwen4:latest` (Ollama, GPU) + `gemma4-26b-flm` (NPU), two runs | +7%, −8% | −18%, −9% | −5%, −7% | −17%, −17% |
+| `qwen4-gufo` + `gemma4:26b` (Ollama), both on the GPU | **−60%** (147.4 → 59.3) | −29% (75.3 → 53.3) | −48% | −33% |
+| `qwen4:latest` + `gemma4:26b`, both on Ollama's GPU | −43% (58.1 → 33.3) | −42% (74.6 → 43.2) | −44% | −32% |
+
+Loaded at the same moment (the runs before that change):
+
+| Together against alone | GPU writing | NPU writing | GPU reading | NPU reading |
+|---|---|---|---|---|
+| `gemma4:26b` (GPU) + `gemma4-26b-flm` (NPU), two runs | −9%, −10% (72–75 → 66–68 tok/s) | −1%, −2% | −7%, −5% | −41%, −42% |
+| `qwen4-gufo` (GPU) + `gemma4-26b-flm` (NPU) | −13% (143.6 → 124.9) | +1% | −6% | −34% |
+| `qwen4-gufo` + `gemma4:12b`, both on the GPU | −65% (142.6 → 50.1), −22% (52.2 → 40.7) | – | −24%, −1% | – |
+| `qwen4-gufo` + `gemma4:26b`, both on the GPU | −54% (141.4 → 65.6), −23% (73.6 → 57.0) | – | −55%, −36% | – |
+
+- Beside the NPU the GPU model writes up to a tenth to an eighth slower
+  (one run +7%: noise), the NPU model 1 to 18%: they share the memory's
+  bandwidth, not the compute. The faster writer loses more (Qwen4 at
+  143 tok/s needs more bandwidth than Gemma at 72), about as the rough
+  count above says (36 and 180 GB/s near what the bus gives in practice).
+- Two models on the GPU share its compute as well: 22 to 65% lost. Qwen4
+  on Gufo lost most every time; Gemma's long reading phases may have held
+  the GPU while Qwen4 wrote in the gaps, not measured.
+- The NPU's first reading: −34 to −42% while the GPU model loaded at the
+  same moment, −17 to −22% with the models loaded one after the other.
+  So part of it was the loading beside (copying weights weighs most on the
+  memory), part is reading beside the GPU's work. In prompt 2 the NPU
+  read about as alone.
+- `*Beside the others*` in the reports tells how long each ran beside the
+  other: a model that finished early left the other alone for the rest
+  (Gemma beside Qwen4 on Gufo, −29% over 60% of its run; in prompt 1,
+  all of it beside, 40.7 against 79.2 tok/s).
+- The Gufo and Ollama rows are not a runtime comparison: the same Qwen4
+  35B-A3B (Ollama shows 56.4B, probably counting the engram table Gufo
+  keeps in a second file; 37 and 38 GB on disk), but different
+  quantizations (Gufo UD-Q4_K_XL with an IQ4_NL table, Ollama Q4_K_M)
+  and drafters (DFlash2, Ollama's draft_num_predict 4).
+- Not comparable: the totals (the models wrote different amounts
+  together) and Ollama's load times (the file often still in the page
+  cache).
+- Memory: `qwen4-gufo` with `gemma4-26b-flm` used 56.6 of 60.9 GiB RAM
+  (29.0 GB GTT); with `gemma4:26b` 55.7 GiB (49.3 GB GTT); with
+  `gemma4:12b` 50.4 GiB (40.0 GB GTT). A run with Qwen4 on both FastFlowLM
+  (30 GiB) and the local Gufo (29 GB) froze the desktop: too much for 64
+  GB, and the GPU's memory cannot be swapped out; `earlyoom` at 5% ends
+  the largest process before that.
+- So an agent on the NPU in the background (a rater, a summarizer) costs
+  the chat on the GPU about a tenth of its writing pace and runs at its
+  own; a second model on the GPU costs a quarter to two thirds.
+- The reports of the runs loaded one after the other, and of Gemma alone
+  on NPU and GPU, are in the blog's evidence:
+  [benchmarks/strix-halo-npu](https://github.com/apfelmaennchen/vaf-blog/tree/main/benchmarks/strix-halo-npu).
 
 ### ROCm against Vulkan (2026-11-06)
 

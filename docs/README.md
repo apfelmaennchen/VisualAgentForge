@@ -50,8 +50,9 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   NPU slows the GPU on a computer where both share the memory
   ([CLI](reference/cli.md#models-at-the-same-time---together)).
 - [Model benchmarks](reference/model_benchmarks.md): two models at once
-  (`vaf bench --together`): beside the NPU the GPU writes 9–13% slower, the
-  NPU as fast as alone; two models on the GPU lose up to two thirds. The
+  (`vaf bench --together`): beside the NPU the GPU writes up to 13% slower,
+  the NPU 1–18%; two models on the GPU lose 22–65%. Loaded one after the
+  other, the NPU's first reading lost 17–22% (34–42% when loaded at once). The
   report of `--together` lists the run's model calls too, and the models
   are loaded one after the other before the prompts start together (a
   model loading beside the NPU slowed its first reading by a third).
@@ -81,10 +82,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   `gemma4:26b` and against the same Gufo behind Lemonade (a turn of
   2.9 s against 16.6 s) ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).
 - `vaf bench --warm`: the report no longer calls prompt 1 a cold start.
-- Measured: Qwen3.5 9B on the NPU (FastFlowLM): reads nearly as fast as Gemma 4 E4B on the GPU, writes about 10 tok/s; a candidate for decision steps ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).
-- Measured: Qwen4 35B-A3B on the NPU (FastFlowLM) against the local Gufo: 17–24 against 145 tok/s writing ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).
+- Measured: Qwen3.5 9B on the NPU (FastFlowLM): reads nearly as fast as Gemma 4 E4B on the GPU, writes about 10 tok/s; a candidate for decision steps ([model benchmarks](reference/model_benchmarks.md#the-npu-through-the-vaf-router-fastflowlm-2027-01-01)).
+- Measured: Qwen4 35B-A3B on the NPU (FastFlowLM) against the local Gufo: 17–24 against 145 tok/s writing ([model benchmarks](reference/model_benchmarks.md#the-npu-through-the-vaf-router-fastflowlm-2027-01-01)).
 - Measured: NemoChonk Nano 95B-A7B on the local Gufo (experts partly from the SSD) against Ollama: about five times the reading, over twice the writing pace ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).
-- Measured: Gemma 4 E4B on the NPU (FastFlowLM) against Ollama's GPU: half the reading, a tenth of the writing pace ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).
+- Measured: Gemma 4 E4B on the NPU (FastFlowLM) against Ollama's GPU: half the reading, a tenth of the writing pace ([model benchmarks](reference/model_benchmarks.md#the-npu-through-the-vaf-router-fastflowlm-2027-01-01)).
 - Measured: Inkling 2 Mini and Qwen3.8 27B on the local Gufo against Ollama (Gufo gains most with a mixture of experts, little with the dense 27B) ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).
 - VAF Router: a local Gufo started on demand. A `gufo` model with
   `gufo_model` and without `url` is started by the router at its first
