@@ -1152,6 +1152,42 @@ the NPU, context 32,768) against Gemma 4 E4B on Ollama's GPU:
   had been read: part of the session came from the cache, not all of it.
 - Set `family = "qwen35"` in the router's file.
 
+The same model on the NPU and the GPU (2027-01-02): FastFlowLM's
+`gemma4-it:26b-a4b` (Q4_K with unsloth's importance matrix, FastFlowLM's
+own quantization from BF16, 16.9 GB plus 1.3 GB vision; by its model card
+96.0% the same first token as BF16) against Ollama's `gemma4:26b`
+(Q4_K_M), the default model:
+
+| Gemma 4 26B-A4B | FastFlowLM, NPU | Ollama, GPU |
+|---|---|---|
+| Reading, new tokens per call | 1,105–1,234 tok/s | 1,056–1,421 tok/s |
+| Writing | 15.5–15.9 tok/s | **68–78 tok/s** |
+| Prompt 1 (cold) | 44.4 s (14.2 s loading) | **33.5 s** (15.9 s) |
+| Prompt 2 | **20.8 s** (246 tokens written) | 26.9 s (1,128 tokens, one tool call more) |
+| Tool calls and answers | ✔ 2/2, ✔ warmest city | ✔ 2/2, ✔ warmest city |
+
+- It reads as fast on the NPU as on the GPU and writes at a fifth of the
+  pace: the 26B MoE with about 3.8B active per token writes faster on the
+  NPU than Gemma 4 E4B there (10 tok/s). FastFlowLM's model card has
+  14.3–17.6 tok/s writing and 1,242–1,631 tok/s reading (Ryzen AI Max+ 395,
+  `flm bench`, 1k–32k context), the writing as measured here, the reading
+  here about a fifth lower (new tokens of an agent's turn, not `flm bench`).
+- Prompt 2 was faster on the NPU, but not the same work: Ollama's Gemma
+  wrote four times as many tokens and called one tool more.
+- FastFlowLM kept its cache between the turns here (12,331 tokens in
+  0.6 s), unlike Qwen4 above.
+- The model lies in the normal RAM, not in the GPU's GTT (FastFlowLM's own
+  view: VRAM 0.5, GTT 0.5, RAM 24.7 GiB used; peak 19.8 GB by its model
+  card). It is the same LPDDR5X as the GPU's: the NPU takes no compute from
+  the GPU, but its memory bandwidth. Rough count for writing: about 2 GB of
+  weights per token, about 36 GB/s on the NPU at 15.7 tok/s against
+  180 GB/s on the GPU at 78 tok/s, of some 256 GB/s in theory. So the GPU
+  would write somewhat slower beside it; not measured.
+- So it suits agents that read much and write little, at the default
+  model's quality, in the background or at night: `source_rater` (four short
+  fields per page, about 9 s for a page of 5,000 tokens), perhaps
+  `text_summarizer`. Not tried yet in a flow.
+
 - Through Lemonade a request with tools was not streamed (Lemonade runs
   it without streaming on the backend and sends two lines: the whole
   message, the end), and its Gufo wrote far below Gufo's own pace.
@@ -1169,7 +1205,7 @@ the NPU, context 32,768) against Gemma 4 E4B on Ollama's GPU:
 - Both side by side: Gufo 28.8 GB, Ollama's `gemma4:26b` 16.3 GB of GTT;
   54.6 of 60.9 GiB RAM in use, about 6 GB left (the embeddings model on
   top gets tight).
-- Reports: `~/VisualAgentForge/bench/2027-01-01_213927.md`, `…_214153.md`, `…_214256.md`, `…_225939.md`, `…_231416.md`, `…_235313.md`, `2027-01-02_003638.md`, `…_004125.md`, `…_004432.md` (not committed).
+- Reports: `~/VisualAgentForge/bench/2027-01-01_213927.md`, `…_214153.md`, `…_214256.md`, `…_225939.md`, `…_231416.md`, `…_235313.md`, `2027-01-02_003638.md`, `…_004125.md`, `…_004432.md`, `…_110611.md` (not committed).
 
 ### ROCm against Vulkan (2026-11-06)
 

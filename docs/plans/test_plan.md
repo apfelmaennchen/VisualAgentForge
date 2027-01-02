@@ -4179,6 +4179,11 @@ Local (the model without `url`, `flm serve` not started by hand):
 - [ ] A Gufo image not pulled yet: "Gufo version unknown (local)".
 - [ ] Without the router (`OLLAMA_HOST` at Ollama): the card as before, with
   "Ollama 0.40.26 answers at …".
+- [ ] *Collect sources* with `model: "gemma4-26b-flm"` in the project's
+  `agents/source_rater.md`, the same queries as a run on the default model:
+  the same pages useful, time per page about 9 s; `vaf bench gemma4:26b`
+  while it runs, against one alone: how much slower the GPU writes beside
+  the NPU.
 
 ## Worth writing down while testing
 

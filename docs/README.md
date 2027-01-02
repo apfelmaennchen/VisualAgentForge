@@ -44,6 +44,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2027-01-01
 
+- [Model benchmarks](reference/model_benchmarks.md): Gemma 4 26B-A4B on the
+  NPU (FastFlowLM, Q4_K) against the same model on Ollama's GPU: reading as
+  fast, writing at a fifth (15.7 against 68–78 tok/s); a candidate for
+  agents that read much and write little, such as `source_rater`.
 - Dashboard: the card on the right has two parts, *Backends* and *VAF
   default models*. With the [VAF Router](reference/router.md#in-the-dashboard),
   *Backends* lists its servers: Ollama, the local Gufo and
