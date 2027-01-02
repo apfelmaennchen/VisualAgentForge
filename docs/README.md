@@ -44,6 +44,10 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2027-01-01
 
+- Measured: all pairs of two models at once repeated (two to four runs
+  each): beside the NPU the GPU model writes about 7% slower, the NPU
+  model about 10%; two models on the GPU lose 42% on average
+  ([model benchmarks](reference/model_benchmarks.md#the-npu-beside-the-gpu-two-models-at-once-2027-01-02)).
 - `vaf bench --together`: after each model alone, the models run again all
   at once and the report compares writing, reading and total alone and
   together, with how long each ran beside the others: e.g. how much the
