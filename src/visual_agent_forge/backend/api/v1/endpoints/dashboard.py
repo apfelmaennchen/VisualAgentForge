@@ -23,6 +23,7 @@ from visual_agent_forge.backend.core.project_loader import CurrentProject
 from visual_agent_forge.backend.services.approval_service import approval_registry
 from visual_agent_forge.backend.services.job_slots import job_slots
 from visual_agent_forge.backend.services.flows.trigger_service import trigger_service
+from visual_agent_forge.backend.services import router_status
 from visual_agent_forge.backend.services.dashboard_service import build_dashboard, cleanup, project_stats
 from visual_agent_forge.backend.services.flows.flow_run_manager import flow_run_manager
 from visual_agent_forge.backend.services.log_service import read_log
@@ -41,8 +42,8 @@ router = APIRouter()
 
 @router.get("/system", response_model=SystemInfo, summary="Ollama, models and project statistics")
 async def get_system(project: CurrentProject) -> SystemInfo:
-    status, stats = await asyncio.gather(
-        setup_check.check_async(), asyncio.to_thread(project_stats, project)
+    status, stats, router_info = await asyncio.gather(
+        setup_check.check_async(), asyncio.to_thread(project_stats, project), router_status.fetch()
     )
     return SystemInfo(
         version=APP_VERSION,
@@ -51,12 +52,14 @@ async def get_system(project: CurrentProject) -> SystemInfo:
             url=status.ollama_url,
             reachable=status.reachable,
             error=status.error,
+            version=status.server_version,
             models=[
                 ModelStatus(role=m.role, name=m.name, required=m.required, purpose=m.purpose,
                             installed=m.installed)
                 for m in status.models
             ],
         ),
+        router=router_info,
         project=stats,
     )
 

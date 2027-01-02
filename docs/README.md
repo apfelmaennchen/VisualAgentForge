@@ -44,6 +44,11 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
 
 ### 2027-01-01
 
+- Dashboard: with the [VAF Router](reference/router.md#in-the-dashboard), the
+  card *Ollama and models* lists its servers: Ollama, the local Gufo and
+  FastFlowLM with their versions and what runs now (model, context, minutes
+  to the idle stop), and the servers with a url. Ollama's version shows with
+  or without a router.
 - The [VAF Router](reference/router.md): a small server speaking Ollama's
   API that sends each model name to its server: Ollama, another Ollama, or
   an OpenAI server (Gufo, llama-server, vLLM, a cloud provider), also on

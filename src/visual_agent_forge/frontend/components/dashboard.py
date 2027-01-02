@@ -20,7 +20,7 @@ from typing import Any
 
 from nicegui import ui
 
-from visual_agent_forge.frontend.components import project_events
+from visual_agent_forge.frontend.components import dashboard_router, project_events
 from visual_agent_forge.frontend.components.flow_ui.flow_ui import RUN_STATUS_COLOR
 from visual_agent_forge.frontend.components.flow_ui.trigger_editor_model import KIND_ICON
 from visual_agent_forge.frontend.components.flow_ui.trigger_panel import OUTCOME_COLOR, describe, fire_text, when
@@ -683,8 +683,11 @@ class DashboardUI:
         ollama = info.ollama
         self.system_box.clear()
         with self.system_box:
-            if ollama.reachable:
-                self._fact("check_circle", f"Ollama answers at {ollama.url}", color="positive")
+            if info.router is not None:
+                dashboard_router.render(info.router, ollama, self._fact)
+            elif ollama.reachable:
+                version = f" {ollama.version}" if ollama.version else ""
+                self._fact("check_circle", f"Ollama{version} answers at {ollama.url}", color="positive")
             else:
                 self._fact("error", f"Ollama does not answer at {ollama.url}", ollama.error, color="negative")
             for model in ollama.models:

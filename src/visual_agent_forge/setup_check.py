@@ -208,7 +208,13 @@ async def check_async(client: httpx.AsyncClient | None = None) -> SetupStatus:
     try:
         response = await client.get(f"{settings.OLLAMA_URL}/api/tags")
         response.raise_for_status()
-        return _note(_status(True, _tag_names(response.json()), None))
+        version = None
+        try:  # as in check(): the dashboard shows it, nothing else depends on it here
+            answer = await client.get(f"{settings.OLLAMA_URL}/api/version")
+            version = _version(answer.json()) if answer.status_code == 200 else None
+        except (httpx.HTTPError, ValueError):
+            pass
+        return _note(_status(True, _tag_names(response.json()), None, version))
     except (httpx.HTTPError, ValueError) as exc:
         return _note(_status(False, [], f"Ollama does not answer at {settings.OLLAMA_URL} ({exc})."))
     finally:

@@ -115,6 +115,27 @@ $ vaf router --check
 `--check` asks each server whether it answers (and Gufo and llama-server for
 their context) and ends; its exit code is 1 if one does not answer.
 
+### In the dashboard
+
+With a router at `OLLAMA_HOST`, the dashboard's card *Ollama and models*
+lists what it serves:
+
+```
+VAF Router at http://127.0.0.1:11435
+Ollama 0.40.26 at http://localhost:11434 · every other model
+Gufo 0.45.0 (local) · running qwen4-gufo, context 32,768 · stops in 12 min
+FastFlowLM 1.0.18 (local) · started on demand
+gpu-box (qwen3.8-27b) · llama-server at http://gpu-box:8081
+```
+
+The tooltips show the router's file and the models of each local server.
+The versions are the Gufo image's label (`podman image inspect`) and
+`flm version`, asked once at the first look and kept until the router
+restarts; "version unknown" if the image is not pulled yet or `flm` does
+not say. It reads them from the router's `GET /vaf-router/status` (JSON);
+a plain Ollama answers that path with 404, and the card shows Ollama as
+before.
+
 ### FastFlowLM (`kind = "flm"`)
 
 FastFlowLM runs models on the Ryzen AI NPU (and some on the GPU), at low

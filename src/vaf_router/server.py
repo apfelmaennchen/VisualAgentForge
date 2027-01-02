@@ -40,6 +40,8 @@ from vaf_router import from_openai, to_openai
 from vaf_router.config import ConfigError, Route, RouterConfig
 from vaf_router.local_flm import LocalFlm, LocalFlmError
 from vaf_router.local_gufo import Lease, LocalGufo, LocalGufoError
+from vaf_router.status import PATH as STATUS_PATH
+from vaf_router.status import Status
 
 logger = logging.getLogger("vaf_router")
 
@@ -361,6 +363,13 @@ def create_app(config: RouterConfig, transport: httpx.AsyncBaseTransport | None 
             finally:
                 await lease.release()
         return await translated_chat(route, body, lease)
+
+    overview = Status(config, gufo, flm)
+
+    @app.get(STATUS_PATH)
+    async def router_status() -> Response:
+        """What the router serves, for VAF's dashboard (a plain Ollama: 404)."""
+        return JSONResponse(await overview.build())
 
     @app.get("/api/ps")
     async def ps() -> Response:

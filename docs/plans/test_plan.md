@@ -4168,6 +4168,18 @@ Local (the model without `url`, `flm serve` not started by hand):
 - [ ] After `idle_stop` and after ending VAF: no `flm` process left
   (`pgrep -a flm`).
 
+## 2027-01-02: the VAF Router in the dashboard
+
+- [ ] With the router and a local Gufo, FastFlowLM and a url server in
+  `router.toml`: the card *Ollama and models* shows the router, Ollama with
+  its version, "Gufo 0.45.0 (local)" and "FastFlowLM … (local)" with the
+  real versions, and the url server.
+- [ ] A chat on a Gufo model: within a minute the Gufo line says "running
+  NAME, context N · stops in 15 min"; after the idle stop "started on demand".
+- [ ] A Gufo image not pulled yet: "Gufo version unknown (local)".
+- [ ] Without the router (`OLLAMA_HOST` at Ollama): the card as before, with
+  "Ollama 0.40.26 answers at …".
+
 ## Worth writing down while testing
 
 - Reranking: helps or not, seconds per search, with which model.

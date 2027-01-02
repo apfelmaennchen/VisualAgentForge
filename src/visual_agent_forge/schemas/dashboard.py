@@ -110,7 +110,36 @@ class OllamaStatus(BaseModel):
     url: str
     reachable: bool
     error: str | None = None
+    version: str | None = Field(default=None, description="Ollama's version (behind the VAF Router: its Ollama's)")
     models: list[ModelStatus] = Field(default_factory=list)
+
+
+class RouterServer(BaseModel):
+    """A server with a url in the router's file."""
+    name: str
+    kind: str
+    url: str
+    model: str = ""
+
+
+class RouterLocal(BaseModel):
+    """A local Gufo or FastFlowLM the router starts on demand."""
+    version: str | None = Field(default=None, description="None: not known (image not pulled, flm silent)")
+    url: str
+    models: list[str] = Field(default_factory=list)
+    running: str | bool | None = Field(default=None, description="Gufo: the model running; FastFlowLM: whether it runs")
+    context: int | None = None
+    stops_in: int | None = Field(default=None, description="Seconds until the idle stop")
+
+
+class RouterStatus(BaseModel):
+    """GET /vaf-router/status of the VAF Router, when VAF talks to one."""
+    listen: str
+    file: str
+    ollama: str
+    gufo: RouterLocal | None = None
+    flm: RouterLocal | None = None
+    servers: list[RouterServer] = Field(default_factory=list)
 
 
 class ProjectStats(BaseModel):
@@ -134,6 +163,7 @@ class SystemInfo(BaseModel):
     version: str
     vaf_dir: str
     ollama: OllamaStatus
+    router: RouterStatus | None = Field(default=None, description="None: VAF talks to Ollama directly")
     project: ProjectStats
 
 
