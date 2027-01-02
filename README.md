@@ -63,6 +63,7 @@ gives. The model's judgment goes where it is needed, not into the plumbing.
 - 📚 **Local knowledge base:** hybrid search over your documents (`sqlite-vec` embeddings plus BM25 full-text search, optionally reranked), for Trico and for flows.
 - 🔒 **Local and private:** Ollama and your own file system; your data stays on your machine unless you allow a cloud model or a tool that goes online.
 - 🚀 **Made for Ollama:** cache-friendly history, one context size for all agents (no reloads), and `vaf bench` to measure which model suits your hardware.
+- 🔀 **Other servers through the VAF Router:** VAF is developed for Ollama, and the [router](docs/reference/router.md) puts Ollama's API in front of servers of the OpenAI API (llama-server, Gufo, FastFlowLM, vLLM, a cloud provider) and other Ollamas, also on other machines. An agent picks its server by its model name; tool calls stream as they do with Ollama. On a Ryzen AI Max, Qwen4 35B-A3B on Gufo behind it read a prompt about 2.8 times as fast as on Ollama, and the router starts a local Gufo (GPU) or FastFlowLM (NPU) itself when an agent needs it.
 
 ![An agent's turn with its approval and telemetry](docs/img/telemetry.png)
 *Every agent turn shows what it did and what it cost: a fact stored only after approval (outside content was in the conversation), how full the context got, what the model got, and the time per phase. The agent's file is beside it, no hidden prompts.*
@@ -123,7 +124,7 @@ describe the steps, VAF can most likely run them.
 ## 🛠️ Install
 
 You need:
-- [Ollama](https://ollama.com/download) running on your machine
+- [Ollama](https://ollama.com/download) running on your machine (other servers can join through the [VAF Router](docs/reference/router.md))
 - [uv](https://docs.astral.sh/uv/) (installs VAF together with its own Python)
 
 **macOS / Linux**

@@ -90,6 +90,11 @@ class Settings(BaseSettings):
         description="One console line per HTTP request (uvicorn's access log), e.g. to follow other apps "
         "using the API; off because the UI polls every few seconds",
     )
+    ROUTER_CONFIG: str = Field(
+        default="",
+        description="The VAF Router's file (e.g. ~/VisualAgentForge/router.toml): VAF starts the router "
+        "with it and stops it at the end; point OLLAMA_HOST at the router's listen address. Empty: no router",
+    )
 
     # --- models ----------------------------------------------------------------
     # One model for both: consistent tool calls in tests, sees images, small

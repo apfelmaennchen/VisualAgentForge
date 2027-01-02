@@ -2,8 +2,10 @@
 Ollama and the models, then runs the server (server.py), by default on
 localhost only (VAF_HOST)."""
 
+import socket
 import subprocess
 import sys
+import time
 from urllib.parse import urlsplit
 
 from visual_agent_forge import server, setup_check
@@ -39,8 +41,51 @@ def exposure_warning() -> str | None:
     )
 
 
+def start_router() -> subprocess.Popen | None:
+    """The VAF Router of VAF_ROUTER_CONFIG as a process beside VAF, once it
+    listens; None without the setting. A wrong file stops the start: VAF
+    would otherwise talk to a router that is not there."""
+    if not settings.ROUTER_CONFIG:
+        return None
+    from vaf_router.config import ConfigError, load
+
+    from visual_agent_forge.cli_router import router_command, router_file
+
+    path = router_file()
+    try:
+        config = load(path)
+    except ConfigError as error:
+        print(f"VAF_ROUTER_CONFIG: {error}", file=sys.stderr)
+        sys.exit(2)
+    own = urlsplit(settings.OLLAMA_URL)
+    if own.port != config.port or own.hostname not in ("localhost", "127.0.0.1", "::1", config.host):
+        print(f"⚠️  The router listens on {config.listen_url}, but OLLAMA_HOST is {settings.OLLAMA_URL}: "
+              f"VAF does not use the router. Set OLLAMA_HOST={config.listen_url}.", file=sys.stderr)
+    process = subprocess.Popen(router_command(path))
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline and process.poll() is None:
+        try:
+            socket.create_connection((config.host, config.port), timeout=0.5).close()
+            return process
+        except OSError:
+            time.sleep(0.2)
+    process.terminate()
+    print(f"The VAF Router did not start on {config.listen_url} (see above).", file=sys.stderr)
+    sys.exit(2)
+
+
 def main() -> None:
     print("🚀 Starting Visual Agent Forge...")
+    router = start_router()
+    try:
+        _run()
+    finally:
+        if router is not None:
+            router.terminate()
+            router.wait(timeout=10)
+
+
+def _run() -> None:
     try:
         write_env_example()  # all app settings with their defaults, next to the .env
     except OSError as error:

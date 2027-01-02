@@ -639,7 +639,7 @@ async def cmd_projects(args) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     # the command groups of their own modules (they import this one)
-    from visual_agent_forge import cli_bench, cli_knowledge
+    from visual_agent_forge import cli_bench, cli_knowledge, cli_router
 
     from visual_agent_forge import APP_VERSION
 
@@ -742,6 +742,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     cli_knowledge.add_parsers(sub, with_project)
     cli_bench.add_parsers(sub)
+    cli_router.add_parsers(sub)
     return parser
 
 

@@ -42,6 +42,54 @@ developers.
 
 Newest first, the last two weeks; older ones are in the [changelog](changelog.md). Details are in the pages above and in the git log.
 
+### 2027-01-01
+
+- The [VAF Router](reference/router.md): a small server speaking Ollama's
+  API that sends each model name to its server: Ollama, another Ollama, or
+  an OpenAI server (Gufo, llama-server, vLLM, a cloud provider), also on
+  other machines, translated with tool calls streamed and the whole prompt
+  counted. An agent picks its server by its model name (`model:
+  qwen4-gufo`). `vaf router`, `vaf router --check`; `VAF_ROUTER_CONFIG`
+  starts it with VAF ([configuration](reference/configuration.md)).
+  Lemonade, tried first, streamed no answer with tools and counted only
+  the prompt tokens not cached.
+- Measured: Gufo's Qwen4 35B-A3B behind the router against Ollama's
+  `gemma4:26b` and against the same Gufo behind Lemonade (a turn of
+  2.9 s against 16.6 s) ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).
+- `vaf bench --warm`: the report no longer calls prompt 1 a cold start.
+- Measured: Qwen3.5 9B on the NPU (FastFlowLM): reads nearly as fast as Gemma 4 E4B on the GPU, writes about 10 tok/s; a candidate for decision steps ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).
+- Measured: Qwen4 35B-A3B on the NPU (FastFlowLM) against the local Gufo: 17–24 against 145 tok/s writing ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).
+- Measured: NemoChonk Nano 95B-A7B on the local Gufo (experts partly from the SSD) against Ollama: about five times the reading, over twice the writing pace ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).
+- Measured: Gemma 4 E4B on the NPU (FastFlowLM) against Ollama's GPU: half the reading, a tenth of the writing pace ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).
+- Measured: Inkling 2 Mini and Qwen3.8 27B on the local Gufo against Ollama (Gufo gains most with a mixture of experts, little with the dense 27B) ([model benchmarks](reference/model_benchmarks.md#gufo-behind-the-vaf-router-against-lemonade-and-ollama-2027-01-01)).
+- VAF Router: a local Gufo started on demand. A `gufo` model with
+  `gufo_model` and without `url` is started by the router at its first
+  request, replaced by another local Gufo model when one is asked for,
+  stopped when idle; Ollama's chat models are unloaded before, so one
+  heavyweight at a time holds ([router](reference/router.md#a-local-gufo-ollamas-feel-gufos-speed)).
+- Local Gufo: its context comes from the agents' `num_ctx` as with Ollama
+  (a larger one restarts it, a smaller one runs as it is); `context` in the
+  router's file is now an optional limit. The router's page keeps servers
+  with a `url` and the local Gufo apart, with where the local Gufo still
+  differs from Ollama.
+- VAF Router: a model name neither in its file nor in Ollama is reported with the file and its names; VAF says to check the name, not only to pull it.
+- `vaf router --pull NAME` downloads a local Gufo model with Gufo's
+  progress; the router starts a local Gufo with `--no-download`, so a model
+  not downloaded yet is refused at once with the command named, not after
+  a download nobody saw ([cli](reference/cli.md#the-router)).
+- VAF Router: when podman's start of the local Gufo is refused over D-Bus (an old tmux session), the error says you may have to restart your terminal session ([router](reference/router.md#when-podman-refuses-crun-sd-bus-call-operation-not-permitted)).
+- VAF Router: a local FastFlowLM, started on demand: an `flm` model
+  without `url` is served by one `flm serve` the router starts at the
+  first request and stops after an idle time, with the router and on
+  unload (so `vaf bench` measures a cold start); a model not installed is
+  refused, `vaf router --pull` runs `flm pull`
+  ([router](reference/router.md#fastflowlm-kind--flm)).
+- VAF Router: `kind = "flm"` for FastFlowLM (the NPU): context and
+  capabilities read from it, its reading, writing and load times in the
+  telemetry, `repeat_penalty` under its name, `stop` refused (it would be
+  ignored) ([router](reference/router.md#fastflowlm-kind--flm)).
+- `scripts/gufoctl`: start and stop Gufo models in podman containers, one per model and port ([router](reference/router.md#gufo-in-a-container)).
+
 ### 2026-12-31
 
 - *Restart from here* was greyed out on a step added to a flow after the

@@ -51,6 +51,7 @@ the user is running.
 | The bench's meeting transcripts and the tasks a minutes flow should find in each (the key for checking a run by hand; `vaf bench-flow` counts with the same key) | `reference/bench_meetings.md` |
 | The `vaf` command: running flows from a terminal or cron, exit codes, `vaf triggers`, `vaf setup`, `vaf tools`, `vaf tool-calls`, measuring models (`vaf bench`, `vaf bench-build`, `vaf bench-flow`) | `reference/cli.md` |
 | Settings: `VAF_*`, `OLLAMA_HOST`, model aliases (`model: default`), the project `.env` (IMAP, SMTP, API keys, cloud models, local hosts) | `reference/configuration.md` |
+| The VAF Router: models on other servers (Gufo, llama-server, vLLM, a cloud provider, another Ollama, also on other machines) chosen by the model name; its file `router.toml`, `vaf router`, what is translated and refused, the telemetry behind it, why not Lemonade | `reference/router.md` |
 | What is planned, what is not built yet | `plans/roadmap.md` |
 | Plans and status of the flow engine | `plans/flows_roadmap.md` |
 | Plans for flow triggers (schedule, folder, mail, watch, webhook): what is planned, in which order | `plans/triggers_roadmap.md` |

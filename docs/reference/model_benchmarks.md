@@ -988,7 +988,188 @@ family `nemochonk`; Gufo: `nemochonk-nano-95b-a7b-q4`, UD-Q4_K_XL, with
 - VAF talks to Ollama's API; Gufo speaks only the OpenAI API, serves one
   model per class chosen at its start, and sets the context there, not
   per agent. A backend for it would be a change of VAF's model layer, not
-  a setting.
+  a setting. Since 2027-01-01 the [VAF Router](router.md) does it in front
+  of VAF (next section).
+
+### Gufo behind the VAF Router, against Lemonade and Ollama (2027-01-01)
+
+The same Gufo model (Qwen4 35B-A3B, UD-Q4_K_XL, its DFlash2 draft, 32K
+context), reached from VAF two ways: through Lemonade (which speaks
+Ollama's API and runs Gufo as a backend of its own) and through the
+[VAF Router](router.md). Then `vaf bench qwen4-gufo gemma4:26b --warm`
+through the router, Ollama 0.40.26, the Ryzen AI Max 385 (64 GB).
+
+| Trico (`vaf_default`), Gufo's Qwen4 | through Lemonade | through the VAF Router |
+|---|---|---|
+| Which weekday? (one tool call), the whole turn | 16.6 s | **2.9 s** |
+| First piece of the answer after the tool result | 0.496 of 0.498 s (all at the end) | **0.135** of 0.447 s (streamed) |
+| Prompt tokens reported, first and second call | 6,427, then 112 | 6,442, then **6,557** (the whole prompt) |
+| Reading | about 400 tok/s | **2,835 tok/s** |
+| Writing (Lemonade's own figure; the bench below) | 64.8 tok/s | **141–151 tok/s** |
+| Times in the telemetry | partly negative | plausible; the router's own share 2–4 ms a call |
+
+`vaf bench --warm` through the router (Gufo keeps its model loaded from
+its start, so a cold start does not exist for it):
+
+| Metric | Gufo `qwen4-gufo` (router) | Ollama `gemma4:26b` |
+|---|---|---|
+| Reading, new tokens per call | 3,000–3,170 tok/s | 1,010–1,370 tok/s |
+| Writing | 141–151 tok/s | 70–73 tok/s |
+| Prompt 2 (loaded, cached) | **8.2 s** | 17.8 s |
+| Prompt 1 | 13.1 s | 42.7 s (23.4 s of it loading) |
+| Tool calls and answers | ✔ 2/2, ✔ warmest city | ✔ 2/2, ✔ warmest city |
+
+The same model on both servers, `think=low` for both (`vaf bench
+qwen4-gufo --warm --option think=low` and `vaf bench qwen4 --option
+think=low --option draft_num_predict=2`):
+
+| Metric | Gufo, Qwen4 (router, its own draft) | Ollama `qwen4`, draft 2 |
+|---|---|---|
+| Reading, new tokens per call | 2,828–3,083 tok/s | 831–950 tok/s |
+| Writing | 125–129 tok/s | 68–72 tok/s |
+| Prompt 2 (loaded, cached) | **6.4 s** | 9.2 s |
+| Prompt 1 | 9.9 s | 51.2 s (22.3 s of it loading) |
+| Tool calls and answers | ✔ 2/2, ✔ warmest city | ✔ 2/2, ✔ warmest city |
+
+Close to the measurement of 2026-12-30 without VAF (reading about three
+times, writing about twice as fast): the router costs nothing measurable.
+A draft length given with `--option draft_num_predict` does not reach
+Gufo (the router leaves Ollama's loading options out; Gufo sets its draft
+at its start).
+
+Two more models, the local Gufo started by the router (its load time the
+container's start) against the same model on Ollama, `vaf bench` with
+cold starts:
+
+| Metric | Inkling 2 Mini: Gufo (UD-Q4_K_XL) | Ollama (IQ4_NL) | Qwen3.8 27B: Gufo (UD-Q4_K_XL) | Ollama (Q4_K_M) |
+|---|---|---|---|---|
+| Reading, new tokens per call | 1,766–2,377 tok/s | 668–744 tok/s | 418–467 tok/s | 265–300 tok/s |
+| Writing | 71–76 tok/s | 44–48 tok/s | 35 tok/s | 25–28 tok/s |
+| Prompt 1 (cold) | **42.9 s** (7.3 s loading) | 120.4 s (12.8 s) | **79.4 s** (8.4 s) | 112.7 s (11.3 s) |
+| Prompt 2 | **24.8 s** | 30.2 s | **55.5 s** | 93.9 s |
+| Tool calls and answers | ✔ 2/2, ✔ warmest city | ✔ 2/2, ✔ warmest city | ✔ 2/2, ✔ warmest city | ✔ 2/2, ✔ warmest city |
+
+- Gufo gains most with a mixture of experts (Qwen4 35B-A3B: reading about
+  three times, writing about twice as fast); with the dense Qwen3.8 27B
+  about 1.5 and 1.3 times: each token goes through all weights, and the
+  memory bandwidth bounds both servers.
+- Inkling thinks much (2,142 tokens written in prompt 1), so writing sets
+  its time and prompt 2 gains little.
+- `qwen3.8:27b` on Ollama read prompt 2's start again (14,034 tokens in
+  26.3 s, Gufo 0.5 s from its cache), unlike `qwen4` with the same rule for
+  earlier thinking; why is open.
+- Not quite the same files: Gufo's quantizations differ from Ollama's (in
+  the header). Both models downloaded in about 3 minutes at first (18.6 and
+  19.7 GB); since then `vaf router --pull` does that.
+
+NemoChonk Nano 95B-A7B (2027-01-02, `think=low`), more than the memory
+holds: Gufo loads part of its experts from the SSD as needed. Against
+Ollama's `mistral-5-nano:95b-a7b-gguf-bf16` (58.7 GB by `ollama ps`):
+
+| NemoChonk 95B-A7B | Local Gufo | Ollama |
+|---|---|---|
+| Reading, new tokens per call | 1,514–1,686 tok/s | 286–297 tok/s |
+| Writing | **56–65 tok/s** | 25–28 tok/s |
+| Prompt 1 (cold) | 117.0 s (97.4 s loading) | 146.8 s (53.1 s) |
+| Prompt 2 | **12.3 s** | 67.8 s |
+| Tool calls and answers | ✔ 2/2, ✔ warmest city | ✔ 2/2 (+ calculator), ✔ warmest city |
+
+- A 95B model writing faster than the dense Qwen3.8 27B on Gufo (35
+  tok/s): only 7B are active per token, and loading experts from the SSD
+  hardly slowed it once loaded. The load takes long (97 s), once, as long
+  as `idle_stop` does not stop it.
+- Not the same work: Ollama wrote over twice the tokens (1,418 against 668
+  in prompt 1) and called the calculator too; perhaps Gufo keeps `think=low`
+  tighter for this model. Part of the gap in the totals comes from that;
+  the pace per token does not.
+- Not the same files: Ollama's tag says BF16 and reports BF16, but 58.7 GB
+  does not fit BF16 weights of 98.5B; what it holds is not known here.
+- Gufo reports neither `thinking` nor a family for it: set `family =
+  "nemochonk"` and `capabilities = ["completion", "tools", "thinking"]` in
+  the router's file.
+
+The NPU: Gemma 4 E4B on FastFlowLM (`kind = "flm"`, `flm serve` restarted
+before for a cold start) against the same model on Ollama's GPU:
+
+| Gemma 4 E4B | FastFlowLM, NPU (`gemma4-mtp:e4b`) | Ollama, GPU (`gemma4:e4b`, Q4_K_M) |
+|---|---|---|
+| Reading, new tokens per call | 885–1,242 tok/s | 2,046–2,565 tok/s |
+| Writing | 10.1–10.6 tok/s | 94–108 tok/s |
+| Prompt 1 (cold) | 45.4 s (3.3 s loading) | **13.3 s** (3.2 s) |
+| Prompt 2 | 24.0 s | **14.2 s** |
+| Tool calls and answers | ✔ 2/2, ✔ warmest city | ✔ 2/2, ✔ warmest city |
+
+- The NPU reads at about half and writes at about a tenth of the GPU's
+  pace: not for Trico or the builders, but for small work beside them (it
+  computes apart from the GPU, at low power). Whether it slows a model on
+  the GPU at the same time is not measured yet.
+- Its cache works (later calls read only their new tokens). A first bench
+  without restarting `flm serve` found the prompt's start still cached from
+  a chat before (9,395 tok/s "all read") and then flagged the later calls
+  as read again: a false alarm of the bench; the router cannot unload a
+  FastFlowLM model it does not run.
+- In a chat Gemma 4 E4B on the NPU called the calculator with "Friday" and
+  checked the time twice: a turn of 14.5 s for the weekday.
+
+Qwen4 35B-A3B on the NPU (2027-01-02): FastFlowLM's `qwen4-dflash2:35b-a3b`
+(on the NPU by `vaf router --check`, context 131,072) against the local
+Gufo's `qwen4-35b-a3b-q4` on the GPU:
+
+| Qwen4 35B-A3B | FastFlowLM, NPU | Local Gufo, GPU |
+|---|---|---|
+| Reading, new tokens per call | 757–813 tok/s | 3,024–3,110 tok/s |
+| Writing | 17–24 tok/s | **145 tok/s** |
+| Prompt 1 (cold) | 82.8 s (10.5 s loading) | **21.4 s** (9.6 s) |
+| Prompt 2 | 84.6 s | **11.5 s** |
+| Tool calls and answers | ✔ 2/2, ✔ warmest city | ✔ 2/2, ✔ warmest city |
+
+- On the NPU the 35B MoE writes about twice as fast as Gemma 4 E4B there
+  (10 tok/s): 3B active per token, and DFlash's drafts. Against Gufo on the
+  GPU it reads at a quarter and writes at a sixth to an eighth of the pace.
+- FastFlowLM read the whole session again at the start of prompt 2 (13,153
+  tokens in 8.2 s, Gufo 0.1 s): within a turn its cache worked, between
+  turns not for this model. Why is not known (its docs name prefix slots).
+- Set `family = "qwen35"` in the router's file, as for the Gufo one.
+
+A small model on the NPU (2027-01-02): FastFlowLM's `qwen3.5-dflash2:9b` (on
+the NPU, context 32,768) against Gemma 4 E4B on Ollama's GPU:
+
+| Small models | Qwen3.5 9B, FastFlowLM, NPU | Gemma 4 E4B, Ollama, GPU |
+|---|---|---|
+| Reading, new tokens per call | **1,911–1,916 tok/s** | 2,015–2,358 tok/s |
+| Writing | 8.7–12.6 tok/s | 93–102 tok/s |
+| Prompt 1 (cold) | 55.3 s (6.5 s loading) | **17.9 s** (6.0 s) |
+| Prompt 2 | 88.8 s | **19.5 s** |
+| Tool calls and answers | ✔ 2/2, ✔ warmest city | ✔ 2/2, ✔ warmest city |
+
+- On the NPU it reads nearly as fast as the GPU does Gemma E4B, twice what
+  Gemma E4B reached on FastFlowLM; writing stays the bottleneck (714 tokens,
+  mostly thinking, took 82 s in prompt 2).
+- So it suits work that reads much and writes little, such as decision
+  steps without thinking (20–30 tokens: about 2–3 s of writing), not Trico.
+  Not tried yet as `VAF_DECISION_MODEL`.
+- The first call of prompt 2 read 12,769 tokens in 2.8 s, about 6.7 s if all
+  had been read: part of the session came from the cache, not all of it.
+- Set `family = "qwen35"` in the router's file.
+
+- Through Lemonade a request with tools was not streamed (Lemonade runs
+  it without streaming on the backend and sends two lines: the whole
+  message, the end), and its Gufo wrote far below Gufo's own pace.
+- The bench table's prefill column divides the whole prompt, cache
+  included, by the time of the part read now (7,905 and 26,917 T/s for
+  Gufo); the reading pace per call below the table ("new T/s") is the
+  real one.
+- `gemma4:26b` read its whole prompt again in prompt 2 (12,170 tokens in
+  5.0 s, Gufo 0.1 s): its earlier thinking is left out (the gemma4 rule),
+  so the start of the history changes and Ollama's cache misses.
+- A long German answer (1,172 tokens) came at 81 tok/s, the draft helping
+  less than in the bench's English answers. Qwen4 mixed languages as it
+  does on Ollama (Russian and English words in German text); Gufo's
+  sampling defaults are Ollama's (temperature 1, top_k 20, top_p 0.95).
+- Both side by side: Gufo 28.8 GB, Ollama's `gemma4:26b` 16.3 GB of GTT;
+  54.6 of 60.9 GiB RAM in use, about 6 GB left (the embeddings model on
+  top gets tight).
+- Reports: `~/VisualAgentForge/bench/2027-01-01_213927.md`, `…_214153.md`, `…_214256.md`, `…_225939.md`, `…_231416.md`, `…_235313.md`, `2027-01-02_003638.md`, `…_004125.md`, `…_004432.md` (not committed).
 
 ### ROCm against Vulkan (2026-11-06)
 

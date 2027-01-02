@@ -621,6 +621,59 @@ the dashboard. All get their server from one module.
     log-probabilities (the yes/no reranker), the System One API (decision
     steps)?
   - its licence, its source, how it is installed (`curl … | sh`?).
+- **Model pools in the [VAF Router](../reference/router.md)** (idea
+  2027-01-01): one model name on several servers, e.g. `qwen4-gufo` on two
+  machines, and the router spreads parallel runs across them. The router
+  would be the balancer of the point above, with no code in VAF.
+  - Not in turn: by the start of the conversation. A hash of the messages
+    up to the first one that differs between conversations (the system
+    prompt alone is the same for every step of a flow) chooses the server;
+    every later round of the same conversation starts alike and lands on
+    the same server and its cache. VAF sends no session id, and needs none.
+    vLLM's router does something similar (prefix-aware routing).
+  - A server down: its conversations move to another and are read there
+    once more (the failover above); marked down, checked again later.
+  - Chat only: embeddings stay on one server (vectors of different builds
+    must not mix, see below).
+  - Worth it only with a second machine serving the same model; until then
+    one line per model in `router.toml` is the clearer setup.
+- **A local Gufo started on demand by the VAF Router** ✅ (idea 2027-01-01,
+  built the same day; [router](../reference/router.md#a-local-gufo-ollamas-feel-gufos-speed)): a `gufo` model without `url` is one the router runs
+  itself, so a local Gufo behaves nearly like Ollama:
+  ```toml
+  [models.qwen4-gufo]
+  kind = "gufo"
+  gufo_model = "qwen4-35b-a3b-q4"   # no url: the router starts it
+  context = 131072
+  ```
+  The first request starts Gufo's container (what `scripts/gufoctl` does,
+  as Python in `vaf_router`: a port of its own, waiting for `/ready`,
+  reported to VAF as `load_duration`); a request for another local Gufo
+  model waits for running requests, stops the one loaded and starts the
+  other; after an idle time the router stops it. One local Gufo at a time
+  (one GPU); no commands in the file.
+  - Local means Gufo's home, the Ryzen AI Max (Strix Halo) on Linux with
+    podman; the container is a requirement. Everything with a `url` (a
+    Gufo on another machine, `openai`, `llama-server`) and Ollama stay as
+    they are, on any system.
+  - Ollama stays required: embeddings, small models, vision; the
+    heavyweights run on Gufo.
+  - Before starting Gufo, Ollama's chat models are unloaded
+    (`keep_alive: 0`, the embedding models left alone), so that one
+    heavyweight at a time holds (Gufo's Qwen4 with 28.8 GB and
+    Ollama's `qwen4` with 22 GB left about 5 GB of 61 GB).
+  - The first call waits for the load (about 7 s for Gufo's Qwen4, a first
+    download far longer); several requests while it starts trigger one
+    start only; parallel runs with two local Gufo models would switch
+    back and forth (as Ollama with one model at a time).
+  - The NPU through the router ✅ (2027-01-01): `kind = "flm"`, FastFlowLM's
+    OpenAI API with context and capabilities from `/v1/models/{id}` and its
+    times from `usage`; `flm serve` without a model loads on demand itself,
+    and without `url` the router starts and stops that `flm serve`.
+    Tool calls stream by index per its docs, still to check for real: in
+    November only Lemonade got tools through, FastFlowLM's own Ollama
+    endpoint dropped them
+    ([model benchmarks](../reference/model_benchmarks.md#the-npu-fastflowlm-through-lemonade-2026-11-21)).
 - **`VAF_EMBEDDINGS_HOST`** (small, after the release unless needed
   sooner): the embeddings model on a server of its own, by default
   `OLLAMA_HOST`, e.g. the local Ollama while chat models go through a
@@ -702,6 +755,13 @@ What VAF needs:
   2 tokens a second), speech recognition (Whisper) its real use.
 
 ### D4c. The OpenAI API as a second backend, chosen per agent (2026-12-30: first after the release)
+
+**2027-01-01: built outside VAF instead, as the [VAF Router](../reference/router.md)** ✅
+(a server speaking Ollama's API in front of OpenAI servers and other Ollamas,
+chosen by the model name; the orchestrator unchanged). What follows was the
+plan for a translator inside VAF; most of it is what the router does. Still
+open: a recorded stream of a real Gufo for the tests, `/api/ps` for routed
+models, reranking with `/v1/rerank`.
 
 Today every agent talks to Ollama. Many engines speak only the OpenAI API
 (llama-server, LM Studio, vLLM, Gufo, cloud providers), and some are much

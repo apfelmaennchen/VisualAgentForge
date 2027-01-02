@@ -291,4 +291,7 @@ def test_known_model_errors_are_explained():
     assert "'ollama signin'" in explain_error(ollama.ResponseError("Unauthorized", 401))
     assert "no chat model" in explain_error(ollama.ResponseError('"qwen3-embedding:0.6b" does not support chat', 400))
     assert "pull it" in explain_error(ollama.ResponseError('model "x" not found, try pulling it first', 404))
+    routed = explain_error(ollama.ResponseError("model 'x' not found; not in Ollama (http://localhost:11434) "
+                                                "nor in the router's file router.toml (its models: a)", 404))
+    assert "check the agent's model against the router's file" in routed
     assert explain_error(RuntimeError("something else")) is None
