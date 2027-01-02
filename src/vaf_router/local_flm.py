@@ -124,12 +124,12 @@ class LocalFlm:
         """FastFlowLM running and the model installed, for one request;
         the lease's load is the seconds `flm serve` took to start."""
         async with self._switch:
-            started = time.monotonic()
+            started = time.perf_counter()  # monotonic ticks in 15 ms on Windows: a short start read as 0
             load = 0.0
             if not self.running or not await self._ready():
                 await self._stop()
                 await self._start()
-                load = time.monotonic() - started
+                load = time.perf_counter() - started
             await self._check_installed(route)
             await self._hold()
             return Lease(self, load)

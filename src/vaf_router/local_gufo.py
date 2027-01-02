@@ -184,14 +184,14 @@ class LocalGufo:
                 await self._hold()
                 return Lease(self, 0.0)
             context = max(needed, self.context) if self.loaded == route.name else needed
-            started = time.monotonic()
+            started = time.perf_counter()  # monotonic ticks in 15 ms on Windows: a short start read as 0
             async with self._idle:
                 await self._idle.wait_for(lambda: self._active == 0)
             await self._stop()
             await self._unload_ollama()
             await self._start(route, context)
             await self._hold()
-            return Lease(self, time.monotonic() - started)
+            return Lease(self, time.perf_counter() - started)
 
     async def unload(self) -> None:
         """Stopped once its requests ended (a client's keep_alive 0)."""
