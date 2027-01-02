@@ -49,6 +49,9 @@ Newest first, the last two weeks; older ones are in the [changelog](changelog.md
   together, with how long each ran beside the others: e.g. how much the
   NPU slows the GPU on a computer where both share the memory
   ([CLI](reference/cli.md#models-at-the-same-time---together)).
+- [Model benchmarks](reference/model_benchmarks.md): Qwen4 on the NPU in
+  FastFlowLM's low-memory variant, half the RAM (14.7 against 30.4 GiB) for
+  a third of the reading pace; the cache between turns held this time.
 - [Model benchmarks](reference/model_benchmarks.md): Gemma 4 26B-A4B on the
   NPU (FastFlowLM, Q4_K) against the same model on Ollama's GPU: reading as
   fast, writing at a fifth (15.7 against 68–78 tok/s); a candidate for

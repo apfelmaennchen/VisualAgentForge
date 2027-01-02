@@ -1128,7 +1128,9 @@ Gufo's `qwen4-35b-a3b-q4` on the GPU:
   GPU it reads at a quarter and writes at a sixth to an eighth of the pace.
 - FastFlowLM read the whole session again at the start of prompt 2 (13,153
   tokens in 8.2 s, Gufo 0.1 s): within a turn its cache worked, between
-  turns not for this model. Why is not known (its docs name prefix slots).
+  turns not in this run. Measured again the next morning it did (12,902
+  tokens in 1.1 s, below); why not the first time is not known (its docs
+  name prefix slots).
 - Set `family = "qwen35"` in the router's file, as for the Gufo one.
 
 A small model on the NPU (2027-01-02): FastFlowLM's `qwen3.5-dflash2:9b` (on
@@ -1188,6 +1190,31 @@ own quantization from BF16, 16.9 GB plus 1.3 GB vision; by its model card
   fields per page, about 9 s for a page of 5,000 tokens), perhaps
   `text_summarizer`. Not tried yet in a flow.
 
+Qwen4 on the NPU with less memory (2027-01-02): FastFlowLM's low-memory
+variant against the normal one (both context 32,768):
+
+| Qwen4 35B-A3B, FastFlowLM, NPU | lowmem | normal |
+|---|---|---|
+| RAM (FastFlowLM's view) | **14.7 GiB** | 30.4 GiB |
+| Loading | **3.3 s** | 12.2 s |
+| Reading, new tokens per call | 263–279 tok/s | **746–791 tok/s** |
+| Writing | 13.9–14.0 tok/s | **21.7–25.3 tok/s** |
+| Prompt 1 (cold) | 115.5 s | **96.7 s** |
+| Prompt 2 | 86.0 s | **31.7 s** |
+| Tool calls and answers | ✔ 2/2, ✔ warmest city | ✔ 2/2, ✔ warmest city |
+
+- Half the memory for a third of the reading pace and about 60% of the
+  writing. The fans ran loud with the low-memory variant, though no GPU
+  was used: probably the CPU at work, e.g. experts loaded or computed on
+  demand instead of held; what the variant does is not checked (its
+  model card would say).
+- So it suits a computer with little RAM, or a large model on the GPU
+  beside it; with the memory, the normal variant.
+- The normal one read and wrote as the night before (757–813 and
+  17–24 tok/s), and this time its cache held between the turns.
+- Both showed the route's name as family: set `family = "qwen35"` in the
+  router's file.
+
 - Through Lemonade a request with tools was not streamed (Lemonade runs
   it without streaming on the backend and sends two lines: the whole
   message, the end), and its Gufo wrote far below Gufo's own pace.
@@ -1205,7 +1232,7 @@ own quantization from BF16, 16.9 GB plus 1.3 GB vision; by its model card
 - Both side by side: Gufo 28.8 GB, Ollama's `gemma4:26b` 16.3 GB of GTT;
   54.6 of 60.9 GiB RAM in use, about 6 GB left (the embeddings model on
   top gets tight).
-- Reports: `~/VisualAgentForge/bench/2027-01-01_213927.md`, `…_214153.md`, `…_214256.md`, `…_225939.md`, `…_231416.md`, `…_235313.md`, `2027-01-02_003638.md`, `…_004125.md`, `…_004432.md`, `…_110611.md` (not committed).
+- Reports: `~/VisualAgentForge/bench/2027-01-01_213927.md`, `…_214153.md`, `…_214256.md`, `…_225939.md`, `…_231416.md`, `…_235313.md`, `2027-01-02_003638.md`, `…_004125.md`, `…_004432.md`, `…_110611.md`, `…_113801.md` (not committed).
 
 ### ROCm against Vulkan (2026-11-06)
 
