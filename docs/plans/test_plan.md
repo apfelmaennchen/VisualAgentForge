@@ -4171,7 +4171,7 @@ Local (the model without `url`, `flm serve` not started by hand):
 ## 2027-01-02: the VAF Router in the dashboard
 
 - [ ] With the router and a local Gufo, FastFlowLM and a url server in
-  `router.toml`: the card *Ollama and models* shows the router, Ollama with
+  `router.toml`: the card *Backends* shows the router, Ollama with
   its version, "Gufo 0.45.0 (local)" and "FastFlowLM … (local)" with the
   real versions, and the url server.
 - [ ] A chat on a Gufo model: within a minute the Gufo line says "running

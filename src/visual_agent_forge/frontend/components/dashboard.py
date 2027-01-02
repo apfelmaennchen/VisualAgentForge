@@ -289,7 +289,6 @@ class DashboardUI:
                     ui.label("PROJECT").classes("text-xs font-bold text-slate-600")
                     self.project_box = ui.column().classes("w-full gap-1")
                 with ui.card().classes("w-full p-3 gap-1 shadow-xs"):
-                    ui.label("OLLAMA AND MODELS").classes("text-xs font-bold text-slate-600")
                     self.system_box = ui.column().classes("w-full gap-1")
 
         ui.timer(REFRESH_SECONDS, self.refresh)
@@ -660,6 +659,10 @@ class DashboardUI:
             ui.label(f"Last {WINDOWS.get(self.days, f'{self.days} days')}, all agents incl. flow steps "
                      "and sub-agents.").classes("text-[11px] text-slate-400")
 
+    @staticmethod
+    def _heading(text: str, extra: str = "") -> None:
+        ui.label(text).classes(f"text-xs font-bold text-slate-600 {extra}")
+
     def _fact(self, icon: str, text: str, tooltip: str | None = None, color: str = "grey-7") -> None:
         with ui.row().classes("w-full items-center gap-2 no-wrap"):
             ui.icon(icon, color=color).classes("text-base")
@@ -683,6 +686,7 @@ class DashboardUI:
         ollama = info.ollama
         self.system_box.clear()
         with self.system_box:
+            self._heading("BACKENDS")
             if info.router is not None:
                 dashboard_router.render(info.router, ollama, self._fact)
             elif ollama.reachable:
@@ -690,6 +694,7 @@ class DashboardUI:
                 self._fact("check_circle", f"Ollama{version} answers at {ollama.url}", color="positive")
             else:
                 self._fact("error", f"Ollama does not answer at {ollama.url}", ollama.error, color="negative")
+            self._heading("VAF DEFAULT MODELS", "pt-2")
             for model in ollama.models:
                 if model.installed:
                     icon, color, state = "check_circle", "positive", "installed"
@@ -699,4 +704,5 @@ class DashboardUI:
                     icon, color = ("error", "negative") if model.required else ("remove_circle_outline", "grey-5")
                     state = "missing" if model.required else "not installed (optional)"
                 self._fact(icon, f"{model.name} · {model.role} · {state}", model.purpose, color=color)
+            ui.separator().classes("my-1")
             self._fact("info", f"Visual Agent Forge {info.version} · data in {info.vaf_dir}")

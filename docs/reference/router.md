@@ -117,8 +117,8 @@ their context) and ends; its exit code is 1 if one does not answer.
 
 ### In the dashboard
 
-With a router at `OLLAMA_HOST`, the dashboard's card *Ollama and models*
-lists what it serves:
+With a router at `OLLAMA_HOST`, the dashboard's *Backends* (above *VAF
+default models*) lists what it serves:
 
 ```
 VAF Router at http://127.0.0.1:11435
