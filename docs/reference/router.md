@@ -261,6 +261,19 @@ Gufo's model names: `podman run --rm ghcr.io/gufo-org/toolboxes/gufo-runtime:lat
 | Getting a model | `ollama pull`, `vaf setup` | `vaf router --pull NAME` (not `vaf setup`) |
 | An unknown option | ignored | refused with an error |
 
+### When podman refuses: "crun: sd-bus call: Operation not permitted"
+
+Rootless podman asks systemd, over the session's D-Bus, for a scope for
+the container. VAF started in an old tmux (or screen) session keeps the
+`DBUS_SESSION_BUS_ADDRESS` of the session tmux was started in; after the
+user's D-Bus was renewed (a new login, an update) its `guid` no longer
+matches, and systemd's sd-bus refuses with this message, while podman in a
+new terminal works (seen 2027-01-02). Start VAF in a new tmux session, or
+in the old one first
+`export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus` (1000: your
+`id -u`); `set -g update-environment "DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR"`
+in `~/.tmux.conf` takes the current one at each `tmux attach`.
+
 ### Gufo in a container, by hand
 
 `scripts/gufoctl` starts and stops Gufo models with podman, one container
